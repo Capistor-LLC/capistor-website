@@ -51,7 +51,7 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (!readiness.sendingEnabled) throw new HttpError(409, 'External email sending is disabled in this sandbox');
   const row = check(await ctx.db.from('notification_outbox').select('*').eq('id', id.parse(notificationId)).single());
   if (row.status === 'sent') return {ok:true};
-  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'staff_appointment_booked', 'digital_delivery'].includes(row.template_key))
+  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery'].includes(row.template_key))
     throw new HttpError(409, 'This notification cannot be sent by this email dispatcher');
   const started = row.payload.email_started_at;
   if (started && Date.now() - Date.parse(started) > 23 * 3600000)
@@ -64,7 +64,7 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
     const recipient = check(await ctx.db.from('staff_members').select('user_id').eq('user_id',row.recipient_user_id).eq('active',true).eq('role','owner').maybeSingle());
     if (!recipient) throw new HttpError(409, 'Notification staff recipient is no longer authorized');
   } else if (order.client_id !== row.recipient_user_id) throw new HttpError(409, 'Notification recipient is no longer valid');
-  if (row.template_key === 'appointment_booked' || staffNotice) {
+  if (row.template_key === 'appointment_booked' || row.template_key === 'appointment_rescheduled' || staffNotice) {
     const appointment = check(await ctx.db.from('appointments').select('id,status').eq('order_id',order.id).single());
     if (appointment.status !== 'scheduled') throw new HttpError(409, 'This appointment is no longer scheduled');
   }
@@ -72,7 +72,10 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (error || !data.user?.email || !data.user.email_confirmed_at) throw new HttpError(409, 'A verified recipient email is required');
   const message = row.payload.email_message || {
     from: process.env.NOTIFICATION_FROM!, to: [data.user.email],
-    ...(staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin()),
+    ...(row.template_key === 'appointment_rescheduled' ? {
+      subject: `Your Capistor consultation time changed · ${order.reference}`,
+      text: `The consultation for order ${order.reference} has been rescheduled. Sign in to see the updated time and joining link and download the new calendar event. Replace any copy of the old event you imported.\n\n${appOrigin()}/portal/orders/${order.id}\n\nCapistor Technologies`,
+    } : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
   };
   // Compare-and-swap plus provider idempotency protects concurrent staff clicks.
   // Freeze the message so a retry uses exactly the same provider request.
@@ -163,7 +166,7 @@ export async function dispatchStaffAppointmentEmail(ctx: Context, orderId: strin
 export async function retryPendingNotifications(db: Context['db']) {
   if (!emailReadiness().configured || !emailReadiness().sendingEnabled) return;
   const rows = check(await db.from('notification_outbox').select('id,payload,template_key')
-    .eq('channel','email').in('template_key',['appointment_booked','staff_appointment_booked','digital_delivery'])
+    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery'])
     .in('status',['queued','failed']).lt('attempts',3)
     .gte('created_at',new Date(Date.now()-23*3600000).toISOString()).order('created_at').limit(25));
   for (const row of rows) {

@@ -181,7 +181,7 @@ export async function listCalendar(ctx: Context) {
   staffRole(ctx, ["owner", "admin", "sales", "support", "engineer"]);
   const [slots, appointments] = await Promise.all([
     ctx.db.from("availability_slots").select("*").order("starts_at").gte("ends_at", new Date().toISOString()).limit(500),
-    ctx.db.from("appointments").select("*").order("starts_at").gte("ends_at", new Date(Date.now() - 86400000).toISOString()).limit(500),
+    ctx.db.from("appointments").select("*,client_orders(reference)").order("starts_at").gte("ends_at", new Date(Date.now() - 86400000).toISOString()).limit(500),
   ]);
   return { slots: check(slots), appointments: check(appointments) };
 }
@@ -263,7 +263,7 @@ export async function updateAppointment(ctx: Context, body: unknown) {
       notes: z.string().max(5000),
     })
     .parse(body);
-  const changed = check(await ctx.db.rpc("change_consultation", {
+  const changed = check(await ctx.db.rpc("change_consultation_and_notify", {
     p_id: b.id,
     p_actor: ctx.user.id,
     p_status: b.status,

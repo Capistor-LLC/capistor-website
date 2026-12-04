@@ -920,11 +920,11 @@ function CustomersPanel() {
 }
 
 function CalendarPanel() {
-  const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: Appointment[] } | null>(null);
+  const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[] } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: Appointment[] }>("calendar").then(setCalendar).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => api<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[] }>("calendar").then(setCalendar).catch((e) => setError(e.message)), []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -938,7 +938,7 @@ function CalendarPanel() {
         {calendar?.appointments.length ? calendar.appointments.map((a) => (
           <article className="appointment-row" key={a.id + a.starts_at + a.status}>
             <p className="eyebrow">{date(a.starts_at)} · {humanStatus(a.status)}</p>
-            <p>Order <Link to={`/portal/orders/${a.order_id}`}>{a.order_id.slice(0, 8)}…</Link></p>
+            <p>Order <Link to={`/portal/orders/${a.order_id}`}>{a.client_orders?.reference ?? a.order_id}</Link></p>
             <form className="stack-form" onSubmit={(e) => {
               e.preventDefault(); const f = new FormData(e.currentTarget);
               const slot = f.get("slot_id");
@@ -946,7 +946,7 @@ function CalendarPanel() {
                 !window.confirm("Cancel this consultation? You can choose a new slot for the same order later.")) return;
               setBusy(true); setError(""); setNotice("");
               api("update-appointment", { id: a.id, slot_id: slot || null, meeting_url: f.get("meeting_url") || "", status: slot ? "scheduled" : f.get("status"), notes: f.get("notes") || "" })
-                .then(() => { setNotice(slot ? "Consultation rescheduled. Share the updated calendar event with the client." : "Appointment updated."); load(); })
+                .then(() => { setNotice(slot ? "Consultation rescheduled. Client email queued." : "Appointment updated."); load(); })
                 .catch((e) => setError(e.message)).finally(() => setBusy(false));
             }}>
               {a.meeting_url && <a className="small-button" href={a.meeting_url} target="_blank" rel="noreferrer">Open meeting</a>}
