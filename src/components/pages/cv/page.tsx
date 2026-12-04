@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { cvData } from "../../../data/cvData";
 import Seo from "../../ui/Seo";
+import Capabilities from "./Capabilities";
 
 const projects = [
 
@@ -46,6 +47,7 @@ export default function CVPage() {
           <p>I run Capistor Technologies in the UAE. I work with clients on PCB design, embedded electronics and the practical decisions that take an idea toward a working prototype.</p>
           <div className="actions">
             <a className="button" href="#cv-projects">View projects</a>
+            <a className="button secondary" href="#cv-capabilities">See capabilities</a>
             <a className="button secondary" href={personalInfo.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
           </div>
         </div>
@@ -70,6 +72,8 @@ export default function CVPage() {
         </div>
         <Link className="text-link" to="/work">Explore more of Capistor’s work</Link>
       </section>
+
+      <Capabilities />
 
       <section className="cv-section">
         <h2>Professional experience</h2>

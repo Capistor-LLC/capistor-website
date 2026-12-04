@@ -2133,3 +2133,25 @@
   .cv-hero, .cv-background { grid-template-columns: 1fr; }
   .cv-hero > img { width: min(100%, 17rem); }
 }
+
+.cv-capabilities-intro { max-width: 68ch; margin-bottom: 1.35rem; }
+.cv-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.cv-capability {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  padding: clamp(1rem, 2.6vw, 1.7rem);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: .2rem solid var(--accent);
+  border-radius: .8rem;
+}
+.cv-capability h3, .cv-capability p { margin: 0; }
+.cv-capability ul { margin: .25rem 0 .55rem; padding-inline-start: 1.25rem; list-style: disc; }
+.cv-capability li + li { margin-top: .35rem; }
+.cv-tool-list { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; }
+.cv-tool-list span { padding: .25rem .55rem; border-radius: .4rem; background: #edf2fa; color: #243d61; font-size: .83rem; }
