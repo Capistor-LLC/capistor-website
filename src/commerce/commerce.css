@@ -1963,3 +1963,19 @@
 .starting-shop { margin-top: 1.25rem; }
 .service-example { margin-inline: 0; }
 .service-example figcaption { margin-top: .6rem; font-size: .85rem; }
+
+.service-finder { margin-top: 1.25rem; max-width: 34rem; }
+.service-finder h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); margin: 0 0 .8rem; }
+.service-finder p { margin: 0 0 .75rem; }
+.finder-options { display: grid; gap: .55rem; }
+.finder-options button {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+  padding: .7rem .9rem; min-height: 44px; text-align: left;
+  border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); color: var(--ink);
+}
+.finder-options button:hover, .finder-options button:focus-visible { border-color: currentColor; }
+.finder-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: .5rem; font-size: .9rem; }
+.finder-navigation > * { min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; }
+.finder-example { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; font-size: .9rem; }
+.finder-example img { object-fit: cover; border-radius: .3rem; }
+#start-here { scroll-margin-top: 6rem; }

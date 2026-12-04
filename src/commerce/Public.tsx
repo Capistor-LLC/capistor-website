@@ -1,3 +1,4 @@
+import ServiceFinder from "./ServiceFinder";
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Seo from "../components/ui/Seo";
@@ -69,30 +70,14 @@ export function Home() {
             <span className="status-dot" />
             INDEPENDENT ENGINEERING · DUBAI, UAE
           </p>
-          <h1>
-            Your idea.
-            <br />A clear path
-            <br />
-            to <em>hardware.</em>
-          </h1>
-          <p className="hero-description">
-            PCB design, honest technical advice, and the files you need to move
-            forward. Start small. Know what you’re getting.
-          </p>
-          <div className="actions">
-            <a className="button" href="#start-here">Find your next step <Arrow /></a>
-            <ButtonLink to="/work" secondary>
-              Explore the work
-            </ButtonLink>
-          </div>
-          <p className="micro">
-            A defined scope. A clear price. A person you can talk to.
-          </p>
+          <h1>From idea to <em>hardware.</em></h1>
+          <p className="hero-description">PCB design, engineering reviews and prototype development.</p>
+          <ServiceFinder />
         </div>
         <div className="hero-visual">
           <img
-            src="/product_images/Heater_Controller/produced pcb after manufacturing.jpeg"
-            alt="Fabricated Capistor heater controller prototype PCB"
+            src="/bgimages/BgCircuit.jpg"
+            alt="Close-up of a populated PCB showing its components and fine traces"
             width={3840}
             height={2160}
             loading="eager"
