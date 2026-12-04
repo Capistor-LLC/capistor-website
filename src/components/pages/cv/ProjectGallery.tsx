@@ -51,15 +51,30 @@ const stories: Record<string, { category: string; focus: string; evidence: strin
     focus: "Use STM32 timing and galvo control to project test patterns.",
     evidence: "Award photo from the COMSATS final-year project exhibition, where the project placed first.",
   },
-  "CapiWatch ESP32 smartwatch": {
+  "Digiwatch M1 smartwatch": {
     category: "Product prototypes",
-    focus: "Package the ESP32 electronics into a wearable design with a printable enclosure.",
-    evidence: "Wearable design render. The repository includes the schematic, PCB and enclosure files.",
+    focus: "Fit the ESP32-S3, display, tactile controls and rechargeable battery into a compact wearable enclosure.",
+    evidence: "Exploded render showing the enclosure, display and circuit board.",
   },
-  "Smart Cube board assembly": {
+  "Smart Cube IoT & BLE": {
     category: "PCB integration",
-    focus: "Use several interconnected boards and flex sections to fit electronics into a compact assembly.",
-    evidence: "3D view of one board. The repository documents the wider assembly.",
+    focus: "Fit multiple interconnected boards into a 17 mm form factor while designing for low-power BLE operation.",
+    evidence: "Angled render of one board in the multi-PCB assembly.",
+  },
+  "ESP32 RGB Array": {
+    category: "Control systems",
+    focus: "Combine individually addressable LEDs, an ESP32-C3, USB-C programming and battery power management on one board.",
+    evidence: "Angled render showing the LED grid, controls and USB-C connector.",
+  },
+  "ESP32 Zigbee industrial controller": {
+    category: "Connected devices",
+    focus: "Translate the client’s requirements into component choices and a layout that accounts for noise and EMC. The design work included simulation and review of applicable requirements.",
+    evidence: "Populated board render. EMC was a design objective.",
+  },
+  "Wireless Access Point": {
+    category: "Connected devices",
+    focus: "Fit bidirectional RF and audio signal paths into a small two-device system with a companion dongle.",
+    evidence: "Angled render of the slim USB board used in the system.",
   },
   "AIR780EG cellular modem board": {
     category: "Connected devices",

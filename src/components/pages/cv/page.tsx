@@ -66,16 +66,34 @@ const projects = [
 
 const moreProjects = [
   {
-    title: "CapiWatch ESP32 smartwatch",
-    image: "capiwatch",
-    description: "An ESP32 smartwatch design with schematic, PCB and printable enclosure files. The project combines electronics and mechanical design.",
+    title: "Digiwatch M1 smartwatch",
+    image: "digiwatch-exploded",
+    description: "A compact ESP32-S3 wearable prototype with Wi-Fi, Bluetooth, an LCD, tactile controls and LiPo charging.",
     skills: "ESP32 · Wearable electronics · Printable enclosure",
   },
   {
-    title: "Smart Cube board assembly",
-    image: "smart-cube",
-    description: "A set of interconnected boards and flex sections for a compact assembly. The render shows one board from the design.",
+    title: "Smart Cube IoT & BLE",
+    image: "smart-cube-portfolio",
+    description: "A low-power Nordic-based BLE design with interconnected boards and flex sections in a 17 mm form factor.",
     skills: "Multi-board layout · Flex PCB · Mechanical integration",
+  },
+  {
+    title: "ESP32 RGB Array",
+    image: "esp32-rgb-array",
+    description: "An addressable RGB LED grid driven by an ESP32-C3, with battery and USB-C power options and USB-C programming.",
+    skills: "ESP32-C3 · Addressable LEDs · Power management",
+  },
+  {
+    title: "ESP32 Zigbee industrial controller",
+    image: "esp32-zigbee",
+    description: "An industrial ESP32 and Zigbee board designed with electrical noise and EMC requirements in mind.",
+    skills: "ESP32 · Zigbee · EMC design",
+  },
+  {
+    title: "Wireless Access Point",
+    image: "wireless-access-point",
+    description: "A compact two-device design for sending signals and data in both directions, with RF and audio integrated into the system.",
+    skills: "RF · Audio electronics · Compact PCB layout",
   },
   {
     title: "AIR780EG cellular modem board",
