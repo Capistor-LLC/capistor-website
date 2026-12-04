@@ -47,7 +47,14 @@ function ServiceRows() {
     </div>
   );
 }
+const startingPoints = [
+  { slug: "hardware-idea-review", title: "I have a hardware idea", detail: "A 45-minute call and a written plan for your next step.", action: "See the idea review" },
+  { slug: "pcb-pre-order-review", title: "I have PCB files", detail: "Get prioritised findings before you pay for fabrication.", action: "See the PCB review" },
+  { slug: "custom-pcb-design", title: "I need something designed", detail: "Agree on the scope, files and delivery plan before work starts.", action: "Explore custom design" },
+];
+
 export function Home() {
+  const { items } = useCatalog();
   return (
     <>
       <Seo
@@ -73,7 +80,7 @@ export function Home() {
             forward. Start small. Know what you’re getting.
           </p>
           <div className="actions">
-            <ButtonLink to="/services">Find your next step</ButtonLink>
+            <a className="button" href="#start-here">Find your next step <Arrow /></a>
             <ButtonLink to="/work" secondary>
               Explore the work
             </ButtonLink>
@@ -84,32 +91,30 @@ export function Home() {
         </div>
         <div className="hero-visual">
           <img
-            src="/bgimages/BgCircuit.jpg"
-            alt="Close-up of a densely populated circuit board, showing fine traces and components"
+            src="/product_images/Heater_Controller/produced pcb after manufacturing.jpeg"
+            alt="Fabricated Capistor heater controller prototype PCB"
             width={3840}
             height={2160}
             loading="eager"
           />
-          <div className="visual-top">
-            <span>THE DETAILS MAKE THE DIFFERENCE</span>
-            <span>PCB / 01</span>
-          </div>
-          <div className="visual-bottom">
-            <span className="crosshair">+</span>
-            <div>
-              From the first question
-              <br />
-              <strong>to a better-designed board.</strong>
-            </div>
-            <span className="visual-coordinate">
-              DESIGN
-              <br />
-              REVIEW
-              <br />
-              DEVELOP
-            </span>
-          </div>
         </div>
+      </section>
+      <section className="section" id="start-here">
+        <div className="section-heading"><h2>What are you working on?</h2></div>
+        <div className="starting-grid">
+          {startingPoints.map((point) => {
+            const item = items.find((entry) => entry.slug === point.slug);
+            return (
+              <Link key={point.slug} className="starting-card" to={`/services/${point.slug}`}>
+                <h3>{point.title}</h3>
+                <p>{point.detail}</p>
+                <strong>{item && !item.requires_quote ? money(item.price_minor, item.currency) : "Request a quote"}</strong>
+                <span className="text-link">{point.action} <Arrow /></span>
+              </Link>
+            );
+          })}
+        </div>
+        <Link className="text-link starting-shop" to="/shop">Browse digital designs <Arrow /></Link>
       </section>
       <section className="principles" aria-label="How we work">
         <p>
@@ -432,6 +437,21 @@ export function Shop() {
     </div>
   );
 }
+const serviceExamples: Record<string, { image?: string; caption: string; outcome?: string }> = {
+  "hardware-idea-review": {
+    image: "/cv_assets/incubator_PCB_Product_pcb_i_made_while_freelancing.png",
+    caption: "Example project: incubator controller PCB.",
+    outcome: "Leave with a written next-step plan covering feasibility, key risks and what to prototype first.",
+  },
+  "pcb-pre-order-review": {
+    image: "/product_images/Heater_Controller/HEATER CONTROLLER REV_A_Checked_prototype_v1.0_front_copper_plane.png",
+    caption: "Example project: heater controller layout and copper view.",
+    outcome: "Get a prioritised list of findings you can act on before submitting your files to a fabricator.",
+  },
+  "pcb-manufacturing-handoff": { caption: "Example project: heater controller board render." },
+  "prototype-enclosure-design": { caption: "Example project: exploded view of the restaurant pager enclosure." },
+};
+
 export function ItemPage() {
   const { slug } = useParams();
   const { items, available, business, loading } = useCatalog();
@@ -467,9 +487,13 @@ export function ItemPage() {
           <p className="eyebrow">{item.category}</p>
           <h1>{item.title}</h1>
           <p className="large-copy">{item.summary}</p>
-          {item.image_url && (
-            <img className="item-image" src={item.image_url} alt={item.title} />
+          {(item.image_url || serviceExamples[item.slug]) && (
+            <figure className="service-example">
+              <img className="item-image" src={item.image_url || serviceExamples[item.slug]?.image} alt={serviceExamples[item.slug]?.caption || item.title} />
+              {serviceExamples[item.slug] && <figcaption>{serviceExamples[item.slug].caption}</figcaption>}
+            </figure>
           )}
+          {serviceExamples[item.slug]?.outcome && <p className="large-copy">{serviceExamples[item.slug].outcome}</p>}
           <div className="prose-text">{item.description}</div>
           <section>
             <h2>What’s included</h2>
@@ -518,7 +542,7 @@ export function ItemPage() {
             {money(item.price_minor, item.currency)}
           </div>
           <p className="price-note">
-            {item.tax_mode === "automatic"
+            {item.requires_quote ? "Final scope and price are agreed before payment." : item.tax_mode === "automatic"
               ? "Includes applicable tax, calculated at checkout."
               : item.tax_bps
                 ? `Plus ${item.tax_bps / 100}% tax · total ${money(item.price_minor + Math.round((item.price_minor * item.tax_bps) / 10000), item.currency)}`
@@ -587,7 +611,7 @@ export function CheckoutPage() {
   const { items, available, business, loading } = useCatalog();
   const item = items.find((entry) => entry.slug === slug);
   return <div className="page-wrap">
-    <PageIntro label="CHECKOUT" title="A clear next step."><p>Review your order and provide your details. You can review the terms before payment.</p></PageIntro>
+    <PageIntro label={item?.requires_quote ? "QUOTE REQUEST" : "CHECKOUT"} title={item?.requires_quote ? "Tell us about your project" : "Review your order"}><p>Review your order and provide your details. You can review the terms before payment.</p></PageIntro>
     <ol className="checkout-steps" aria-label="Checkout progress">
       <li aria-current="step">Your details</li>
       <li>{item?.kind === "digital" ? "Licence & policies" : "Agreements"}</li>
