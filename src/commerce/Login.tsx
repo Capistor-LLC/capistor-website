@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { supabase, hasSupabase, enabledSignInProviders } from "../lib/supabase";
 import { useAuth } from "../lib/useAuth";
-import { Notice, PageIntro } from "./Shell";
+import { Notice } from "./Shell";
 import { api } from "./api";
 import { parseEmailLink } from "./emailLink";
 export function safeNext(value: string | null) {
@@ -161,20 +161,15 @@ export default function Login() {
     } else setBusy(false);
   }
   return (
-    <div className="page-wrap narrow">
+    <div className="auth-page">
       <Helmet>
         <title>Client sign-in — Capistor</title>
         <meta name="robots" content="noindex,nofollow" />
       </Helmet>
-      <PageIntro
-        label="YOUR CAPISTOR WORKSPACE"
-        title="One place for your project."
-      >
-        <p>
-          Agreements, progress, private files and payment records. Sign in to manage your orders securely.
-        </p>
-      </PageIntro>
+      <div className="auth-layout">
       <div className="login-card">
+        <h1>{loading || user || emailLink || recovering ? "Your Capistor account" : mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : mode === "magic" ? "Sign in by email" : "Sign in to Capistor"}</h1>
+        <p className="auth-intro">{next.startsWith("/checkout/") ? "Sign in or create an account to continue to your selected service." : "Access your orders, project updates and files."}</p>
         {!hasSupabase ? (
           <Notice>
             Client sign-in is being prepared. Email{" "}
@@ -290,29 +285,12 @@ export default function Login() {
                 : mode === "reset"
                   ? "Check your inbox for the password reset link."
                   : "Check your inbox for a secure sign-in link and open it in this browser."}
-            <button className="small-button" onClick={() => setSent(false)}>
+            <button className="small-button" onClick={() => { setSent(false); setMode("signin"); }}>
               Back to sign in
             </button>
           </Notice>
         ) : (
           <>
-            <div className="oauth-grid">
-              {providers.google && <button
-                className="button secondary"
-                disabled={busy}
-                onClick={() => void oauth("google")}
-              >
-                Continue with Google
-              </button>}
-              {providers.apple && <button
-                className="button secondary"
-                disabled={busy}
-                onClick={() => void oauth("apple")}
-              >
-                Continue with Apple
-              </button>}
-            </div>
-            {(providers.google || providers.apple) && <div className="login-divider"><span>or use email</span></div>}
             <form onSubmit={login} className="stack-form">
               <label>
                 Email address
@@ -332,6 +310,8 @@ export default function Login() {
                   />
                 </label>
               )}
+              {mode === "signin" && <button type="button" className="auth-reset" disabled={busy} onClick={() => { setError(""); setMode("reset"); }}>Forgot password?</button>}
+              {mode === "signup" && <small>Use at least 12 characters.</small>}
               <button className="button" disabled={busy}>
                 {busy
                   ? "Please wait…"
@@ -344,20 +324,41 @@ export default function Login() {
                         : "Sign in"}
               </button>
             </form>
+            {(mode === "signin" || mode === "signup") && (providers.google || providers.apple) && <>
+            <div className="login-divider"><span>or</span></div>
+            <div className="oauth-grid">
+              {providers.google && <button
+                className="button secondary"
+                disabled={busy}
+                onClick={() => void oauth("google")}
+              >
+                Continue with Google
+              </button>}
+              {providers.apple && <button
+                className="button secondary"
+                disabled={busy}
+                onClick={() => void oauth("apple")}
+              >
+                Continue with Apple
+              </button>}
+            </div>
+            </>}
             <div className="login-options">
-              <button onClick={() => setMode(mode === "signup" ? "signin" : "signup")}>
-                {mode === "signup" ? "Already have an account?" : "Create an account"}
-              </button>
-              <button onClick={() => setMode(mode === "reset" ? "signin" : "reset")}>
-                {mode === "reset" ? "Back to password sign-in" : "Forgot password?"}
-              </button>
-              <button onClick={() => setMode(mode === "magic" ? "signin" : "magic")}>
-                {mode === "magic" ? "Use a password instead" : "Use a one-time email link"}
-              </button>
+              {mode === "signin" ? <>
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signup"); }}>Create an account</button>
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("magic"); }}>Use a one-time email link</button>
+              </> : (
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signin"); }}>Back to sign in</button>
+              )}
             </div>
           </>
         )}
         {error && <Notice error>{error}</Notice>}
+      </div>
+      <figure className="auth-art">
+        <img src="/redesign/macro-render.webp" alt="" />
+        <figcaption>Component placement and layout from a Capistor board design</figcaption>
+      </figure>
       </div>
     </div>
   );
