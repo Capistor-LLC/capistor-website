@@ -68,37 +68,32 @@ const moreProjects = [
   {
     title: "CapiWatch ESP32 smartwatch",
     image: "capiwatch",
-    description: "An ESP32 smartwatch design with schematic, PCB and printable enclosure files. The repository documents the electronics and mechanical design together.",
+    description: "An ESP32 smartwatch design with schematic, PCB and printable enclosure files. The project combines electronics and mechanical design.",
     skills: "ESP32 · Wearable electronics · Printable enclosure",
-    repo: "Smart-Watch-ESP32-CapiWatch",
   },
   {
     title: "Smart Cube board assembly",
     image: "smart-cube",
     description: "A set of interconnected boards and flex sections for a compact assembly. The render shows one board from the design.",
     skills: "Multi-board layout · Flex PCB · Mechanical integration",
-    repo: "smart-cube-multi-pcb-flex-assembly",
   },
   {
     title: "AIR780EG cellular modem board",
     image: "cellular-modem",
     description: "A cellular development board design that pairs the AIR780EG module with an MCP73831 LiPo charger.",
     skills: "Cellular IoT · Battery charging · PCB layout",
-    repo: "air780eg-cellular-modem-board",
   },
   {
     title: "Compact USB joystick controller",
     image: "usb-joystick",
-    description: "A compact PCB for a USB joystick interface, with front and back board views in the project files.",
+    description: "A compact PCB for a USB joystick interface, with a layout designed around the joystick connections.",
     skills: "USB · Input controls · PCB layout",
-    repo: "usb-joystick-controller",
   },
   {
     title: "Capistor QX RP2040 carrier",
     image: "rp2040-carrier",
     description: "A carrier board design for the RP2040 Pico, with breakout connections and onboard power.",
     skills: "RP2040 · Carrier board · Power integration",
-    repo: "qx-rp2040-carrier",
   },
 ];
 
@@ -116,6 +111,7 @@ export default function CVPage() {
             <a className="button" href="#cv-projects">View projects</a>
             <a className="button secondary" href="#cv-capabilities">See capabilities</a>
             <a className="button secondary" href={personalInfo.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+            <a className="button secondary" href={personalInfo.github} target="_blank" rel="noreferrer">GitHub profile</a>
           </div>
         </div>
         <img src="/cv_assets/my_picture.png" alt="Shoaib Mustafa" />

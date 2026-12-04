@@ -6,7 +6,6 @@ type Project = {
   alt: string;
   description: string;
   skills: string;
-  repo?: string;
 };
 
 const stories: Record<string, { category: string; focus: string; evidence: string; extra?: { src: string; caption: string } }> = {
@@ -130,7 +129,6 @@ export default function ProjectGallery({ projects }: { projects: Project[] }) {
             <p>{story.focus}</p>
             <div className="cv-tool-list">{selected.skills.split(" · ").map((tool) => <span key={tool}>{tool}</span>)}</div>
             {story.extra && <figure><img src={story.extra.src} alt={story.extra.caption} loading="lazy" /><figcaption>{story.extra.caption}</figcaption></figure>}
-            {selected.repo && <a className="text-link" href={`https://github.com/manhoosbilli1/${selected.repo}`} target="_blank" rel="noreferrer">View project files on GitHub</a>}
           </div>
         )}
       </dialog>
