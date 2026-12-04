@@ -936,18 +936,34 @@ function CalendarPanel() {
         {error && <Notice error>{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         {calendar?.appointments.length ? calendar.appointments.map((a) => (
-          <article className="appointment-row" key={a.id}>
+          <article className="appointment-row" key={a.id + a.starts_at + a.status}>
             <p className="eyebrow">{date(a.starts_at)} · {humanStatus(a.status)}</p>
             <p>Order <Link to={`/portal/orders/${a.order_id}`}>{a.order_id.slice(0, 8)}…</Link></p>
             <form className="stack-form" onSubmit={(e) => {
-              e.preventDefault(); const f = new FormData(e.currentTarget); setBusy(true);
-              api("update-appointment", { id: a.id, meeting_url: f.get("meeting_url") || "", status: f.get("status"), notes: f.get("notes") || "" })
-                .then(() => { setNotice("Appointment updated."); load(); })
+              e.preventDefault(); const f = new FormData(e.currentTarget);
+              const slot = f.get("slot_id");
+              if (!slot && f.get("status") === "cancelled" && a.status !== "cancelled" &&
+                !window.confirm("Cancel this consultation? You can choose a new slot for the same order later.")) return;
+              setBusy(true); setError(""); setNotice("");
+              api("update-appointment", { id: a.id, slot_id: slot || null, meeting_url: f.get("meeting_url") || "", status: slot ? "scheduled" : f.get("status"), notes: f.get("notes") || "" })
+                .then(() => { setNotice(slot ? "Consultation rescheduled. Share the updated calendar event with the client." : "Appointment updated."); load(); })
                 .catch((e) => setError(e.message)).finally(() => setBusy(false));
             }}>
               {a.meeting_url && <a className="small-button" href={a.meeting_url} target="_blank" rel="noreferrer">Open meeting</a>}
               <label>Meeting URL<input name="meeting_url" type="url" defaultValue={a.meeting_url} placeholder="https://…" /></label>
               <label>Status<select name="status" defaultValue={a.status}><option>scheduled</option><option>completed</option><option>cancelled</option><option>no_show</option></select></label>
+              {["scheduled", "cancelled"].includes(a.status) && (
+                <label>Move to a new time (UAE)
+                  <select name="slot_id" defaultValue="">
+                    <option value="">Keep current time</option>
+                    {calendar.slots.filter((slot) => slot.status === "open" && Date.parse(slot.starts_at) > Date.now()).map((slot) => (
+                      <option key={slot.id} value={slot.id}>
+                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }).format(new Date(slot.starts_at))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>Notes visible to the client<textarea name="notes" defaultValue={a.notes} /></label>
               <button className="small-button" disabled={busy}>Update appointment</button>
             </form>

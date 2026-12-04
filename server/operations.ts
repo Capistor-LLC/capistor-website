@@ -254,6 +254,7 @@ export async function updateAppointment(ctx: Context, body: unknown) {
   const b = z
     .object({
       id,
+      slot_id: id.nullish(),
       meeting_url: z.string().url().max(2000).refine((value) => {
         const url = new URL(value);
         return url.protocol === "https:" && !url.username && !url.password;
@@ -262,16 +263,15 @@ export async function updateAppointment(ctx: Context, body: unknown) {
       notes: z.string().max(5000),
     })
     .parse(body);
-  const appointment = check(
-    await ctx.db.from("appointments").select("*").eq("id", b.id).single(),
-  );
-  check(
-    await ctx.db
-      .from("appointments")
-      .update({ ...b, updated_at: new Date().toISOString() })
-      .eq("id", b.id),
-  );
-  await event(ctx, appointment.order_id, "appointment", "Appointment updated", b.status, "", b.notes);
+  const changed = check(await ctx.db.rpc("change_consultation", {
+    p_id: b.id,
+    p_actor: ctx.user.id,
+    p_status: b.status,
+    p_slot: b.slot_id ?? null,
+    p_url: b.meeting_url,
+    p_notes: b.notes,
+  }));
+  if (!changed) throw new HttpError(409, "This change is unavailable. Refresh the calendar and choose an open future time to reschedule.");
   return { ok: true };
 }
 
