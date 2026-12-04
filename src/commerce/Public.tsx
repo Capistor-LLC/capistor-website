@@ -15,17 +15,19 @@ function ServiceRows() {
     <div className="service-rows">
       {items
         .filter((i) => i.kind === "service")
-        .map((item, n) => (
+        .map((item) => (
           <Link
             className="service-row"
             key={item.id}
             to={`/services/${item.slug}`}
           >
-            <span className="row-number">0{n + 1}</span>
             <div>
               <p className="eyebrow">{item.category.replace(/^\d+ \/ /, "")}</p>
               <h3>{item.title}</h3>
               <p>{item.summary}</p>
+              <ul className="service-row-deliverables" aria-label="Deliverables">
+                {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{entry}</li>)}
+              </ul>
             </div>
             <div className="row-price">
               <small>
@@ -48,72 +50,49 @@ function ServiceRows() {
     </div>
   );
 }
-const startingPoints = [
-  { slug: "hardware-idea-review", title: "I have a hardware idea", detail: "A 45-minute call and a written plan for your next step.", action: "See the idea review" },
-  { slug: "pcb-pre-order-review", title: "I have PCB files", detail: "Get prioritised findings before you pay for fabrication.", action: "See the PCB review" },
-  { slug: "custom-pcb-design", title: "I need something designed", detail: "Agree on the scope, files and delivery plan before work starts.", action: "Explore custom design" },
+const projectStages = [
+  { title: "Scope the idea", text: "Share a short brief. We agree on the deliverables, price and timeline before you pay." },
+  { title: "Design the hardware", text: "We design the PCB or enclosure and coordinate with suppliers when included in your scope. Review drawings and updates in your order." },
+  { title: "Build and test a prototype", text: "For projects that include prototyping, we check the sample against the agreed test plan and document what needs changing." },
+  { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
 ];
 
 export function Home() {
-  const { items } = useCatalog();
   return (
     <>
       <Seo
         title="PCB design, hardware reviews & consultation"
         url="/"
         description="Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai."
-        image="/bgimages/BgCircuit.jpg"
+        image="/redesign/race-timing-board.webp"
       />
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="status-dot" />
-            INDEPENDENT ENGINEERING · DUBAI, UAE
-          </p>
           <h1>From idea to <em>hardware.</em></h1>
           <p className="hero-description">PCB design, engineering reviews and prototype development.</p>
           <ServiceFinder />
         </div>
-        <div className="hero-visual">
-          <img
-            src="/bgimages/BgCircuit.jpg"
-            alt="Close-up of a populated PCB showing its components and fine traces"
-            width={3840}
-            height={2160}
-            loading="eager"
-          />
-        </div>
+        <figure className="hero-visual hero-board">
+          <img src="/redesign/race-timing-board.webp" alt="3D render of the race timing PCB with its connectors and surface-mounted components" width={1624} height={896} fetchPriority="high" />
+          <figcaption>Race timing board · 3D render</figcaption>
+        </figure>
       </section>
       <section className="section" id="start-here">
-        <div className="section-heading"><h2>What are you working on?</h2></div>
-        <div className="starting-grid">
-          {startingPoints.map((point) => {
-            const item = items.find((entry) => entry.slug === point.slug);
-            return (
-              <Link key={point.slug} className="starting-card" to={`/services/${point.slug}`}>
-                <h3>{point.title}</h3>
-                <p>{point.detail}</p>
-                <strong>{item && !item.requires_quote ? money(item.price_minor, item.currency) : "Request a quote"}</strong>
-                <span className="text-link">{point.action} <Arrow /></span>
-              </Link>
-            );
-          })}
-        </div>
+        <div className="section-heading"><h2>Compare services</h2></div>
+        <ServiceRows />
         <Link className="text-link starting-shop" to="/shop">Browse digital designs <Arrow /></Link>
       </section>
-      <section className="principles" aria-label="How we work">
-        <p>
-          <span>01</span> Scope before commitment
-        </p>
-        <p>
-          <span>02</span> Direct engineer communication
-        </p>
-        <p>
-          <span>03</span> Clear deliverables & records
-        </p>
-        <p>
-          <span>04</span> Engineering integrity guarantee
-        </p>
+      <section className="section project-story" aria-labelledby="project-story-title">
+        <div className="section-heading"><h2 id="project-story-title">How a hardware project unfolds</h2></div>
+        <ol className="project-story-grid">
+          {projectStages.map((stage, index) => (
+            <li key={stage.title}>
+              <img src={`/redesign/workflow-${index + 1}.webp`} alt="" width={520} height={693} loading="lazy" />
+              <h3>{stage.title}</h3>
+              <p>{stage.text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
       <section className="guarantee-strip">
         <div>
@@ -128,78 +107,6 @@ export function Home() {
           dispatch.
         </p>
         <Link className="text-link" to="/legal/refunds">Read the guarantee <Arrow /></Link>
-      </section>
-      <section className="section">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">WORK WITH CAPISTOR</p>
-            <h2>Start where you are.</h2>
-          </div>
-          <p>
-            You don’t need a finished specification.
-            <br />
-            You do need a clear next step.
-          </p>
-        </div>
-        <ServiceRows />
-        <p className="section-note">
-          Prices are in the displayed currency. Any applicable tax is shown
-          before you order. Custom work is quoted after scope review.
-        </p>
-      </section>
-      <section className="process-section section">
-        <div>
-          <p className="eyebrow">NO GUESSWORK</p>
-          <h2>
-            You should always know
-            <br />
-            what happens next.
-          </h2>
-          <p className="body-copy">
-            A good engineering project needs more than a payment button. It
-            needs shared expectations and a useful record of the work.
-          </p>
-          <ButtonLink to="/services" secondary>
-            See how ordering works
-          </ButtonLink>
-        </div>
-        <ol className="process-list">
-          <li>
-            <span>01</span>
-            <div>
-              <h3>Tell me what you’re building</h3>
-              <p>Choose a service and share a non-confidential brief.</p>
-            </div>
-          </li>
-          <li>
-            <span>02</span>
-            <div>
-              <h3>Agree on the work</h3>
-              <p>
-                Review the scope, price, dates and agreements before payment.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>03</span>
-            <div>
-              <h3>Follow the progress</h3>
-              <p>
-                Keep signed documents, files and dated updates in your order
-                workspace.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>04</span>
-            <div>
-              <h3>Leave with something useful</h3>
-              <p>
-                Receive the agreed deliverables and export your project record.
-              </p>
-            </div>
-          </li>
-        </ol>
       </section>
       <section className="section founder-strip">
         <img
@@ -260,32 +167,10 @@ export function Home() {
       <section className="section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">FROM THE WORKBENCH</p>
-            <h2>A little clarity goes a long way.</h2>
+            <h2>Get ready for your project</h2>
+            <p>Our guides help you write a useful brief, prepare PCB files for review and know what to expect before fabrication.</p>
           </div>
-          <Link className="text-link" to="/journal">
-            Read the journal <Arrow />
-          </Link>
-        </div>
-        <div className="article-preview">
-          <Link to="/journal/better-hardware-project-brief">
-            <span className="eyebrow">PLANNING · 4 MIN READ</span>
-            <h3>
-              Before you design a PCB,
-              <br />
-              write a better brief.
-            </h3>
-            <Arrow />
-          </Link>
-          <Link to="/journal/pcb-review-before-manufacturing">
-            <span className="eyebrow">PCB DESIGN · 4 MIN READ</span>
-            <h3>
-              What a pre-order PCB
-              <br />
-              review can actually tell you.
-            </h3>
-            <Arrow />
-          </Link>
+          <Link className="text-link" to="/journal">Read the project guides <Arrow /></Link>
         </div>
       </section>
     </>
