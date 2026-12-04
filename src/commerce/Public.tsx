@@ -51,10 +51,10 @@ export function Home() {
         title="PCB design, hardware reviews & consultation"
         url="/"
         description="Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai."
-        image="/redesign/macro-render.webp"
+        image="/redesign/race-timing-board-angle.webp"
       />
       <section className="hero hero-full-bleed">
-        <img className="hero-backdrop" src="/redesign/macro-render.webp" alt="" fetchPriority="high" />
+        <img className="hero-backdrop" src="/redesign/race-timing-board-angle.webp" alt="" fetchPriority="high" />
         <div className="hero-copy">
           <h1>From idea to <em>hardware.</em></h1>
           <p className="hero-description">PCB design, engineering reviews and prototype development.</p>

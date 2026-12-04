@@ -2013,7 +2013,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 67% center;
+  object-position: 52% center;
 }
 .commerce .hero-full-bleed .hero-copy {
   width: min(100%, 31rem);
@@ -2026,8 +2026,32 @@
 }
 .commerce .hero-full-bleed h1 { font-size: clamp(2.5rem, 5vw, 4.4rem); }
 @media (max-width: 640px) {
-  .commerce .hero-full-bleed { align-items: flex-end; padding: 9rem 1rem 1rem; }
-  .hero-backdrop { object-position: 72% top; }
+  .commerce .hero-full-bleed {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: 0;
+    background: var(--paper);
+  }
+  .hero-full-bleed .hero-backdrop {
+    position: static;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+  }
+  .commerce .hero-full-bleed .hero-copy {
+    width: 100%;
+    padding: 1.35rem 1rem 1.5rem;
+    background: var(--paper);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 .commerce .hero-full-bleed .hero-description { color: #243650; }
@@ -2039,9 +2063,6 @@
 .commerce .hero-full-bleed .finder-options button:focus-visible {
   background: rgb(248 251 255 / 85%);
   border-color: var(--accent);
-}
-@media (max-width: 640px) {
-  .commerce .hero-full-bleed .hero-copy { background-color: rgb(245 249 255 / 20%); }
 }
 
 .service-comparison {
