@@ -64,18 +64,15 @@ export function Home() {
         title="PCB design, hardware reviews & consultation"
         url="/"
         description="Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai."
-        image="/redesign/race-timing-board.webp"
+        image="/redesign/macro-render.webp"
       />
-      <section className="hero">
+      <section className="hero hero-full-bleed">
+        <img className="hero-backdrop" src="/redesign/macro-render.webp" alt="" fetchPriority="high" />
         <div className="hero-copy">
           <h1>From idea to <em>hardware.</em></h1>
           <p className="hero-description">PCB design, engineering reviews and prototype development.</p>
           <ServiceFinder />
         </div>
-        <figure className="hero-visual hero-board">
-          <img src="/redesign/race-timing-board.webp" alt="3D render of the race timing PCB with its connectors and surface-mounted components" width={1624} height={896} fetchPriority="high" />
-          <figcaption>Race timing board · 3D render</figcaption>
-        </figure>
       </section>
       <section className="section" id="start-here">
         <div className="section-heading"><h2>Compare services</h2></div>
