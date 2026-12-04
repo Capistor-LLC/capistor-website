@@ -18,7 +18,8 @@ const stories: Record<string, { category: string; focus: string; evidence: strin
   "Race timing electronics": {
     category: "Connected devices",
     focus: "Fit RF circuitry and wired interfaces onto a timing board while keeping the edge connectors accessible.",
-    evidence: "The populated board render shows how the connectors and components fit together.",
+    evidence: "Original 4K angled render showing the populated board and its edge connectors.",
+    extra: { src: "/redesign/race-timing-board.webp", caption: "Top-down view of the race timing PCB" },
   },
   "Restaurant call pager": {
     category: "Product prototypes",

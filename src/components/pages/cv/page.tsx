@@ -15,8 +15,8 @@ const projects = [
   },
   {
     title: "Race timing electronics",
-    image: "/redesign/race-timing-board.webp",
-    alt: "Purple race timing board render showing its connectors and components",
+    image: "/redesign/race-timing-board-angle.webp",
+    alt: "Angled render of the purple race timing PCB with its edge connectors",
     description: "A timing-box PCB design for athlete tracking, with an RF section and wired interfaces. The render shows component placement and connector access on the revised board.",
     skills: "PCB layout · RF integration · Mechanical fit",
   },
