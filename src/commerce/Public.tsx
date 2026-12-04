@@ -9,47 +9,34 @@ import { FIVERR_URL } from "./catalog";
 import { api, trackJourney } from "./api";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 
-function ServiceRows() {
+function ServiceComparison() {
   const { items, available } = useCatalog();
   return (
-    <div className="service-rows">
-      {items
-        .filter((i) => i.kind === "service")
-        .map((item) => (
-          <Link
-            className="service-row"
-            key={item.id}
-            to={`/services/${item.slug}`}
-          >
-            <div>
-              <p className="eyebrow">{item.category.replace(/^\d+ \/ /, "")}</p>
-              <h3>{item.title}</h3>
-              <p>{item.summary}</p>
-              <ul className="service-row-deliverables" aria-label="Deliverables">
-                {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{entry}</li>)}
-              </ul>
-            </div>
-            <div className="row-price">
-              <small>
-                {item.requires_quote
-                  ? "Starting from"
-                  : available
-                    ? "Fixed scope"
-                    : "Guide price"}
-              </small>
-              <strong>{money(item.price_minor, item.currency)}</strong>
-              <small>
-                {item.requires_quote
-                  ? "Final quote before commitment"
-                  : `${item.delivery_days} business days after kickoff`}
-              </small>
-            </div>
-            <Arrow />
-          </Link>
-        ))}
+    <div className="service-comparison">
+      {items.filter((item) => item.kind === "service").map((item) => (
+        <article className="service-plan" key={item.id}>
+          <header>
+            <p className="eyebrow">{item.category.replace(/^\d+ \/ /, "")}</p>
+            <h3>{item.title}</h3>
+          </header>
+          <p className="service-plan-price">
+            <small>{item.requires_quote ? "Starting from" : available ? "Fixed price" : "Guide price"}</small>
+            <strong>{money(item.price_minor, item.currency)}</strong>
+          </p>
+          <p>{item.summary}</p>
+          <ul aria-label="Deliverables">
+            {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{entry}</li>)}
+          </ul>
+          <div className="service-plan-footer">
+            <small>{item.requires_quote ? "Final scope and price agreed before payment" : `${item.delivery_days} business days after kickoff`}</small>
+            <ButtonLink to={`/services/${item.slug}`}>{item.requires_quote ? "View quote details" : "View service"}</ButtonLink>
+          </div>
+        </article>
+      ))}
     </div>
   );
 }
+
 const projectStages = [
   { title: "Scope the idea", text: "Share a short brief. We agree on the deliverables, price and timeline before you pay." },
   { title: "Design the hardware", text: "We design the PCB or enclosure and coordinate with suppliers when included in your scope. Review drawings and updates in your order." },
@@ -76,7 +63,7 @@ export function Home() {
       </section>
       <section className="section" id="start-here">
         <div className="section-heading"><h2>Compare services</h2></div>
-        <ServiceRows />
+        <ServiceComparison />
         <Link className="text-link starting-shop" to="/shop">Browse digital designs <Arrow /></Link>
       </section>
       <section className="section project-story" aria-labelledby="project-story-title">
@@ -186,7 +173,7 @@ export function Services() {
           custom board. Every service has clear inclusions and limits.
         </p>
       </PageIntro>
-      <ServiceRows />
+      <ServiceComparison />
       <section className="two-col section">
         <div>
           <h2>Before the clock starts.</h2>
