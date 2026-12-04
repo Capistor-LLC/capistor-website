@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { cvData } from "../../../data/cvData";
 import Seo from "../../ui/Seo";
 import Capabilities from "./Capabilities";
+import ProjectGallery from "./ProjectGallery";
 
 const projects = [
 
@@ -122,36 +123,14 @@ export default function CVPage() {
 
       <section className="cv-section" id="cv-projects">
         <h2>Selected hardware projects</h2>
-        <div className="cv-project-grid">
-          {projects.map((project) => (
-            <article key={project.title} className="cv-project">
-              <a href={project.image} target="_blank" rel="noreferrer" aria-label={`Open full-size image for ${project.title}`}>
-                <img src={project.image} alt={project.alt} loading="lazy" />
-              </a>
-              <div>
-                <h3>{project.title}</h3>
-                <p>{project.description}</p>
-                <p className="cv-skills">{project.skills}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-        <h3 className="cv-more-title">More hardware designs</h3>
-        <div className="cv-project-grid">
-          {moreProjects.map((project) => (
-            <article key={project.repo} className="cv-project">
-              <a href={`/cv_assets/${project.image}.webp`} target="_blank" rel="noreferrer" aria-label={`Open image for ${project.title}`}>
-                <img src={`/cv_assets/${project.image}.webp`} alt={project.title} loading="lazy" />
-              </a>
-              <div>
-                <h4>{project.title}</h4>
-                <p>{project.description}</p>
-                <p className="cv-skills">{project.skills}</p>
-                <a className="text-link" href={`https://github.com/manhoosbilli1/${project.repo}`} target="_blank" rel="noreferrer">View project files</a>
-              </div>
-            </article>
-          ))}
-        </div>
+        <ProjectGallery projects={[
+          ...projects,
+          ...moreProjects.map((project) => ({
+            ...project,
+            image: `/cv_assets/${project.image}.webp`,
+            alt: project.title,
+          })),
+        ]} />
         <div className="actions">
           <Link className="text-link" to="/work">Explore more of Capistor’s work</Link>
           <a className="text-link" href="https://www.fiverr.com/shoaibmustafa7" target="_blank" rel="noreferrer">View my Fiverr profile</a>
