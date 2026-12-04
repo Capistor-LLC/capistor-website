@@ -63,6 +63,44 @@ const projects = [
   },
 ];
 
+const moreProjects = [
+  {
+    title: "CapiWatch ESP32 smartwatch",
+    image: "capiwatch",
+    description: "An ESP32 smartwatch design with schematic, PCB and printable enclosure files. The repository documents the electronics and mechanical design together.",
+    skills: "ESP32 · Wearable electronics · Printable enclosure",
+    repo: "Smart-Watch-ESP32-CapiWatch",
+  },
+  {
+    title: "Smart Cube board assembly",
+    image: "smart-cube",
+    description: "A set of interconnected boards and flex sections for a compact assembly. The render shows one board from the design.",
+    skills: "Multi-board layout · Flex PCB · Mechanical integration",
+    repo: "smart-cube-multi-pcb-flex-assembly",
+  },
+  {
+    title: "AIR780EG cellular modem board",
+    image: "cellular-modem",
+    description: "A cellular development board design that pairs the AIR780EG module with an MCP73831 LiPo charger.",
+    skills: "Cellular IoT · Battery charging · PCB layout",
+    repo: "air780eg-cellular-modem-board",
+  },
+  {
+    title: "Compact USB joystick controller",
+    image: "usb-joystick",
+    description: "A compact PCB for a USB joystick interface, with front and back board views in the project files.",
+    skills: "USB · Input controls · PCB layout",
+    repo: "usb-joystick-controller",
+  },
+  {
+    title: "Capistor QX RP2040 carrier",
+    image: "rp2040-carrier",
+    description: "A carrier board design for the RP2040 Pico, with breakout connections and onboard power.",
+    skills: "RP2040 · Carrier board · Power integration",
+    repo: "qx-rp2040-carrier",
+  },
+];
+
 export default function CVPage() {
   const { personalInfo, experience, education, awards } = cvData;
   return (
@@ -98,7 +136,26 @@ export default function CVPage() {
             </article>
           ))}
         </div>
-        <Link className="text-link" to="/work">Explore more of Capistor’s work</Link>
+        <h3 className="cv-more-title">More hardware designs</h3>
+        <div className="cv-project-grid">
+          {moreProjects.map((project) => (
+            <article key={project.repo} className="cv-project">
+              <a href={`/cv_assets/${project.image}.webp`} target="_blank" rel="noreferrer" aria-label={`Open image for ${project.title}`}>
+                <img src={`/cv_assets/${project.image}.webp`} alt={project.title} loading="lazy" />
+              </a>
+              <div>
+                <h4>{project.title}</h4>
+                <p>{project.description}</p>
+                <p className="cv-skills">{project.skills}</p>
+                <a className="text-link" href={`https://github.com/manhoosbilli1/${project.repo}`} target="_blank" rel="noreferrer">View project files</a>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="actions">
+          <Link className="text-link" to="/work">Explore more of Capistor’s work</Link>
+          <a className="text-link" href="https://www.fiverr.com/shoaibmustafa7" target="_blank" rel="noreferrer">View my Fiverr profile</a>
+        </div>
       </section>
 
       <Capabilities />

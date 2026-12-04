@@ -2155,3 +2155,6 @@
 .cv-capability li + li { margin-top: .35rem; }
 .cv-tool-list { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; }
 .cv-tool-list span { padding: .25rem .55rem; border-radius: .4rem; background: #edf2fa; color: #243d61; font-size: .83rem; }
+
+.cv-more-title { margin: 2rem 0 1rem; }
+.cv-project h4 { margin-top: 0; font-size: 1.2rem; font-weight: 650; }
