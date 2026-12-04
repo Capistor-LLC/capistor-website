@@ -633,19 +633,31 @@ function OrderForm({ item }: { item: ShopItem }) {
 export function About() {
   const { business } = useCatalog();
   return (
-    <div className="page-wrap">
-      <Seo title="Meet Shoaib Mustafa & Capistor" url="/about" />
-      <PageIntro
-        label="THE ENGINEER BEHIND CAPISTOR"
-        title="Real work starts with a real conversation."
-      />
+    <div className="about-story">
+      <Seo title="About Capistor Technologies" url="/about" description="Meet Shoaib Mustafa and see how Capistor approaches PCB design, engineering reviews and prototype development." image="/redesign/race-timing-board.webp" />
+      <section className="about-masthead">
+        <div>
+          <h1>About Capistor</h1>
+          <p>We help people turn hardware ideas into designs they can build, test and improve.</p>
+          <ButtonLink to="/work" secondary>Explore our work</ButtonLink>
+        </div>
+        <figure>
+          <img src="/redesign/race-timing-board.webp" alt="Purple race timing circuit board with its edge connectors" width={1624} height={896} />
+          <figcaption>Race timing board · design render</figcaption>
+        </figure>
+      </section>
+      <section className="section about-mission">
+        <h2>Engineering starts with the right question.</h2>
+        <p>What should the product do? What could go wrong on the first build? We clarify the requirements and agree on what you’ll receive, whether you’re starting with a sketch or preparing an existing board for fabrication.</p>
+      </section>
+      <section className="section about-founder" aria-labelledby="about-founder-title">
       <div className="about-layout">
         <img
           src={business.portrait_url || "/cv_assets/my_picture.png"}
           alt="Shoaib Mustafa"
         />
         <article>
-          <h2>I’m Shoaib Mustafa.</h2>
+          <h2 id="about-founder-title">Meet Shoaib Mustafa</h2>
           <p>
             I work on PCB design, embedded electronics and the practical
             decisions involved in developing a product. Capistor is my business,
@@ -668,8 +680,15 @@ export function About() {
             Fiverr reviews describe work completed through my Fiverr profile.
             Read the original reviews and project context on Fiverr.
           </p>
-          <hr />
-          <h3>Company details</h3>
+        </article>
+      </div>
+      </section>
+      <section className="section about-company">
+        <div>
+          <h2>Company details</h2>
+          <p>Request company documents before committing to a project.</p>
+        </div>
+        <div>
           <dl className="details-list">
             <dt>Legal name</dt>
             <dd>{business.legal_name}</dd>
@@ -708,32 +727,12 @@ export function About() {
               View the redacted business licence <Arrow />
             </a>
           )}
-          <p>
-            Request company documents before committing to a project. Sensitive
-            personal information is withheld from public copies.
-          </p>
-        </article>
-      </div>
-      <section className="section two-col">
-        <div>
-          <h2>
-            Choose a payment route
-            <br />
-            you’re comfortable with.
-          </h2>
+          <p>For payment options, see the <Link to="/legal/terms">customer terms</Link> or ask us before ordering.</p>
         </div>
-        <div>
-          <p>
-            Eligible wallets and cards are processed on Stripe’s checkout. Bank
-            transfer is available when enabled for your order. Prefer an
-            established marketplace? Discuss a separately scoped order through
-            Fiverr, where Fiverr’s terms and fees apply.
-          </p>
-          <p>
-            Capistor does not hold escrow. Never pay twice for one order;
-            confirm the payment route before sending funds.
-          </p>
-        </div>
+      </section>
+      <section className="section about-next">
+        <h2>Bring us your next hardware question.</h2>
+        <ButtonLink to="/services">Explore engineering services</ButtonLink>
       </section>
     </div>
   );
