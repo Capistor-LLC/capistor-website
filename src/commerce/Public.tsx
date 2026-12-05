@@ -44,10 +44,19 @@ const projectStages = [
   { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
 ];
 
-const clientReviews = [
+const clientReviews: {
+  project: string;
+  quote?: string;
+  country: string;
+  rating: string;
+  context: string;
+  image?: string;
+}[] = [
   { project: "Basketball shot tracker", quote: "Shoaib delivered an exceptional PCB design for my basketball shot tracker project.", country: "United States", rating: "5", context: "The client highlighted schematic improvements and a Gerber check before delivery.", image: "/products/basketball-shot-timer-pcb.webp" },
   { project: "EMC engineering support", quote: "His documentation was thorough, his recommendations were well reasoned", country: "Iceland", rating: "5", context: "The client valued the explanation behind each recommendation." },
   { project: "PCB architecture review", quote: "clean, well-organized, and fully documented", country: "United States", rating: "4.7", context: "The client appreciated the review of potential edge cases and practical design recommendations." },
+  { project: "PCB engineering guidance", country: "Germany", rating: "4.7", context: "The client found Shoaib’s technical expertise helpful and recommended working with him." },
+  { project: "Repeat PCB collaboration", country: "Mauritius", rating: "5", context: "After a second collaboration, the client said they would return for future work." },
 ];
 
 function ClientTestimonials() {
@@ -60,17 +69,21 @@ function ClientTestimonials() {
       <div className="client-review-grid">
         {clientReviews.map((review) => (
           <article className="client-review" key={review.project}>
-            {review.image && <img src={review.image} alt="Basketball shot timer board render" loading="lazy" />}
+            <div className="client-review-media">
+              {review.image ? <img src={review.image} alt="Basketball shot timer board render" loading="lazy" /> : (
+                <span>Project image not shared publicly</span>
+              )}
+            </div>
             <div>
               <h3>{review.project}</h3>
-              <blockquote>“{review.quote}”</blockquote>
+              {review.quote ? <blockquote>“{review.quote}”</blockquote> : <p className="client-review-summary">Review summary</p>}
               <p>{review.context}</p>
               <p className="micro">Client in {review.country} · {review.rating}/5</p>
             </div>
           </article>
         ))}
       </div>
-      <p className="micro">Selected excerpts from reviews of Shoaib’s freelance engineering work.</p>
+      <p className="micro">Selected excerpts and summaries from reviews of Shoaib’s freelance engineering work.</p>
     </section>
   );
 }
