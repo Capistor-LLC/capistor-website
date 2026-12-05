@@ -2040,8 +2040,9 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
-    object-fit: contain;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 52% center;
   }
   .commerce .hero-full-bleed .hero-copy {
     width: 100%;
