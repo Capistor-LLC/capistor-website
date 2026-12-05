@@ -44,6 +44,37 @@ const projectStages = [
   { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
 ];
 
+const clientReviews = [
+  { project: "Basketball shot tracker", quote: "Shoaib delivered an exceptional PCB design for my basketball shot tracker project.", country: "United States", rating: "5", context: "The client highlighted schematic improvements and a Gerber check before delivery.", image: "/products/basketball-shot-timer-pcb.webp" },
+  { project: "EMC engineering support", quote: "His documentation was thorough, his recommendations were well reasoned", country: "Iceland", rating: "5", context: "The client valued the explanation behind each recommendation." },
+  { project: "PCB architecture review", quote: "clean, well-organized, and fully documented", country: "United States", rating: "4.7", context: "The client appreciated the review of potential edge cases and practical design recommendations." },
+];
+
+function ClientTestimonials() {
+  return (
+    <section className="section client-testimonials" id="testimonials" aria-labelledby="testimonials-title">
+      <div className="section-heading">
+        <h2 id="testimonials-title">Client testimonials</h2>
+        <a className="text-link" href={FIVERR_URL} target="_blank" rel="noreferrer">Read the original reviews <Arrow /></a>
+      </div>
+      <div className="client-review-grid">
+        {clientReviews.map((review) => (
+          <article className="client-review" key={review.project}>
+            {review.image && <img src={review.image} alt="Basketball shot timer board render" loading="lazy" />}
+            <div>
+              <h3>{review.project}</h3>
+              <blockquote>“{review.quote}”</blockquote>
+              <p>{review.context}</p>
+              <p className="micro">Client in {review.country} · {review.rating}/5</p>
+            </div>
+          </article>
+        ))}
+      </div>
+      <p className="micro">Selected excerpts from reviews of Shoaib’s freelance engineering work.</p>
+    </section>
+  );
+}
+
 export function Home() {
   return (
     <>
@@ -92,6 +123,7 @@ export function Home() {
         </p>
         <Link className="text-link" to="/legal/refunds">Read the guarantee <Arrow /></Link>
       </section>
+      <ClientTestimonials />
       <section className="section founder-strip">
         <img
           src="/cv_assets/my_picture.png"
