@@ -541,7 +541,9 @@ export function OrderPage() {
                 </p>
                 <p>
                   <strong>Delivery window:</strong>{" "}
-                  {o.item_snapshot.delivery_days} business days after kickoff,
+                  {o.item_snapshot.delivery_days}{" "}
+                  {o.item_snapshot.delivery_day_type === "calendar" ? "calendar" : "business"}{" "}
+                  {o.item_snapshot.delivery_days === 1 ? "day" : "days"} after kickoff,
                   unless your signed agreement states otherwise.
                 </p>
                 {o.accepted_license && (

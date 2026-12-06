@@ -13,6 +13,7 @@ export type ShopItem = {
   tax_code: string;
   tax_bps: number;
   delivery_days: number;
+  delivery_day_type?: "calendar" | "business";
   revision_limit: number;
   scope: string;
   exclusions: string;
