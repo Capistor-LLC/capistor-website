@@ -362,7 +362,7 @@ export function OrderPage() {
               </button>
             ))}
           </div>}
-          <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tab}>
+          <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tr(humanStatus(tab))}>
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}

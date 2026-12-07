@@ -67,13 +67,13 @@ const clientReviews: {
 ];
 
 function ClientTestimonials() {
-  const tr=useCopy();
+  const {t:tr,lang}=useLocale();
   const reviews = useRef<HTMLDivElement>(null);
   function step(direction:number) {
     const el=reviews.current;
     if(!el || el.children.length<2)return;
     const distance=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left;
-    el.scrollBy({left:distance*direction*(getComputedStyle(el).direction==="rtl"?-1:1),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    el.scrollBy({left:distance*direction,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   }
   return (
     <section className="section client-testimonials" id="testimonials" aria-labelledby="testimonials-title">
@@ -82,8 +82,8 @@ function ClientTestimonials() {
         <a className="text-link" href={FIVERR_URL} target="_blank" rel="noreferrer">{tr("Read the original reviews")} <Arrow /></a>
       </div>
       <div className="review-controls">
-        <button aria-label={tr("Previous review")} onClick={()=>step(-1)}>←</button>
-        <button aria-label={tr("Next review")} onClick={()=>step(1)}>→</button>
+        <button aria-label={tr("Previous review")} onClick={()=>step(-1)}>{lang==="ar"?"→":"←"}</button>
+        <button aria-label={tr("Next review")} onClick={()=>step(1)}>{lang==="ar"?"←":"→"}</button>
       </div>
       <div className="client-review-grid" ref={reviews}>
         {clientReviews.map((review) => (
