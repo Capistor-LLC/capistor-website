@@ -40,6 +40,12 @@ describe("Project intake",()=>{
     ai.run.mockResolvedValue({response:"Prototype\n"});
     expect(await (await suggest(request(sample),ai,origin)).json()).toEqual({intent:"prototype"});
   });
+  it("handles Arabic service questions and Cloudflare chat-completion responses",async()=>{
+    const ai={run:vi.fn().mockResolvedValue({choices:[{message:{content:"review"}}]})};
+    expect(await (await suggest(request("أحتاج إلى مراجعة لوحة إلكترونية قبل التصنيع"),ai,origin)).json()).toEqual({intent:"review"});
+    expect((await suggest(request("اتصل بي على ٠٥٠ ١٢٣ ٤٥٦٧"),ai,origin)).status).toBe(400);
+    expect(ai.run).toHaveBeenCalledTimes(1);
+  });
   it("keeps order records and files restricted by role and MFA",()=>{
     const actor={isAdmin:true,aal:"aal2",role:"editor"};
     expect(canManageOrders(actor)).toBe(false);
