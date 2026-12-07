@@ -50,7 +50,7 @@ Cloudflare handles the domain, HTTPS and hosting. Its Worker serves the built we
 
 React renders the pages and forms in the customer's browser. It sends authenticated requests to the Worker. Supabase supplies identity, sessions and the PostgreSQL database: products, orders, documents, payments, calendar and history.
 
-Stripe collects card and eligible wallet payments on its own hosted checkout. It reports confirmed events to the Worker. Resend sends transactional messages; Supabase uses Resend SMTP for account messages. Zoho is the human business mailbox for reading and replying to customer email.
+Stripe collects card and eligible wallet payments on its own hosted checkout. It reports confirmed events to the Worker. The Worker sends portal notifications through Zoho Mail. Supabase account messages require a separate SMTP configuration. See docs/notification-delivery.md.
 
 GitHub stores source code and its history. Cloudflare currently deploys through Wrangler on the development machine. A Git push alone does not publish to the live Cloudflare site.
 
@@ -74,7 +74,7 @@ Production Worker: https://dash.cloudflare.com/bbdebe6c12f4f314bae387d27f0176f1/
 Production Supabase: https://supabase.com/dashboard/project/mqzxzvesyjfftddquxik
 Staging Supabase: https://supabase.com/dashboard/project/bzkmfhjsqcttyrvbasjj
 Stripe live account: https://dashboard.stripe.com/acct_1UZ81FLFAmiFFgyn/
-Resend: https://resend.com/emails
+Authentication SMTP settings: https://supabase.com/dashboard/project/mqzxzvesyjfftddquxik/auth/smtp
 Zoho inbox: https://mail.zoho.com
 Zoho administration: https://mailadmin.zoho.com
 Google OAuth configuration: https://console.cloud.google.com/apis/credentials
@@ -91,7 +91,7 @@ The alternate host is deliberately not indexed. Use the main domain with custome
 3. React Router in src/App.tsx chooses the page. Public pages are also prerendered during the build for initial loading and search engines. React then attaches interactive behaviour.
 4. Commerce actions go to /api/commerce?action=... . server/handler.ts dispatches them. Public catalogue access differs from private order access.
 5. The backend validates the Supabase session, then checks ownership, role, MFA level, input shape and the current order state. The server derives trusted prices and totals; the browser cannot mark an order paid.
-6. The backend updates Supabase or calls Stripe/R2/Resend. It sends only the permitted result back to the browser. Private routes have no-store/noindex headers.
+6. The backend updates Supabase or calls Stripe/R2/Zoho. It sends only the permitted result back to the browser. Private routes have no-store/noindex headers.
 
 Two sources of content matter: saved database records drive commerce and editorial content, while source files provide layout, fallback catalogue content and some journal articles. A database edit may become visible after loading while the prerendered HTML remains old until the next build.
 
@@ -223,15 +223,11 @@ Test a normal Google customer returning to checkout, a repeat sign-in, sign-out,
 ---PAGE---
 # Email: sending versus receiving
 ## Two providers with different jobs
-Zoho hosts the business mailbox. shoaib@capistortechnologies.com is the mailbox, with support@ and inquiry@ aliases. Log into Zoho to read and reply. Resend sends application messages; it is not your inbox.
-
-Supabase authentication messages use smtp.resend.com on port 465 with the Resend SMTP credential. The sender is Capistor Technologies <support@capistortechnologies.com>. Login/recovery templates use the branded website confirmation screen rather than consuming the token just by opening a link.
-
-server/notifications.ts queues transactional delivery in notification_outbox, calls Resend and records results. A Cloudflare trigger every ten minutes retries recent failures within the provider idempotency window, with a maximum of three attempts. Older/uncertain failures need staff reconciliation; do not blindly resend indefinitely.
+The portal sends from shoaib@capistortechnologies.com through Zoho Mail. Use the same mailbox for replies. Supabase authentication runs separately. Verify smtp.zoho.com on port 465 and the same sender in the production SMTP dashboard. See docs/notification-delivery.md for setup, verification, approval and retry rules.
 
 Cloudflare DNS contains Zoho MX records and Zoho SPF/DKIM, plus Resend sending authentication and DMARC. Do not replace Zoho MX records with outbound-mail records. A provider's domain verification and a “delivered” event are different from inbox placement.
 
-Most recent verification: Resend accepted/delivered the auth test and its Insights no longer flagged sender/link-domain alignment. That does not prove it reached the inbox rather than junk. Ask recipients to mark legitimate mail as not spam, keep volumes low and relevant, and investigate bounces/complaints before increasing outreach.
+Historical verification before the Zoho switch: Resend accepted/delivered the auth test and its Insights no longer flagged sender/link-domain alignment. That does not prove it reached the inbox rather than junk. Ask recipients to mark legitimate mail as not spam, keep volumes low and relevant, and investigate bounces/complaints before increasing outreach.
 
 Business mailbox send/receive still needs an owner check. Auth templates and provider configuration live outside Git; export non-secret template text and record settings when changing them. Never commit reset links, SMTP passwords or live email payloads containing client data.
 
@@ -333,9 +329,9 @@ Keep schema migrations backward-compatible where possible. Restore databases onl
 ## What belongs where
 PUBLIC BUILD SETTINGS: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_PAYMENT_MODE. Staging overrides: VITE_STAGING_SUPABASE_URL and VITE_STAGING_SUPABASE_ANON_KEY. Optional analytics: VITE_GA_MEASUREMENT_ID and VITE_GA_MANUAL_ONLY. PUBLIC_INDEXING controls public indexing during the build.
 
-PRODUCTION WORKER VARIABLES: DEPLOYMENT_ENV=production; STRIPE_MODE=live; APP_ORIGIN=https://capistortechnologies.com; NOTIFICATION_FROM=Capistor Technologies <support@capistortechnologies.com>; MEETING_PROVIDER=jitsi; CONSULTATION_SCHEDULE=daily-10-21-dubai; STRIPE_PORTAL_CONFIGURATION_ID identifies the live portal configuration.
+PRODUCTION WORKER VARIABLES: DEPLOYMENT_ENV=production; STRIPE_MODE=live; APP_ORIGIN=https://capistortechnologies.com; NOTIFICATION_FROM=Shoaib Mustafa <shoaib@capistortechnologies.com>; MEETING_PROVIDER=jitsi; CONSULTATION_SCHEDULE=daily-10-21-dubai; STRIPE_PORTAL_CONFIGURATION_ID identifies the live portal configuration.
 
-ENCRYPTED WORKER SECRETS: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, RESEND_API_KEY and BANK_DETAILS_JSON. SUPABASE_URL, R2_ACCOUNT_ID and R2_BUCKET are also installed as bindings. Names are safe to document; values are not safe to publish.
+ENCRYPTED WORKER SECRETS: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, ZOHO_SMTP_PASSWORD and BANK_DETAILS_JSON. SUPABASE_URL, R2_ACCOUNT_ID and R2_BUCKET are also installed as bindings. Names are safe to document; values are not safe to publish.
 
 EXTERNAL SETTINGS: Supabase Site URL, redirect allowlist, SMTP, auth templates and OAuth provider secrets; Stripe payment methods, portal and webhook subscription; Cloudflare DNS and R2 CORS; Zoho mailbox aliases and authentication. Git does not automatically back up these dashboard settings.
 
@@ -371,7 +367,7 @@ PAYMENT BLOCKED: inspect order status, required signatures, enabled route, exist
 
 DOWNLOAD BLOCKED: verify confirmed payment, entitlement, correct user, approved file and R2 metadata. A 409 on a quarantined file is expected protection. Upload CORS errors need the exact site origin and headers permitted, not public bucket access.
 
-MAIL IN JUNK: check Resend delivery/bounce details, authentication and domain alignment, then the recipient folder. Delivered is not inbox. BOOKING ABSENT: check paid status, open slots, schedule variable and cron logs. A calendar download is not automatic external-calendar sync.
+MAIL IN JUNK: check Zoho Sent, bounces, authentication and domain alignment, then the recipient folder. Delivered is not inbox. BOOKING ABSENT: check paid status, open slots, schedule variable and cron logs. A calendar download is not automatic external-calendar sync.
 
 Evidence at handover: 80 automated tests across 15 files passed, along with typecheck, commerce lint and production build. Live checkout-session and billing-portal creation succeeded without real charges. Bank fallback, future slots, private-file gates and customer/admin separation were checked. Staging verified paid booking, digital download bytes, repeat operations and another customer's denial.
 

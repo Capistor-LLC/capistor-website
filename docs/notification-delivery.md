@@ -1,11 +1,17 @@
-# Appointment email dispatch
+# Project updates and notification delivery
 
-Staff → Notifications shows the latest 200 queue records. Booking automatically attempts the customer's confirmation after the appointment is committed, when email delivery is configured and enabled. Email failures never undo a booking. Owner, admin and support roles may inspect and retry queued appointment emails. Other roles and customers cannot access the queue.
+Open a paid custom order in Staff → Orders. Publish dated checkpoints on Progress. Use Files to upload and release photos or short videos, then select the released files when publishing the next checkpoint. A completed step records the actual date. Its original target stays in history. Selecting a step shows the note, attachments and client decision. The client can approve or request changes once per checkpoint. Publish revisions as new steps to retain the original response.
 
-Configure `RESEND_API_KEY` and `NOTIFICATION_FROM` with a sender on a verified Resend domain. These are server environment settings, never client variables. This sender is separate from Supabase authentication SMTP. Sandbox delivery is off unless `ALLOW_SANDBOX_EMAIL=true` is explicitly configured; leave it off for QA fixture accounts.
+Each completed checkpoint generates a draft from the recorded title and project reference. The owner or an administrator opens **Review checkpoint email** and chooses **Approve and send via Zoho**. No checkpoint enters the sending queue before approval. Staff can see due and overdue notices on the order list. New update indicators use the current browser and user. Meetings are shared in the workspace and staff calendar. Scheduling a custom project meeting does not send an invitation.
 
-The send action uses the order customer's verified email, checks the paid order and scheduled appointment, freezes the outbound message on first attempt, and uses a provider idempotency key based on the notification ID. Retries are limited to three attempts within 23 hours of first dispatch. After that, reconcile the provider record before creating another notification. A timeout is an uncertain result, not proof that no email was sent.
+## Mailbox
 
-The stored `sent` state means accepted by the provider, not inbox delivery. The UI states this explicitly. Delivery/bounce webhooks, scheduled retry jobs, SMS, and staff email recipients are not implemented by this dispatcher. Workspace entries are existing order records, not external messages. The current queue producer creates appointment-booked notices for the customer only.
+Use only shoaib@capistortechnologies.com at smtp.zoho.com on port 465 with TLS. Run scripts/connect-zoho.command on a trusted Mac with Wrangler signed into the production account. The helper checks the app password before putting ZOHO_SMTP_PASSWORD into encrypted Worker settings. Do not add secrets to client variables or source control. Owners and admins can use Staff → Notifications → Check Zoho sign-in without sending anything.
 
-Provider contract: https://resend.com/docs/dashboard/emails/idempotency-keys
+Configure [Supabase SMTP](https://supabase.com/dashboard/project/mqzxzvesyjfftddquxik/auth/smtp) separately for sign-up, recovery and invites. Set sender and username to the same mailbox, sender name Shoaib Mustafa, host smtp.zoho.com, port 465 and a valid Zoho app password. Keep custom SMTP enabled. Changing Cloudflare does not change this setting. Stripe controls any receipts it sends independently. The blog bulk sender is disabled.
+
+## Delivery checks
+
+Paid booking, reschedule, owner booking and digital download notices are automatic. Sandbox delivery is off by default. The Worker pins the sender, verifies the recipient and claims an outbox row before contacting Zoho. No alternate mail service is used. Staff → Notifications shows the latest 200 records.
+
+The scheduled job checks recent queued messages every ten minutes. Only connection failures known to precede submission can be retried automatically after a send attempt. The automatic window is 23 hours after queue creation, with up to three total attempts. If delivery is uncertain, check Zoho Sent and the recipient before taking further action. SMTP acceptance does not guarantee inbox placement.

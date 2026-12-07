@@ -19,7 +19,7 @@
     "DEPLOYMENT_ENV": "production",
     "STRIPE_MODE": "live",
     "APP_ORIGIN": "https://capistortechnologies.com",
-    "NOTIFICATION_FROM": "Capistor Technologies <support@capistortechnologies.com>",
+    "NOTIFICATION_FROM": "Shoaib Mustafa <shoaib@capistortechnologies.com>",
     "STRIPE_PORTAL_CONFIGURATION_ID": "bpc_1UeuQWLFAmiFFgyn84W6GiMf",
     "MEETING_PROVIDER": "jitsi",
     "CONSULTATION_SCHEDULE": "daily-10-21-dubai"

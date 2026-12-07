@@ -28,6 +28,6 @@
     "DEPLOYMENT_ENV": "preview",
     "STRIPE_MODE": "test",
     "ALLOW_SANDBOX_EMAIL": "true",
-    "NOTIFICATION_FROM": "Capistor Technologies <support@capistortechnologies.com>"
+    "NOTIFICATION_FROM": "Shoaib Mustafa <shoaib@capistortechnologies.com>"
   }
 }

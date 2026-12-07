@@ -1,6 +1,8 @@
+import {WorkerMailer} from 'worker-mailer';
+vi.mock('worker-mailer',()=>({LogLevel:{NONE:4},WorkerMailer:{connect:vi.fn()}}));
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { randomUUID } from "node:crypto";
-import { checkpointEmail, checkpointRequest, projectOrder, publishCheckpoint, readPlan, revisionId, schedule } from "../server/checkpoints.js";
+import { checkpointEmail, checkpointRequest, projectOrder, respondToCheckpoint, publishCheckpoint, readPlan, revisionId, schedule } from "../server/checkpoints.js";
 import { approveCheckpointEmail } from "../server/notifications.js";
 import { validateFile } from "../server/policy.js";
 import type { Order, OrderEvent } from "../src/commerce/types.js";
@@ -61,6 +63,20 @@ describe("Custom project progress",()=>{
     expect(readPlan(events).completed).toHaveLength(1);
     expect(readPlan(events).remaining).toEqual([steps[1]]);
   });
+  it("keeps client feedback attached to the original checkpoint without advancing progress",()=>{
+    const done={kind:"checkpoint",id:randomUUID(),outcome:"[]",detail:"Ready"} as OrderEvent;
+    const feedback={kind:"checkpoint_feedback",outcome:done.id,title:"Changes requested · Design review",detail:"Adjust mounting holes"} as OrderEvent;
+    const plan=readPlan([first,done,feedback]);
+    expect(plan.completed[0].feedback?.note).toBe(feedback.detail);
+    expect(plan.revision).toBe(done.id);
+    expect(plan.remaining).toEqual([steps[1]]);
+  });
+  it("requires the actual client and an explanation to request changes",async()=>{
+    const client_id=randomUUID();
+    const body={decision:"revise",event_id:randomUUID(),note:" "};
+    await expect(respondToCheckpoint({user:{id:randomUUID()}} as Context,{...order,client_id},body)).rejects.toMatchObject({status:403});
+    await expect(respondToCheckpoint({user:{id:client_id}} as Context,{...order,client_id},body)).rejects.toMatchObject({status:400});
+  });
   it("prepares the sender, reference and private workspace link",()=>{
     vi.stubEnv("APP_ORIGIN","https://capistortechnologies.com");
     const email=checkpointEmail(order,steps[0].title);
@@ -73,10 +89,10 @@ describe("Custom project progress",()=>{
     vi.stubEnv("APP_ORIGIN","https://capistortechnologies.com");
     vi.stubEnv("STRIPE_MODE","test");
     vi.stubEnv("ALLOW_SANDBOX_EMAIL","true");
-    vi.stubEnv("RESEND_API_KEY","mock");
-    vi.stubEnv("NOTIFICATION_FROM","support@example.com");
-    const provider = vi.fn().mockResolvedValue(Response.json({id:"mock-message"}));
-    vi.stubGlobal("fetch",provider);
+    vi.stubEnv("ZOHO_SMTP_PASSWORD","mock");
+
+    const provider=vi.fn().mockResolvedValue(undefined);
+    vi.mocked(WorkerMailer.connect).mockResolvedValue({send:provider,close:vi.fn().mockResolvedValue(undefined)} as unknown as WorkerMailer);
     const event = {id:randomUUID(),title:steps[0].title};
     const records:Record<string,unknown> = {order_events:event,client_orders:{...order,client_id:"buyer"}};
     const from = (table:string)=>{
@@ -102,9 +118,8 @@ describe("Custom project progress",()=>{
     await approveCheckpointEmail(ctx,input);
     expect(getUserById).toHaveBeenCalledWith("buyer");
     expect(provider).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(provider.mock.calls[0][1].body)).toEqual({
-      ...checkpointEmail(order,event.title),to:["buyer@example.com"],
-    });
+    const {subject,text}=checkpointEmail(order,event.title);
+    expect(provider.mock.calls[0][0]).toMatchObject({subject,text,to:'buyer@example.com',from:{email:'shoaib@capistortechnologies.com'}});
   });
   it("supports short videos and enforces size limits",()=>{
     for(const name of ["test.mp4","test.MOV","test.webm"]) expect(validateFile(name,1024)).toBe(name);

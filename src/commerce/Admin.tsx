@@ -1,3 +1,5 @@
+import {useAuth} from "../lib/useAuth";
+import { ProjectAlert } from "./ProjectTools";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -52,6 +54,7 @@ const newItem: ShopItem = {
   booking_required: false,
 };
 export default function CommerceAdmin() {
+  const {user}=useAuth();
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -215,6 +218,7 @@ export default function CommerceAdmin() {
                   </div>
                   <div>
                     <h3>{o.item_snapshot.title}</h3>
+                    <ProjectAlert order={o} userId={user?.id}/>
                     {o.needsPlan && <strong className="plan-prompt">Set up checkpoints →</strong>}
                     <p>
                       {o.client_name} · {o.company}
@@ -921,17 +925,27 @@ function CustomersPanel() {
 }
 
 function CalendarPanel() {
-  const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[] } | null>(null);
+  const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[]; meetings: (Appointment & { client_orders?: { reference: string } })[] } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[] }>("calendar").then(setCalendar).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => api<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[]; meetings: (Appointment & { client_orders?: { reference: string } })[] }>("calendar").then(setCalendar).catch((e) => setError(e.message)), []);
   useEffect(() => {
     void load();
   }, [load]);
   return (
     <div className="admin-grid calendar-admin">
       <div className="panel admin-form">
+        {calendar?.meetings.length ? <>
+          <h2>Project meetings</h2>
+          {calendar.meetings.map(m=><article key={m.id} className="appointment-row">
+            <strong>{date(m.starts_at)} · {(Date.parse(m.ends_at)-Date.parse(m.starts_at))/60000} minutes</strong>
+            <div className="actions">
+              <Link className="text-link" to={`/portal/orders/${m.order_id}?tab=meetings`}>{m.client_orders?.reference} · Manage meeting</Link>
+              <a className="small-button" href={m.meeting_url} target="_blank" rel="noreferrer">Join</a>
+            </div>
+          </article>)}
+        </> : null}
         <h2>Upcoming consultations</h2>
         <p>Paid bookings receive a joining link automatically. For Jitsi calls, open the link a few minutes early and sign in as host. Only admit the expected client.</p>
         {error && <Notice error>{error}</Notice>}

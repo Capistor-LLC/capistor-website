@@ -179,11 +179,13 @@ export async function recordNegotiation(ctx: Context, body: unknown) {
 
 export async function listCalendar(ctx: Context) {
   staffRole(ctx, ["owner", "admin", "sales", "support", "engineer"]);
-  const [slots, appointments] = await Promise.all([
+  const [slots, appointments, meetings] = await Promise.all([
     ctx.db.from("availability_slots").select("*").order("starts_at").gte("ends_at", new Date().toISOString()).limit(500),
     ctx.db.from("appointments").select("*,client_orders(reference)").order("starts_at").gte("ends_at", new Date(Date.now() - 86400000).toISOString()).limit(500),
+    ctx.db.from("project_meetings").select("*,client_orders(reference)").eq("status","scheduled")
+      .gte("ends_at",new Date().toISOString()).order("starts_at"),
   ]);
-  return { slots: check(slots), appointments: check(appointments) };
+  return { slots: check(slots), appointments: check(appointments), meetings: check(meetings) };
 }
 
 export async function addAvailability(ctx: Context, body: unknown) {
@@ -193,6 +195,11 @@ export async function addAvailability(ctx: Context, body: unknown) {
     .parse(body);
   if (new Date(b.ends_at) <= new Date(b.starts_at) || new Date(b.starts_at) <= new Date())
     throw new HttpError(400, "Choose a future time with an end after the start");
+  const overlaps=check(await ctx.db.from("availability_slots").select("id")
+    .lt("starts_at",b.ends_at).gt("ends_at",b.starts_at).limit(1));
+  const meetings=check(await ctx.db.from("project_meetings").select("id").eq("status","scheduled")
+    .lt("starts_at",b.ends_at).gt("ends_at",b.starts_at).limit(1));
+  if(overlaps.length || meetings.length) throw new HttpError(409,"This time overlaps an existing slot or project meeting.");
   return check(
     await ctx.db
       .from("availability_slots")

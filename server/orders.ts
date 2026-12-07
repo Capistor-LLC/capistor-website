@@ -1,3 +1,4 @@
+import {emailReadiness} from "./zoho.js";
 import { checkpointEmail, projectOrder, readPlan } from "./checkpoints.js";
 import { allRows, rowsForIds } from "./pagination.js";
 import { randomUUID } from "node:crypto";
@@ -340,6 +341,9 @@ export async function detail(ctx: Context, orderId: string) {
         )
       : [];
   const project = projectOrder(order) ? readPlan(events) : undefined;
+  const meetings = project ? check(await ctx.db.from("project_meetings")
+    .select("id,order_id,starts_at,ends_at,meeting_url,status,created_at").eq("order_id",orderId)
+    .eq("status","scheduled").gte("ends_at",new Date().toISOString()).order("starts_at")) : [];
   const canPlan = ctx.isAdmin && ["owner", "admin", "engineer"].includes(ctx.role || "");
   if (project?.completed.length && ctx.isAdmin && ["owner", "admin"].includes(ctx.role || "")) {
     const mail = check(await ctx.db.from("notification_outbox").select("id,status")
@@ -352,8 +356,10 @@ export async function detail(ctx: Context, orderId: string) {
   return {
     order,
     project,
+    meetings,
+    mailReady:ctx.isAdmin && emailReadiness().configured && emailReadiness().sendingEnabled,
     canPlan,
-    events: events.map(e => ["project_plan", "checkpoint"].includes(e.kind) ? { ...e, outcome: "" } : e),
+    events: events.map(e => ["project_plan", "checkpoint", "checkpoint_feedback"].includes(e.kind) ? { ...e, outcome: "" } : e),
     files,
     documents,
     signatures,

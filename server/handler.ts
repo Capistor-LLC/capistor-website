@@ -3,7 +3,7 @@ import { z, ZodError } from "zod";
 import { authenticate, staffRole } from "./auth.js";
 import { database, check } from "./runtime.js";
 import { HttpError, id, text, csvCell } from "./policy.js";
-import { checkpointRequest, publishCheckpoint } from "./checkpoints.js";
+import { checkpointRequest, publishCheckpoint, respondToCheckpoint, scheduleProjectMeeting, projectSummaries } from "./checkpoints.js";
 import { createOrder, detail, getOrder, event } from "./orders.js";
 import { beginPayment, stripeWebhook, btcWebhook } from "./payments.js";
 import { billingPortal } from "./billing.js";
@@ -19,7 +19,7 @@ import {
   confirmBank,
 } from "./admin.js";
 import { taxReadiness } from "./stripe-checkout.js";
-import { listNotifications, sendNotification, approveCheckpointEmail } from "./notifications.js";
+import { verifyMailbox, listNotifications, sendNotification, approveCheckpointEmail } from "./notifications.js";
 import { paymentMode, requestOriginAllowed } from "./environment.js";
 import {
   addAvailability,
@@ -205,6 +205,9 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "verify-mailbox":
+        result = await verifyMailbox(ctx);
+        break;
       case "notifications":
         result = await listNotifications(ctx);
         break;
@@ -212,14 +215,14 @@ export default async function handler(
         result = await sendNotification(ctx, z.object({id}).parse(body).id);
         break;
       case "orders":
-        result = check(
+        result = await projectSummaries(ctx, check(
           await ctx.db
             .from("client_orders")
             .select("*")
             .eq("client_id", ctx.user.id)
             .order("created_at", { ascending: false })
             .limit(200),
-        );
+        ), false);
         break;
       case "order":
         result = await detail(ctx, queryId());
@@ -294,6 +297,13 @@ export default async function handler(
           }),
         );
         result = { ok: true };
+        break;
+      }
+      case "project-meeting":
+      case "checkpoint-feedback": {
+        const {order_id,...input} = z.object({order_id:id}).passthrough().parse(body);
+        const order = await getOrder(ctx,order_id);
+        result = action==="project-meeting" ? await scheduleProjectMeeting(ctx,order,input) : await respondToCheckpoint(ctx,order,input);
         break;
       }
       case "checkpoint": {

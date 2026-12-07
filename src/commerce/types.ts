@@ -27,6 +27,8 @@ export type ShopItem = {
 };
 export type Order = {
   needsPlan?: boolean;
+  lastIncoming?: string;
+  nextStep?: ProjectStep;
   id: string;
   reference: string;
   client_id: string;
@@ -52,6 +54,7 @@ export type Order = {
   created_at: string;
 };
 export type OrderEvent = {
+  actor_id?: string;
   id: string;
   kind: string;
   title: string;
@@ -98,6 +101,7 @@ export type ProjectStep = {
   reached?: string;
   note?: string;
   files?: string[];
+  feedback?: {decision:string; note:string; date:string};
   email?: { from: string; subject: string; text: string; status: string };
 };
 export type ProjectPlan = {
@@ -107,6 +111,8 @@ export type ProjectPlan = {
 };
 export type OrderDetail = {
   project?: ProjectPlan;
+  meetings?: Appointment[];
+  mailReady?: boolean;
   canPlan?: boolean;
   order: Order;
   events: OrderEvent[];

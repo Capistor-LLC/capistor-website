@@ -9,7 +9,7 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 import MDEditor from "@uiw/react-md-editor";
 import { api } from "../../commerce/api";
-import { supabase, supabaseUrl, DbBlogSeries } from "../../lib/supabase";
+import { supabase, DbBlogSeries } from "../../lib/supabase";
 import { deriveExcerpt, deriveReadingMinutes, slugify } from "../../lib/blog";
 import AdminLayout from "./AdminLayout";
 
@@ -36,7 +36,6 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
   const [allSeries, setAllSeries] = useState<DbBlogSeries[]>([]);
   const [loading, setLoading] = useState(mode === "edit");
   const [saving, setSaving] = useState(false);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -242,49 +241,6 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
       setError(e.message ?? String(e));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const onSendEmail = async () => {
-    if (!id) {
-      setError("Save the post first before sending.");
-      return;
-    }
-    if (!isPublished) {
-      setError("Publish the post before sending.");
-      return;
-    }
-    if (!confirm("Send this post to all subscribers? This can't be undone."))
-      return;
-
-    setSending(true);
-    setError(null);
-    setInfo(null);
-    try {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      const res = await fetch(`${supabaseUrl}/functions/v1/send-blog-email`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ post_id: id }),
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `HTTP ${res.status}`);
-      }
-      const result = await res.json();
-      setEmailSentAt(new Date().toISOString());
-      setInfo(`Email sent to ${result.recipients ?? "subscribers"}.`);
-    } catch (e: any) {
-      setError(
-        `Send failed: ${e.message}. ` +
-          "Make sure the send-blog-email edge function is deployed and RESEND_API_KEY is set in Supabase secrets.",
-      );
-    } finally {
-      setSending(false);
     }
   };
 
@@ -502,20 +458,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
                 Not yet sent.
               </p>
             )}
-            <button
-              onClick={onSendEmail}
-              disabled={sending || !id || !isPublished}
-              className="w-full px-3 py-2 rounded-md bg-sexyblue text-kindofwhite font-futura text-xs hover:bg-capistor-600 transition-colors disabled:opacity-60"
-            >
-              {sending
-                ? "Sending…"
-                : emailSentAt
-                  ? "Send again"
-                  : "Send to subscribers"}
-            </button>
-            <p className="text-sexyblue/30 font-fransisco text-[10px] mt-2">
-              Requires Resend API key + edge function setup. See SETUP-ADMIN.md.
-            </p>
+            <p className="text-sexyblue/70 text-xs">Bulk email is paused. Published posts are available in the journal.</p>
           </div>
         </div>
 

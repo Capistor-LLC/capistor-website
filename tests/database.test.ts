@@ -103,11 +103,27 @@ beforeAll(async () => {
   item = String((await row("select id from shop_items limit 1")).id);
   await db.exec(readFileSync("supabase/migrations/0005_marketing_consent_fix.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0006_stripe_customers.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0009_project_meetings.sql", "utf8"));
 }, 30000);
 afterAll(async () => {
   await db.close();
 });
 describe("Postgres transactions and RLS", () => {
+  it("reserves both hours and releases only the project's slots on cancellation",async()=>{
+    const order = await makeOrder("service");
+    await db.query("update client_orders set status='in_progress',payment_status='paid' where id=$1",[order]);
+    const slot=randomUUID();
+    await db.query(`insert into availability_slots(id,starts_at,ends_at,created_by) values
+      ($1,now()+interval '40 days', now()+interval '40 days 45 minutes',$2),
+      (gen_random_uuid(),now()+interval '40 days 1 hour',now()+interval '40 days 105 minutes',$2)`,[slot,owner]);
+    const reserve="select project_meeting($1,$2,$3,120,'https://meet.jit.si/example',null) as id";
+    const meeting=await row(reserve,[order,owner,slot]);
+    expect((await row("select count(*)::int as n from availability_slots where project_meeting_id=$1 and status='held'",[meeting.id])).n).toBe(2);
+    await expect(db.query(reserve,[order,owner,slot])).rejects.toThrow();
+    await db.query("select project_meeting($1,$2,null,null,null,$3)",[order,owner,meeting.id]);
+    expect((await row("select status from availability_slots where id=$1",[slot])).status).toBe("open");
+    await expect(db.query("select project_meeting($1,$2,null,null,null,$3)",[order,owner,meeting.id])).rejects.toThrow();
+  });
   it('keeps billing mappings private and separates sandbox from live identities', async()=>{
     await db.exec('reset role');
     await db.query("insert into stripe_customers(user_id,mode,customer_id) values($1,'test','cus_test'),($1,'live','cus_live')",[client]);

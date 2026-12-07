@@ -1,8 +1,10 @@
+import {sender} from "./zoho.js";
 import { z } from "zod";
 import type { Context } from "./auth.js";
 import { staffRole } from "./auth.js";
 import { check } from "./runtime.js";
-import { allRows } from "./pagination.js";
+import { newMeetingUrl } from "./scheduling.js";
+import { allRows, rowsForIds } from "./pagination.js";
 import { HttpError, id, sha256, text } from "./policy.js";
 import { appOrigin } from "./environment.js";
 import type { Order, OrderEvent, ProjectPlan, ProjectStep } from "../src/commerce/types.js";
@@ -45,6 +47,10 @@ export function readPlan(events: OrderEvent[]): ProjectPlan {
       if (!next) throw new HttpError(409, "The project timeline needs review.");
       completed.push({ ...next, eventId: e.id, reached: e.created_at, note: e.detail,
         files: z.array(id).parse(JSON.parse(e.outcome)) });
+    } else if (e.kind === "checkpoint_feedback") {
+      const step = completed.find(s => s.eventId === e.outcome);
+      if (step) step.feedback = { decision: e.title, note: e.detail, date: e.created_at };
+      continue;
     } else continue;
     revision = e.id;
   }
@@ -91,7 +97,7 @@ export async function publishCheckpoint(ctx: Context, order: Order, request: z.i
 
 export function checkpointEmail(order: Pick<Order, "id" | "reference">, title: string) {
   return {
-    from: "Shoaib Mustafa <shoaib@capistortechnologies.com>",
+    from: sender,
     subject: order.reference + " · " + title,
     text: [
       "Hi,", "We’ve reached the “" + title + "” checkpoint for your project " + order.reference + ".",
@@ -99,4 +105,53 @@ export function checkpointEmail(order: Pick<Order, "id" | "reference">, title: s
       appOrigin() + "/portal/orders/" + order.id, "Best,\nShoaib Mustafa\nCapistor Technologies",
     ].join("\n\n"),
   };
+}
+
+
+export async function respondToCheckpoint(ctx: Context, order: Order, body: unknown) {
+  const input = z.object({ event_id:id, decision:z.enum(["approve","revise"]), note:z.string().trim().max(2000) }).parse(body);
+  if (ctx.user.id !== order.client_id || !projectOrder(order) || order.status === "completed")
+    throw new HttpError(403, "Only the client on an active project can review this checkpoint.");
+  if (input.decision === "revise" && !input.note) throw new HttpError(400,"Describe the change you need.");
+  const step = check(await ctx.db.from("order_events").select("id,title")
+    .eq("order_id", order.id).eq("id",input.event_id).eq("kind","checkpoint").maybeSingle());
+  if (!step) throw new HttpError(404, "Checkpoint not found.");
+  check(await ctx.db.from("order_events").insert({
+    id:revisionId("feedback/"+order.id, step.id), order_id:order.id, actor_id:ctx.user.id, kind:"checkpoint_feedback",
+    title:(input.decision==="approve" ? "Approved · " : "Changes requested · ")+step.title,
+    detail:input.note, outcome:step.id,
+  }));
+  return {ok:true};
+}
+
+export async function scheduleProjectMeeting(ctx: Context, order: Order, body: unknown) {
+  staffRole(ctx, ["owner","admin","engineer"]);
+  const input=z.union([
+    z.object({cancel_id:id}).strict(),
+    z.object({slot_id:id,minutes:z.union([z.literal(45),z.literal(120)])}).strict(),
+  ]).parse(body);
+  const cancel="cancel_id" in input;
+  return check(await ctx.db.rpc("project_meeting",{
+    p_order:order.id,p_actor:ctx.user.id,p_slot:cancel ? null : input.slot_id,
+    p_minutes:cancel ? null : input.minutes,p_url:cancel ? null : newMeetingUrl(),p_cancel:cancel ? input.cancel_id : null,
+  }));
+}
+
+export async function projectSummaries(ctx:Context, orders:Order[], staff:boolean) {
+  const active=orders.filter(projectOrder);
+  const events=await rowsForIds(active.map(o=>o.id), ids=>allRows((from,to)=>ctx.db.from("order_events")
+    .select("id,order_id,actor_id,kind,created_at,title,detail,findings,outcome").in("order_id",ids)
+    .in("kind",staff ? ["project_plan","checkpoint","checkpoint_feedback","message"] : ["message","update","checkpoint","project_meeting"])
+    .order("created_at").order("id").range(from,to)));
+  for(const order of active){
+    const rows=events.filter(e=>e.order_id===order.id);
+    const incoming=rows.filter(e=>staff ? e.actor_id===order.client_id : e.actor_id!==order.client_id);
+    order.lastIncoming=incoming.at(-1)?.id;
+    if(staff && order.status!=="completed" && ["owner","admin","engineer"].includes(ctx.role||"")){
+      const plan=readPlan(rows);
+      order.needsPlan=!plan.revision;
+      order.nextStep=plan.remaining[0];
+    }
+  }
+  return orders;
 }

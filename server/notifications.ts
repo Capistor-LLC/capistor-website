@@ -3,31 +3,32 @@ import type { Context } from './auth.js';
 import { staffRole } from './auth.js';
 import { check } from './runtime.js';
 import { HttpError, id } from './policy.js';
-import { appOrigin, paymentMode } from './environment.js';
+import { appOrigin } from './environment.js';
 import { prepareAppointmentMeeting } from './scheduling.js';
 
-export function providerError(status: number, body: unknown) {
-  const error = body as {name?: unknown; message?: unknown} | null;
-  const name = typeof error?.name === 'string' && /^[a-z_]{1,60}$/.test(error.name) ? error.name : 'request_failed';
-  // Provider errors can contain submitted addresses. Keep staff diagnostics useful
-  // without retaining recipient addresses or credentials in error text.
-  const detail = typeof error?.message === 'string' ? error.message
-    .replace(/Bearer\s+\S+|\b(?:re|sk|rk)_[A-Za-z0-9_]+/gi, '[redacted]')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
-    .replace(/[\r\n]+/g, ' ').slice(0, 240) : '';
-  return `Email provider returned HTTP ${status} (${name})${detail ? `: ${detail}` : ''}`;
+import { connectZoho, sendZoho, sender, emailReadiness, ConnectionFailure } from "./zoho.js";
+export { emailReadiness } from "./zoho.js";
+
+export async function verifyMailbox(ctx: Context) {
+  staffRole(ctx, ["owner", "admin"]);
+  const allowed = check(await ctx.db.rpc("consume_api_limit", {
+    p_key:"verify-zoho:"+ctx.user.id, p_limit:3, p_seconds:300,
+  }));
+  if (!allowed) throw new HttpError(429, "Please wait five minutes before checking the mailbox again.");
+  try {
+    const mailer = await connectZoho();
+    await mailer.close();
+    return {ok:true};
+  } catch {
+    throw new HttpError(502, "Zoho sign-in failed. Check the mailbox app password and SMTP settings.");
+  }
 }
 
-export function emailReadiness() {
-  return {
-    configured: !!(process.env.RESEND_API_KEY && process.env.NOTIFICATION_FROM),
-    sendingEnabled: paymentMode() === 'live' || process.env.ALLOW_SANDBOX_EMAIL === 'true',
-  };
-}
 export async function listNotifications(ctx: Context) {
   staffRole(ctx, ['owner', 'admin', 'support']);
   return {
     ...emailReadiness(),
+    canVerify:ctx.role==="owner" || ctx.role==="admin",
     items: check(await ctx.db.from('notification_outbox')
       .select('id,order_id,channel,template_key,status,attempts,last_error,created_at,sent_at')
       .order('created_at', {ascending:false}).limit(200)),
@@ -43,6 +44,8 @@ export function appointmentEmail(reference: string, orderId: string, origin: str
 // in the delivery outbox, where its event ID also deduplicates repeated clicks.
 export async function approveCheckpointEmail(ctx: Context, input: {order_id: string; event_id: string}) {
   staffRole(ctx, ["owner", "admin"]);
+  if (!emailReadiness().configured || !emailReadiness().sendingEnabled)
+    throw new HttpError(409, "Connect the verified Zoho mailbox before approval.");
   const event = check(await ctx.db.from("order_events").select("id,title")
     .eq("id",input.event_id).eq("order_id",input.order_id).eq("kind","checkpoint").maybeSingle());
   if (!event) throw new HttpError(404, "Checkpoint not found");
@@ -67,18 +70,18 @@ export async function sendNotification(ctx: Context, notificationId: unknown) {
 // invokes it only after ownership and payment have been checked transactionally.
 async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unknown) {
   const readiness = emailReadiness();
-  if (!readiness.configured) throw new HttpError(409, 'Configure RESEND_API_KEY and a verified NOTIFICATION_FROM sender first');
+  if (!readiness.configured) throw new HttpError(409, 'Connect the verified Zoho Mail account first');
   if (!readiness.sendingEnabled) throw new HttpError(409, 'External email sending is disabled in this sandbox');
   const row = check(await ctx.db.from('notification_outbox').select('*').eq('id', id.parse(notificationId)).single());
   if (row.status === 'sent') return {ok:true};
   if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached'].includes(row.template_key))
     throw new HttpError(409, 'This notification cannot be sent by this email dispatcher');
   const started = row.payload.email_started_at;
-  if (started && Date.now() - Date.parse(started) > 23 * 3600000)
-    throw new HttpError(409, 'Retry window expired. Reconcile the provider delivery record before sending a new notification');
+  if (started && !row.payload.safe_retry)
+    throw new HttpError(409, 'Check Zoho Sent before any further action. This delivery may have succeeded.');
   if (row.attempts >= 3) throw new HttpError(409, 'Three attempts reached. Review the email provider record before taking further action');
-  const order = check(await ctx.db.from('client_orders').select('id,reference,client_id,payment_status').eq('id', row.order_id).single());
-  if (order.payment_status !== 'paid') throw new HttpError(409, 'Notification paid order is no longer valid');
+  const order = check(await ctx.db.from('client_orders').select('id,reference,client_id,payment_status,status').eq('id', row.order_id).single());
+  if (order.payment_status !== 'paid' || order.status === 'cancelled') throw new HttpError(409, 'Notification paid order is no longer valid');
   const staffNotice = row.template_key === 'staff_appointment_booked';
   if (staffNotice) {
     const recipient = check(await ctx.db.from('staff_members').select('user_id').eq('user_id',row.recipient_user_id).eq('active',true).eq('role','owner').maybeSingle());
@@ -98,33 +101,32 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   const message = row.payload.email_message || (checkpoint ? {
     ...row.payload.draft, to: [data.user.email],
   } : {
-    from: process.env.NOTIFICATION_FROM!, to: [data.user.email],
+    from: sender, to: [data.user.email],
     ...(row.template_key === 'appointment_rescheduled' ? {
       subject: `Your Capistor consultation time changed · ${order.reference}`,
       text: `The consultation for order ${order.reference} has been rescheduled. Sign in to see the updated time and joining link and download the new calendar event. Replace any copy of the old event you imported.\n\n${appOrigin()}/portal/orders/${order.id}\n\nCapistor Technologies`,
     } : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
   });
-  // Compare-and-swap plus provider idempotency protects concurrent staff clicks.
-  // Freeze the message so a retry uses exactly the same provider request.
+  // SMTP has no idempotency key. Claim once and retry only when connection
+  // or authentication failed before any message could be submitted.
+  const payload = {...row.payload, email_started_at:new Date().toISOString(),
+    email_message:{...message,from:sender}, safe_retry:false};
   const claimed = check(await ctx.db.from('notification_outbox').update({
-    attempts: row.attempts + 1,
-    payload: {...row.payload,email_started_at:started || new Date().toISOString(),email_message:message},
-    last_error: 'Awaiting provider response; check the provider before retrying an uncertain result',
+    attempts: row.attempts + 1, payload,
+    last_error: 'Waiting for Zoho Mail. Check Sent if this status persists.',
   }).eq('id',row.id).eq('attempts',row.attempts).in('status',['queued','failed']).select('id').maybeSingle());
   if (!claimed) throw new HttpError(409, 'Another request is processing this notification. Refresh its status');
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method:'POST', headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type':'application/json','Idempotency-Key':`capistor-notification/${row.id}`},
-      body:JSON.stringify(message), signal:AbortSignal.timeout(15000),
-    });
-    if (!response.ok) throw new Error(providerError(response.status, await response.json().catch(() => null)));
-    const result = await response.json();
-    if (!result.id) throw new Error('Email provider did not return a message identifier');
-    check(await ctx.db.from('notification_outbox').update({status:'sent',sent_at:new Date().toISOString(),last_error:'',payload:{...row.payload,email_started_at:started || new Date().toISOString(),email_message:message,provider_id:result.id}}).eq('id',row.id));
+    await sendZoho(row.id,payload.email_message);
+    check(await ctx.db.from('notification_outbox').update({status:'sent',sent_at:new Date().toISOString(),
+      last_error:''}).eq('id',row.id));
     return {ok:true};
   } catch (error) {
-    const reason = error instanceof Error && error.message.startsWith('Email provider') ? error.message : 'Delivery status is uncertain. Check the provider record before retrying';
-    check(await ctx.db.from('notification_outbox').update({status:'failed',last_error:reason}).eq('id',row.id).neq('status','sent'));
+    const safe = error instanceof ConnectionFailure;
+    const reason = safe ? "Zoho connection or sign-in failed before submission." :
+      "Delivery uncertain. Check Zoho Sent before contacting the client again.";
+    check(await ctx.db.from('notification_outbox').update({status:'failed',last_error:reason,
+      payload:{...payload,safe_retry:safe}}).eq('id',row.id).neq('status','sent'));
     throw new HttpError(502,reason);
   }
 }
@@ -198,7 +200,7 @@ export async function retryPendingNotifications(db: Context['db']) {
     .gte('created_at',new Date(Date.now()-23*3600000).toISOString()).order('created_at').limit(25));
   for (const row of rows) {
     const started = row.payload.email_started_at;
-    if (started && Date.now() - Date.parse(started) > 23 * 3600000) continue;
+    if (started && !row.payload.safe_retry) continue;
     try {
       if (row.payload.appointment_id) await prepareAppointmentMeeting(db,row.payload.appointment_id);
       await deliverNotification({db},row.id);

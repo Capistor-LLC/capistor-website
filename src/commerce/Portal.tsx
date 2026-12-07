@@ -1,3 +1,4 @@
+import { ProjectAlert, ProjectMeetings, Gallery } from "./ProjectTools";
 import { MediaPreview, ProjectProgress } from "./ProjectProgress";
 import "./project-progress.css";
 import { useCallback, useEffect, useState, ReactNode } from "react";
@@ -113,6 +114,7 @@ export function Portal() {
               </div>
               <div>
                 <h3>{o.item_snapshot.title}</h3>
+                <ProjectAlert order={o} userId={user?.id}/>
                 <p className="micro">
                   {humanStatus(o.payment_status)} · {humanStatus(o.status)}
                 </p>
@@ -153,7 +155,7 @@ export function OrderPage() {
   const [selected, setTab] = useState(() => {
     const query = new URLSearchParams(location.search);
     if (query.get("payment") === "processing" || query.get("tab") === "payment") return "payment";
-    return query.get("tab") === "agreements" ? "agreements" : "";
+    return query.get("tab") === "meetings" ? "meetings" : query.get("tab") === "agreements" ? "agreements" : "";
   });
   const [bank, setBank] = useState<Record<string, string> | null>(null);
   const { business } = useCatalog();
@@ -225,7 +227,7 @@ export function OrderPage() {
   const project = data.project;
   const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
   const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
-  const tab = selected || (project ? "progress" : "history");
+  const tab = !project && ["progress","meetings","manage"].includes(selected) ? "history" : selected || (project ? "progress" : "history");
   const latest = documents.filter(
     (d) => !documents.some((n) => n.kind === d.kind && n.version > d.version),
   );
@@ -339,7 +341,7 @@ export function OrderPage() {
       <div className={project ? "project-layout" : "portal-layout"}>
         {project && <nav className="project-nav panel" aria-label="Project menu">
           {Object.entries({
-            progress: "Progress", files: "Files", history: "History", scope: "Project scope",
+            progress: "Progress", files: "Files", meetings: "Meetings", history: "History", scope: "Project scope",
             agreements: "NDA & contract", payment: "Payment", support: "Support",
             ...(data.isAdmin ? {manage:"Manage order"} : {}),
           }).map(([key,label]) => <button key={key} aria-current={tab===key?"page":undefined}
@@ -362,7 +364,7 @@ export function OrderPage() {
           </div>}
           <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tab}>
             {project && <div hidden={tab!=="progress"}>
-              <ProjectProgress key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
+              <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}
             {!project && tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? "Payment confirmed" : "Review and pay"}</h2><p>{o.payment_status === "paid" ? "Your payment is recorded. Your next steps and booking options are in this order workspace." : "Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider."}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? "View next steps" : "View payment options"}</a></div>}
             {tab === "history" && (
@@ -505,6 +507,7 @@ export function OrderPage() {
                 </div>
               </>
             )}
+            {tab==="meetings" && project && <ProjectMeetings data={data} run={action} busy={busy}/>}
             {tab === "files" && (
               <>
                 <div className="panel">
@@ -529,6 +532,7 @@ export function OrderPage() {
                       )}
                     </>
                   )}
+                  {project && <Gallery files={data.files}/>}
                   <Files
                     projectMedia={!!project}
                     files={[...data.files, ...data.downloads]}

@@ -1,13 +1,32 @@
-import {describe, expect, it} from 'vitest';
-import {providerError} from '../server/notifications.js';
-describe('email diagnostics', () => {
-  it('retains actionable errors without echoing email addresses or credentials', () => {
-    const result=providerError(400,{name:'validation_error',message:'Invalid sender person@example.com with Bearer re_secret and sk_test_secret'});
-    expect(result).toContain('validation_error');
-    expect(result).toContain('Invalid sender');
-    expect(result).not.toContain('person@example.com');
-    expect(result).not.toContain('re_secret');
-    expect(result).not.toContain('sk_test_secret');
-    expect(providerError(502,null)).toContain('request_failed');
+import {WorkerMailer} from 'worker-mailer';
+vi.mock('worker-mailer',()=>({LogLevel:{NONE:4},WorkerMailer:{connect:vi.fn()}}));
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {ConnectionFailure, emailReadiness, sendZoho} from '../server/zoho.js';
+
+const id='00000000-0000-4000-8000-000000000001';
+const message={subject:'Checkpoint completed',text:'Review progress',to:['client@example.com']};
+afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks()});
+describe('Zoho Mail safeguards',()=>{
+  it('never falls back to another provider',async()=>{
+    vi.stubEnv('RESEND_API_KEY','legacy');
+    vi.stubEnv('ZOHO_SMTP_PASSWORD','');
+    expect(emailReadiness().configured).toBe(false);
+    await expect(sendZoho(id,message)).rejects.toBeInstanceOf(ConnectionFailure);
+    expect(WorkerMailer.connect).not.toHaveBeenCalled();
+  });
+  it('rejects header injection and additional recipients',async()=>{
+    await expect(sendZoho(id,{...message,subject:'Notice\r\nBcc: other@example.com'})).rejects.toThrow();
+    await expect(sendZoho(id,{...message,to:[...message.to,'other@example.com']})).rejects.toThrow();
+    expect(WorkerMailer.connect).not.toHaveBeenCalled();
+  });
+  it('pins the TLS endpoint and hides SMTP sign-in errors',async()=>{
+    vi.stubEnv('STRIPE_MODE','test');
+    vi.stubEnv('ALLOW_SANDBOX_EMAIL','true');
+    vi.stubEnv('ZOHO_SMTP_PASSWORD','placeholder');
+    vi.mocked(WorkerMailer.connect).mockRejectedValue(new Error('secret'));
+    await expect(sendZoho(id,message)).rejects.toEqual(new ConnectionFailure());
+    expect(WorkerMailer.connect).toHaveBeenCalledWith(expect.objectContaining({
+      host:'smtp.zoho.com',port:465,secure:true,credentials:{username:'shoaib@capistortechnologies.com',password:'placeholder'},
+    }));
   });
 });

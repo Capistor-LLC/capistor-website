@@ -6,7 +6,7 @@ Start with the **[owner and engineering handover](docs/owner-handover.md)** or i
 
 ## Architecture
 
-React + TypeScript + Vite frontend; Node commerce handler hosted on Cloudflare Workers; Supabase Auth/PostgreSQL; private Cloudflare R2 files; Stripe Checkout and customer portal; Resend transactional mail; Zoho business inbox. Production and staging are separate.
+React + TypeScript + Vite frontend; Node commerce handler hosted on Cloudflare Workers; Supabase Auth/PostgreSQL; private Cloudflare R2 files; Stripe Checkout and customer portal; Zoho Mail for portal notifications and the business inbox. Production and staging are separate.
 
 GitHub is the source backup. **Pushing main does not deploy the production Cloudflare Worker.** Vercel is a retained legacy deployment. See [Cloudflare hosting](docs/cloudflare-hosting.md) and [launch status](docs/domain-launch-status.md).
 

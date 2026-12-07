@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { OrderDetail, ProjectFile, ProjectPlan, ProjectStep } from "./types";
 
@@ -6,6 +6,8 @@ type Props = {
   data: OrderDetail;
   plan: ProjectPlan;
   busy: boolean;
+  visible: boolean;
+  userId?: string;
   run: (work: () => Promise<unknown>) => Promise<void>;
   open: (panel: string) => void;
 };
@@ -109,6 +111,81 @@ function ReachCheckpoint({data,plan,busy,run,open}: Props) {
   </form>;
 }
 
+function CheckpointTrack({plan, data, run, busy, open, userId}: Props) {
+  const { completed, remaining } = plan;
+  const steps = [...completed, ...remaining];
+  const [selection, select] = useState<number | null>(null);
+  const index = selection ?? Math.max(0, completed.length - 1);
+  const current = steps[index];
+  const columns = Math.ceil(steps.length / Math.ceil(steps.length / 4));
+  return <>
+    <ol className="checkpoint-path" style={{gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))"}} aria-label="Project checkpoints">
+      {steps.map((step,i)=>{
+        const row=Math.floor(i/columns);
+        const col=i%columns;
+        const reverse=row%2===1;
+        const turn=col===columns-1 && i<steps.length-1;
+        const next=i===completed.length;
+        return <li key={step.eventId || i} aria-current={next?"step":undefined}
+          className={[step.reached?"done":"",turn?"turn":"",reverse?"reverse":""].join(" ")}
+          style={{gridColumn:reverse?columns-col:col+1,gridRow:row+1}}>
+          <button type="button" aria-pressed={i===index} onClick={()=>select(i)}>
+            <span className="checkpoint-name" title={step.title}>{step.title}</span>
+            <span className="checkpoint-marker" aria-hidden="true">{step.reached?"✓":""}</span>
+            <span className="checkpoint-date">{next && "Next · "}{step.reached ? new Date(step.reached).toLocaleDateString("en-GB",{day:"numeric",month:"short"}) : day(step.due)}</span>
+            {step.reached && <span className="sr-only">Completed</span>}
+          </button>
+        </li>;
+      })}
+    </ol>
+    <div className="checkpoint-detail" aria-live="polite">
+      <div className="plan-heading">
+        <strong>{current.title}</strong>
+        <span>{current.reached ? "Completed "+stamp(current.reached) : "Target "+day(current.due)}</span>
+      </div>
+      {current.note && <p className="project-note">{current.note}</p>}
+      {current.files?.map(id=>{
+        const file = data.files.find(f=>f.id===id && f.status==="approved");
+        return file && <div className="plan-attachment" key={id}>
+          <button className="text-link" onClick={()=>open("files")}>{file.filename}</button>
+          <MediaPreview file={file}/>
+        </div>;
+      })}
+      {current.feedback ? <div><strong>{current.feedback.decision}</strong>
+        <p className="project-note">{current.feedback.note}</p><small>{stamp(current.feedback.date)}</small></div> :
+        current.reached && userId===data.order.client_id && data.order.status!=="completed" &&
+        <details className="plan-draft" key={current.eventId}>
+          <summary>Approve or request changes</summary>
+          <form className="stack-form" onSubmit={event=>{
+            event.preventDefault();
+            const decision=((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value;
+            const note=String(new FormData(event.currentTarget).get("note")||"").trim();
+            if(decision==="revise" && !note) return window.alert("Describe what you would like changed.");
+            if(!decision || !window.confirm("Record this feedback in the project history?")) return;
+            void run(()=>api("checkpoint-feedback",{order_id:data.order.id,event_id:current.eventId,decision,note}));
+          }}>
+            <label>Feedback<textarea name="note" maxLength={2000} placeholder="What would you like changed?"/></label>
+            <div className="actions">
+              <button className="button" value="approve" disabled={busy}>Approve checkpoint</button>
+              <button className="small-button" value="revise" disabled={busy}>Request changes</button>
+            </div>
+          </form>
+        </details>}
+      {current.email && (current.email.status==="sent" ? <p className="micro">Accepted by Zoho Mail</p> :
+        <details key={current.eventId} className="plan-draft">
+          <summary>{current.email.status==="draft" ? "Review checkpoint email" : "Email status · "+current.email.status}</summary>
+          <p>From {current.email.from}<br/>To {data.order.client_name} · verified order email</p>
+          <strong>{current.email.subject}</strong>
+          <p className="project-note">{current.email.text}</p>
+          {data.mailReady && current.email.status==="draft" ?
+            <button className="button" disabled={busy} onClick={()=>void run(()=>api("approve-checkpoint-email",
+              {order_id:data.order.id,event_id:current.eventId}))}>Approve and send via Zoho</button> :
+            <p>{!data.mailReady ? "This draft is saved. Zoho Mail needs to be connected before sending." : "Check the staff notification queue for details."}</p>}
+        </details>)}
+    </div>
+  </>;
+}
+
 export function ProjectProgress(props: Props) {
   const {data,plan,open,run,busy} = props;
   const [editing,setEditing] = useState(false);
@@ -116,7 +193,18 @@ export function ProjectProgress(props: Props) {
   const next = remaining[0];
   const total = completed.length + remaining.length;
   const editable = data.canPlan && data.order.status !== "completed";
-  const latest = data.events.filter(e=>["message","update"].includes(e.kind)).reverse().slice(0,5);
+  const latest = data.events.filter(e=>["message","update","checkpoint_feedback","project_meeting"].includes(e.kind)).reverse().slice(0,5);
+  const {userId}=props;
+  useEffect(()=>{
+    if (!userId) return;
+    const incoming=data.events.filter(e=>data.isAdmin ?
+      ["message","checkpoint_feedback"].includes(e.kind) && e.actor_id===data.order.client_id :
+      ["message","update","checkpoint","project_meeting"].includes(e.kind) && e.actor_id!==userId);
+    const last=incoming[incoming.length-1];
+    if(last && props.visible) {
+      try { localStorage.setItem("project-read/"+userId+"/"+data.order.id,last.id); } catch { /* Storage may be disabled. */ }
+    }
+  },[data,userId,props.visible]);
   return <>
     {editable && (editing || !total) && <PlanEditor {...props} close={()=>setEditing(false)} />}
     {total > 0 ? <section className="panel plan-overview">
@@ -124,39 +212,15 @@ export function ProjectProgress(props: Props) {
         <h2>{data.order.status==="completed" ? "Project complete" : data.order.status==="client_review" ? "Ready for your review" : "Project progress"}</h2>
         <span>{completed.length} of {total} complete</span>
       </div>
-      <progress value={completed.length} max={total} aria-label="Completed checkpoints"/>
-      <ol className="plan-track">
-        {[...completed,...remaining].map((s,i)=><li key={s.eventId || i} aria-current={s===next?"step":undefined}
-          className={s.reached?"reached":""}>
-          <div className="plan-heading"><strong>{s.title}</strong>
-            <time dateTime={s.due}>{s===next && "Next · "}{day(s.due)}</time>
-          </div>
-          {s.reached && <p className="micro">Completed {stamp(s.reached)}</p>}
-          {s.note && <p className="project-note">{s.note}</p>}
-          {s.files?.map(id=>{
-            const file = data.files.find(f=>f.id===id && f.status==="approved");
-            return file && <div className="plan-attachment" key={id}>
-              <button className="text-link" onClick={()=>open("files")}>{file.filename}</button>
-              <MediaPreview file={file}/>
-            </div>;
-          })}
-          {s.email && (s.email.status==="sent" ? <p className="micro">Email accepted by provider</p> :
-            <details className="plan-draft">
-              <summary>{s.email.status==="draft" ? "Review checkpoint email" : "Check email delivery · "+s.email.status}</summary>
-              <p>From {s.email.from}<br/>To {data.order.client_name} · verified order email</p>
-              <strong>{s.email.subject}</strong>
-              <p className="project-note">{s.email.text}</p>
-              <button className="button" disabled={busy} onClick={()=>void run(()=>api("approve-checkpoint-email",
-                {order_id:data.order.id,event_id:s.eventId}))}>{s.email.status==="draft"?"Approve and send":"Retry approved email"}</button>
-            </details>)}
-        </li>)}
-      </ol>
+      <CheckpointTrack key={plan.revision} {...props}/>
       {editable && !editing && <button className="small-button" onClick={()=>setEditing(true)}>Edit timeline</button>}
     </section> : !editable && <section className="panel">
       <h2>{data.order.status==="completed" ? "Project complete" : "Project in progress"}</h2>
       <p>{data.order.outcome || (data.order.status==="completed" ? "Your project record and files are available here." :
         "Your engineer will post the timeline here. You can share files and ask questions now.")}</p>
     </section>}
+    {data.meetings?.length ? <button className="panel meeting-shortcut" onClick={()=>open("meetings")}>
+      Next meeting · {stamp(data.meetings[0].starts_at)} →</button> : null}
     {editable && next && !editing && <ReachCheckpoint key={plan.revision} {...props}/>}
     <section className="panel">
       <div className="plan-heading"><h2>Updates and messages</h2><button className="text-link" onClick={()=>open("history")}>Full history</button></div>
