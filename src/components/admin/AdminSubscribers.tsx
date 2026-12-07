@@ -1,8 +1,10 @@
+import {useCopy} from "../../i18n/locale";
 import { useEffect, useState } from "react";
 import { supabase, DbSubscriber } from "../../lib/supabase";
 import AdminLayout from "./AdminLayout";
 
 export default function AdminSubscribers() {
+  const tr=useCopy();
   const [subs, setSubs] = useState<DbSubscriber[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,10 +64,10 @@ export default function AdminSubscribers() {
       <div className="flex items-end justify-between mb-8">
         <div>
           <p className="text-sexyblue/35 font-futura text-xs uppercase tracking-[0.2em] mb-2">
-            Mailing list
+            {tr("Mailing list")}
           </p>
           <h1 className="text-3xl font-futura font-bold text-black">
-            Subscribers
+            {tr("Subscribers")}
           </h1>
         </div>
         <button
@@ -73,22 +75,22 @@ export default function AdminSubscribers() {
           disabled={!subs || subs.length === 0}
           className="px-4 py-2 rounded-lg border border-capistor-300/40 text-sexyblue/70 hover:text-sexyblue hover:border-sexyblue/40 font-futura text-sm transition-colors disabled:opacity-50"
         >
-          Export CSV
+          {tr("Export CSV")}
         </button>
       </div>
 
       {error && (
         <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 font-fransisco text-sm">
-          {error}
+          {tr(error)}
         </div>
       )}
 
       {subs === null ? (
-        <p className="text-sexyblue/50 font-fransisco">Loading…</p>
+        <p className="text-sexyblue/50 font-fransisco">{tr("Loading…")}</p>
       ) : subs.length === 0 ? (
         <div className="p-10 text-center rounded-2xl border border-dashed border-capistor-300/50 bg-white">
           <p className="text-sexyblue/55 font-fransisco">
-            No subscribers yet. The footer signup form will populate this list.
+            {tr("No subscribers yet. The footer signup form will populate this list.")}
           </p>
         </div>
       ) : (
@@ -97,13 +99,13 @@ export default function AdminSubscribers() {
             <thead className="bg-capistor-50/50 border-b border-capistor-200/70">
               <tr>
                 <th className="text-left p-3 text-sexyblue/50 font-futura text-xs uppercase tracking-wider">
-                  Email
+                  {tr("Email")}
                 </th>
                 <th className="text-left p-3 text-sexyblue/50 font-futura text-xs uppercase tracking-wider">
-                  Source
+                  {tr("Source")}
                 </th>
                 <th className="text-left p-3 text-sexyblue/50 font-futura text-xs uppercase tracking-wider">
-                  Joined
+                  {tr("Joined")}
                 </th>
                 <th className="p-3"></th>
               </tr>
@@ -123,7 +125,7 @@ export default function AdminSubscribers() {
                       onClick={() => onDelete(s.id, s.email)}
                       className="text-red-600 hover:bg-red-50 font-futura text-xs px-2 py-1 rounded transition-colors"
                     >
-                      Remove
+                      {tr("Remove")}
                     </button>
                   </td>
                 </tr>

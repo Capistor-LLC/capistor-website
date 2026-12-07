@@ -1,3 +1,4 @@
+import {useCopy} from "../../../i18n/locale";
 import { Link } from "react-router-dom";
 import { cvData } from "../../../data/cvData";
 import Seo from "../../ui/Seo";
@@ -116,27 +117,34 @@ const moreProjects = [
 ];
 
 export default function CVPage() {
+  const tr=useCopy();
   const { personalInfo, experience, education, awards } = cvData;
   return (
     <div className="page-wrap cv-portfolio">
-      <Seo title="Shoaib Mustafa | Embedded Systems & PCB Designer" url="/cv" description="Selected hardware projects and experience in embedded systems, PCB design and product prototyping." image="/cv_assets/peltier-controller.webp" />
+      <Seo title={tr("Shoaib Mustafa | Embedded Systems & PCB Designer")} url="/cv" description={tr("Selected hardware projects and experience in embedded systems, PCB design and product prototyping.")} image="/redesign/race-timing-board-angle.webp" />
       <header className="cv-hero">
         <div>
-          <h1>{personalInfo.name}</h1>
-          <p className="cv-role">Embedded Systems & PCB Designer</p>
-          <p>I run Capistor Technologies in the UAE. I work with clients on PCB design, embedded electronics and the practical decisions that take an idea toward a working prototype.</p>
+          <h1>{tr(personalInfo.name)}</h1>
+          <p className="cv-role">{tr("Embedded Systems & PCB Designer")}</p>
+          <p>{tr("I run Capistor Technologies in the UAE. I work with clients on PCB design, embedded electronics and the practical decisions that take an idea toward a working prototype.")}</p>
           <div className="actions">
-            <a className="button" href="#cv-projects">View projects</a>
-            <a className="button secondary" href="#cv-capabilities">See capabilities</a>
-            <a className="button secondary" href={personalInfo.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-            <a className="button secondary" href={personalInfo.github} target="_blank" rel="noreferrer">GitHub profile</a>
+            <Link className="button" to="/brief">{tr("Discuss your project")}</Link>
+            <button className="button secondary" onClick={()=>window.print()}>{tr("Print or save CV")}</button>
           </div>
         </div>
-        <img src="/cv_assets/my_picture.png" alt="Shoaib Mustafa" />
+        <img src="/cv_assets/my_picture.png" alt={tr("Shoaib Mustafa")} />
       </header>
+      <nav className="cv-index" aria-label={tr("CV sections")}>
+        <a href="#cv-projects">{tr("Projects")}</a>
+        <a href="#cv-capabilities">{tr("Capabilities")}</a>
+        <a href="#cv-experience">{tr("Experience")}</a>
+        <a href="#cv-contact">{tr("Contact")}</a>
+        <a href={personalInfo.linkedin} target="_blank" rel="noreferrer">{tr("LinkedIn ↗")}</a>
+        <a href={personalInfo.github} target="_blank" rel="noreferrer">{tr("GitHub ↗")}</a>
+      </nav>
 
       <section className="cv-section" id="cv-projects">
-        <h2>Selected hardware projects</h2>
+        <h2>{tr("Selected hardware projects")}</h2>
         <ProjectGallery projects={[
           ...projects,
           ...moreProjects.map((project) => ({
@@ -146,26 +154,26 @@ export default function CVPage() {
           })),
         ]} />
         <div className="actions">
-          <Link className="text-link" to="/work">Explore more of Capistor’s work</Link>
-          <a className="text-link" href="https://www.fiverr.com/shoaibmustafa7" target="_blank" rel="noreferrer">View my Fiverr profile</a>
+          <Link className="text-link" to="/work">{tr("Explore more of Capistor’s work")}</Link>
+          <a className="text-link" href="https://www.fiverr.com/shoaibmustafa7" target="_blank" rel="noreferrer">{tr("View my Fiverr profile")}</a>
         </div>
       </section>
 
       <Capabilities />
 
-      <section className="cv-section">
-        <h2>Professional experience</h2>
+      <section className="cv-section" id="cv-experience">
+        <h2>{tr("Professional experience")}</h2>
         <div className="cv-experience">
           <article>
-            <p className="cv-skills">Current · United Arab Emirates</p>
-            <h3>Founder and Hardware Designer · Capistor Technologies</h3>
-            <p>Scope hardware projects with clients, review designs before fabrication, and prepare PCB, enclosure and manufacturing deliverables according to each project’s requirements.</p>
+            <p className="cv-skills">{tr("Current · United Arab Emirates")}</p>
+            <h3>{tr("Founder and Hardware Designer · Capistor Technologies")}</h3>
+            <p>{tr("Scope hardware projects with clients, review designs before fabrication, and prepare PCB, enclosure and manufacturing deliverables according to each project’s requirements.")}</p>
           </article>
           {experience.map((role) => (
             <article key={role.id}>
-              <p className="cv-skills">{role.duration} · {role.location}</p>
-              <h3>{role.title} · {role.company}</h3>
-              <p>{role.company === "Freelance" ? "Designed custom PCBs, firmware and enclosures for client projects, from early prototypes to documented handoffs." : role.description}</p>
+              <p className="cv-skills">{tr(role.duration)} · {tr(role.location)}</p>
+              <h3>{tr(role.title)} · {tr(role.company)}</h3>
+              <p>{role.company === "Freelance" ? tr("Designed custom PCBs, firmware and enclosures for client projects, from early prototypes to documented handoffs.") : tr(role.description)}</p>
             </article>
           ))}
         </div>
@@ -173,19 +181,19 @@ export default function CVPage() {
 
       <section className="cv-section cv-background">
         <div>
-          <h2>Education</h2>
-          <ul>{education.filter((entry) => entry.type === "Degree").map((entry) => <li key={entry.id}>{entry.degree} · {entry.institution}</li>)}</ul>
+          <h2>{tr("Education")}</h2>
+          <ul>{education.filter((entry) => entry.type === "Degree").map((entry) => <li key={entry.id}>{tr(entry.degree)} · {tr(entry.institution)}</li>)}</ul>
         </div>
         <div>
-          <h2>Selected recognition</h2>
-          <ul>{awards.slice(0, 3).map((award) => <li key={award.title}>{award.title} · {award.issuer}</li>)}</ul>
+          <h2>{tr("Selected recognition")}</h2>
+          <ul>{awards.slice(0, 3).map((award) => <li key={award.title}>{tr(award.title)} · {tr(award.issuer)}</li>)}</ul>
         </div>
       </section>
 
-      <section className="cv-section cv-contact">
-        <h2>Have a hardware project in mind?</h2>
-        <Link className="button" to="/services">Explore Capistor services</Link>
-        <a className="text-link" href="mailto:inquiry@capistortechnologies.com">Email Capistor</a>
+      <section className="cv-section cv-contact" id="cv-contact">
+        <h2>{tr("Have a hardware project in mind?")}</h2>
+        <Link className="button" to="/services">{tr("Explore Capistor services")}</Link>
+        <a className="text-link" href="mailto:inquiry@capistortechnologies.com">{tr("Email Capistor")}</a>
       </section>
     </div>
   );

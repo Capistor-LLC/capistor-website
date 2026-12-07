@@ -66,15 +66,24 @@ const routes = new Set([
     .map((i) => `/${i.kind === "service" ? "services" : "shop"}/${i.slug}`),
   ...posts.filter((p) => validSlug(p.slug)).map((p) => `/blog/${p.slug}`),
 ]);
+for (const path of [...routes]) routes.add(path==="/" ? "/ar" : "/ar"+path);
+let business;
+if (!useStaging && env.PUBLIC_INDEXING==="true") {
+  const response=await fetch("https://capistortechnologies.com/api/commerce?action=catalog",{signal:AbortSignal.timeout(12000)});
+  if (!response.ok) throw Error("Public policy snapshot unavailable");
+  const result=await response.json();
+  const {terms,privacy,refund_policy,legal_approved}= (result.data??result).business;
+  business={terms,privacy,refund_policy,legal_approved};
+}
 for (const route of routes) {
-  const { html, head } = await render(route, { items, posts });
+  const { html, head } = await render(route, { items, posts, business });
   // Never insert raw CMS strings as executable markup. Only include public catalogue rows.
-  const snapshot = '<script id="public-catalog" type="application/json">'+JSON.stringify({items}).replace(/</g,"\\u003c")+'</script>';
+  const snapshot = '<script id="public-catalog" type="application/json">'+JSON.stringify({items,business}).replace(/</g,"\\u003c")+'</script>';
   const dir = resolve("dist", "." + route);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   writeFileSync(
     resolve(dir, "index.html"),
-    template.replace("<!--app-head-->", () => head+snapshot).replace("<!--app-html-->", () => html),
+    (route.startsWith("/ar")?template.replace('<html lang="en">','<html lang="ar" dir="rtl">'):template).replace("<!--app-head-->", () => head+snapshot).replace("<!--app-html-->", () => html),
   );
 }
 writeFileSync(

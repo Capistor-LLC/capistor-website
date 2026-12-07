@@ -1,3 +1,5 @@
+import {useCopy} from "../i18n/locale";
+import {articleCopy,localizedPath,useLocale} from "../i18n/locale";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
@@ -8,6 +10,7 @@ import { PageIntro, ButtonLink, Arrow } from "./Shell";
 import { articles } from "./articles";
 import { useBuildContent } from "./BuildContent";
 export function Journal() {
+  const tr=useCopy();
   const [posts, setPosts] = useState<DbBlogPost[]>(
     useBuildContent().posts || [],
   );
@@ -26,17 +29,16 @@ export function Journal() {
   return (
     <div className="page-wrap">
       <Seo
-        title="Hardware planning & PCB design journal"
+        title={tr("Hardware planning & PCB design journal")}
         url="/journal"
-        description="Practical guides to hardware briefs, PCB reviews and buying engineering files. Clear starting points for your next electronics project."
+        description={tr("Practical guides to hardware briefs, PCB reviews and buying engineering files. Clear starting points for your next electronics project.")}
       />
       <PageIntro
-        label="FROM THE WORKBENCH"
-        title="Understand more. Build with purpose."
+        label={tr("FROM THE WORKBENCH")}
+        title={tr("Understand more. Build with purpose.")}
       >
         <p>
-          Practical notes on the decisions that happen before, during and after
-          a hardware project.
+          {tr("Practical notes on the decisions that happen before, during and after a hardware project.")}
         </p>
       </PageIntro>
       <div className="journal-grid">
@@ -53,12 +55,12 @@ export function Journal() {
         ].map((a) => (
           <Link to={a.href} className="journal-card" key={a.href}>
             <p className="eyebrow">
-              {a.category} · {a.minutes} MIN READ
+              {tr(a.category)} · {a.minutes} {tr("MIN READ")}
             </p>
-            <h2>{a.title}</h2>
-            <p>{a.excerpt}</p>
+            <h2>{tr(a.title)}</h2>
+            <p>{tr(a.excerpt??"")}</p>
             <span>
-              Read the article <Arrow />
+              {tr("Read the article")} <Arrow />
             </span>
           </Link>
         ))}
@@ -67,29 +69,31 @@ export function Journal() {
   );
 }
 export function Article() {
+  const tr=useCopy();
+  const {lang}=useLocale();
   const { slug } = useParams();
   const a = articles.find((a) => a.slug === slug);
   if (!a)
     return (
       <div className="page-wrap">
-        <PageIntro label="JOURNAL" title="Article not found" />
-        <ButtonLink to="/journal">Return to the journal</ButtonLink>
+        <PageIntro label={tr("JOURNAL")} title={tr("Article not found")} />
+        <ButtonLink to="/journal">{tr("Return to the journal")}</ButtonLink>
       </div>
     );
   const schema = {
     "@context": "https://schema.org",
     "@type": "Article",
-    headline: a.title,
-    description: a.excerpt,
+    headline: tr(a.title),
+    description: tr(a.excerpt??""),
     author: { "@type": "Organization", name: "Capistor editorial" },
     publisher: { "@type": "Organization", name: "Capistor Technologies" },
-    mainEntityOfPage: `https://capistortechnologies.com/journal/${a.slug}`,
+    mainEntityOfPage: `https://capistortechnologies.com${localizedPath("/journal",lang)}/${a.slug}`,
   };
   return (
     <div className="page-wrap narrow">
       <Seo
-        title={a.title}
-        description={a.excerpt}
+        title={tr(a.title)}
+        description={tr(a.excerpt??"")}
         type="article"
         url={`/journal/${a.slug}`}
       />
@@ -99,29 +103,27 @@ export function Article() {
         </script>
       </Helmet>
       <Link className="back-link" to="/journal">
-        ← Journal
+        {tr("← Journal")}
       </Link>
       <PageIntro
-        label={`${a.category} · ${a.minutes} MIN READ`}
-        title={a.title}
+        label={`${tr(a.category)} · ${a.minutes} ${tr("MIN READ")}`}
+        title={tr(a.title)}
       >
-        <p>{a.excerpt}</p>
+        <p>{tr(a.excerpt??"")}</p>
         <p className="micro">
-          Capistor editorial · Practical guidance, with the scope limits stated
-          below.
+          {tr("Capistor editorial · Practical guidance, with the scope limits stated below.")}
         </p>
       </PageIntro>
       <article className="prose">
-        <ReactMarkdown>{a.body}</ReactMarkdown>
+        <ReactMarkdown>{articleCopy(a.body,tr)}</ReactMarkdown>
       </article>
       <section className="section">
-        <h2>Make it specific to your project.</h2>
+        <h2>{tr("Make it specific to your project.")}</h2>
         <p style={{ margin: "20px 0" }}>
-          A focused conversation can help turn these questions into a useful
-          next step.
+          {tr("A focused conversation can help turn these questions into a useful next step.")}
         </p>
         <ButtonLink to="/services/hardware-idea-review">
-          Explore a hardware idea review
+          {tr("Explore a hardware idea review")}
         </ButtonLink>
       </section>
     </div>

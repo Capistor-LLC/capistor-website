@@ -1,3 +1,4 @@
+import {useCopy} from "../../../i18n/locale";
 const capabilities = [
   {
     title: "PCB design and review",
@@ -38,20 +39,21 @@ const capabilities = [
 ];
 
 export default function Capabilities() {
+  const tr=useCopy();
   return (
     <section className="cv-section cv-capabilities" id="cv-capabilities" aria-labelledby="cv-capabilities-title">
-      <h2 id="cv-capabilities-title">Engineering and manufacturing capabilities</h2>
+      <h2 id="cv-capabilities-title">{tr("Engineering and manufacturing capabilities")}</h2>
       <p className="cv-capabilities-intro">
-        From circuit design to prototype testing and production files. Each project’s scope sets the deliverables, tests and supplier responsibilities.
+        {tr("From circuit design to prototype testing and production files. Each project’s scope sets the deliverables, tests and supplier responsibilities.")}
       </p>
       <div className="cv-capability-grid">
         {capabilities.map((capability) => (
           <article className="cv-capability" key={capability.title}>
-            <h3>{capability.title}</h3>
-            <p>{capability.description}</p>
-            <ul>{capability.work.map((item) => <li key={item}>{item}</li>)}</ul>
-            <div className="cv-tool-list" aria-label="Relevant technologies">
-              {capability.tools.split(" · ").map((tool) => <span key={tool}>{tool}</span>)}
+            <h3>{tr(capability.title)}</h3>
+            <p>{tr(capability.description)}</p>
+            <ul>{capability.work.map((item) => <li key={item}>{tr(item)}</li>)}</ul>
+            <div className="cv-tool-list" aria-label={tr("Relevant technologies")}>
+              {capability.tools.split(" · ").map((tool) => <span key={tool}>{tr(tool)}</span>)}
             </div>
           </article>
         ))}

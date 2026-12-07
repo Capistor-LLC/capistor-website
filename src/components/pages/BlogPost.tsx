@@ -1,3 +1,4 @@
+import {useCopy} from "../../i18n/locale";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -20,6 +21,7 @@ interface PostWithSeries extends DbBlogPost {
 }
 
 export default function BlogPost() {
+  const tr=useCopy();
   const { slug } = useParams<{ slug: string }>();
   const initialPost=useBuildContent().posts?.find(p=>p.slug===slug);
   const [post, setPost] = useState<PostWithSeries | null | undefined>(initialPost?{...initialPost,series:null}:undefined);
@@ -69,12 +71,12 @@ export default function BlogPost() {
         <p className="text-gray-400 font-futura text-xs uppercase tracking-[0.2em] mb-3">
           404
         </p>
-        <h1 className="text-3xl font-domine font-bold text-black mb-3">Post not found</h1>
+        <h1 className="text-3xl font-domine font-bold text-black mb-3">{tr("Post not found")}</h1>
         <Link
           to="/blog"
           className="text-sexyblue hover:text-black font-futura transition-colors"
         >
-          ← Back to all posts
+          {tr("← Back to all posts")}
         </Link>
       </div>
     );
@@ -98,18 +100,18 @@ export default function BlogPost() {
           to="/blog"
           className="inline-block mb-8 text-gray-400 hover:text-black font-futura text-sm transition-colors"
         >
-          ← All writing
+          {tr("← All writing")}
         </Link>
 
         {/* Series breadcrumb */}
         {post.series && (
           <div className="mb-4 text-sm font-futura text-gray-500">
             <span className="text-gray-400 uppercase tracking-wider text-[10px] mr-2">
-              Series
+              {tr("Series")}
             </span>
             <span className="text-black font-bold">{post.series.title}</span>
             {post.series_position && (
-              <span className="text-gray-400 ml-2">— Part {post.series_position}</span>
+              <span className="text-gray-400 ml-2">{tr("— Part")} {post.series_position}</span>
             )}
           </div>
         )}
@@ -134,7 +136,7 @@ export default function BlogPost() {
         <div className="flex items-center gap-3 text-sm text-gray-500 font-futura flex-wrap mb-10 pb-10 border-b border-gray-100">
           {post.published_at && <span>{formatDate(post.published_at)}</span>}
           <span>·</span>
-          <span>{post.reading_minutes ?? 1} min read</span>
+          <span>{post.reading_minutes ?? 1} {tr("min read")}</span>
           {post.tags.length > 0 && (
             <>
               <span>·</span>
@@ -187,7 +189,7 @@ export default function BlogPost() {
         {post.series && seriesPosts.length > 1 && (
           <div className="mt-16 pt-10 border-t border-gray-100">
             <p className="text-gray-400 font-futura text-xs uppercase tracking-[0.2em] mb-4">
-              All posts in {post.series.title}
+              {tr("All posts in")} {post.series.title}
             </p>
             <ol className="space-y-2">
               {seriesPosts.map((p) => (
@@ -198,7 +200,7 @@ export default function BlogPost() {
                         {p.series_position ?? "·"}.
                       </span>
                       <strong>{p.title}</strong>
-                      <span className="text-gray-400 ml-2 text-xs">(this post)</span>
+                      <span className="text-gray-400 ml-2 text-xs">{tr("(this post)")}</span>
                     </span>
                   ) : (
                     <Link

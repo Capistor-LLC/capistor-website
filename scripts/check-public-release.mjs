@@ -10,7 +10,7 @@ async function read(path, status = 200) {
   if (!live) return readFile("dist"+path+(path.endsWith(".xml") ? "" : path==="/" ? "index.html" : "/index.html"),"utf8");
   const response = await fetch(origin+path,{redirect:"manual", signal: AbortSignal.timeout(15000)});
   assert.equal(response.status,status,path+" status "+response.status);
-  const privatePage=/^\/(brief|checkout|portal|staff|login|admin|api)(\/|$)/.test(path);
+  const privatePage=/^\/(?:ar\/)?(brief|checkout|portal|staff|login|admin|api)(\/|$)/.test(path);
   if (privatePage || status===404) assert.match(response.headers.get("x-robots-tag")??"",/noindex/,path);
   else assert.doesNotMatch(response.headers.get("x-robots-tag")??"",/noindex/,path);
   return response.text();
@@ -23,6 +23,15 @@ assert.equal(routes.length,new Set(routes).size);
 for(const path of ["/","/services","/services/electronics-prototype-development","/services/custom-pcb-design","/work/race-timing-pcb","/work/smart-cube-ble","/legal/privacy"]) assert(routes.includes(path),path);
 for(const path of routes){
   const html=await read(path);
+  const arabic=/^\/ar(\/|$)/.test(path);
+  const en=arabic?path.slice(3)||"/":path, ar=en==="/"?"/ar":"/ar"+en;
+  assert(routes.includes(en)&&routes.includes(ar),"Missing language pair "+path);
+  assert(html.includes(arabic?'<html lang="ar" dir="rtl">':'<html lang="en">'),path+" language");
+  assert(!/[\0\ufffd]/.test(html),path+" broken Unicode");
+  if(arabic)assert(/<h1\b[^>]*>[^]*?[\u0621-\u064a][^]*?<\/h1>/.test(html),path+" Arabic heading");
+  for (const [locale,alternate] of [["en",en],["ar",ar],["x-default",en]]) {
+    assert(html.includes('hrefLang="'+locale+'" href="'+origin+alternate+'"'),path+" alternate "+locale);
+  }
   assert(html.includes('rel="canonical" href="'+origin+path+'"'),"Invalid canonical for "+path);
   assert.equal((html.match(/<h1[\s>]/g)||[]).length,1,path+" heading");
   assert(!html.includes("bzkmfhjsqcttyrvbasjj"),"Staging configuration on "+path);
@@ -37,10 +46,11 @@ for(const path of routes){
   }
 }
 if(live){
-  for(const p of ["/brief","/login","/staff","/admin/commerce","/portal","/checkout/electronics-prototype-development"]) await read(p);
+  for(const p of ["/brief","/login","/staff","/admin/commerce","/portal","/checkout/electronics-prototype-development"]) { await read(p); await read("/ar"+p); }
   await read("/api/commerce?action=orders",401);
   await read("/api/commerce?action=admin",401);
   await read("/invalid-capistor-route",404);
+  await read("/ar/invalid-capistor-route",404);
   await read("/services/invalid-capistor-route",404);
   assert(JSON.parse(await read("/api/commerce?action=catalog")).available);
   const times=JSON.parse(await read("/api/commerce?action=consultation-preview"));

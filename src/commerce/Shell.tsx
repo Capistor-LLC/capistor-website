@@ -1,3 +1,5 @@
+import {useCopy} from "../i18n/locale";
+import LanguageSwitch from "../i18n/Switch";
 import { useEffect, useState, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useCatalog } from "./context";
@@ -8,6 +10,7 @@ export function Arrow() {
   return null;
 }
 export default function Shell({ children }: { children: ReactNode }) {
+  const tr=useCopy();
   const { business, items } = useCatalog();
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -29,10 +32,10 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="commerce">
       <a className="skip" href="#main">
-        Skip to content
+        {tr("Skip to content")}
       </a>
       <header className="site-header">
-        <Link to="/" className="wordmark" aria-label="Capistor home">
+        <Link to="/" className="wordmark" aria-label={tr("Capistor home")}>
           <svg
             viewBox="0 0 28 28"
             width="28"
@@ -48,27 +51,28 @@ export default function Shell({ children }: { children: ReactNode }) {
           </svg>
           capistor
         </Link>
-        <Link className="mobile-projects" to="/portal">My projects</Link>
+        <LanguageSwitch/>
+        <Link className="mobile-projects" to="/portal">{tr("My projects")}</Link>
         <button
           className="menu-toggle"
           aria-expanded={open}
           aria-controls="navigation"
           onClick={() => setOpen(!open)}
         >
-          {open ? "Close" : "Menu"}
+          {open ? tr("Close") : tr("Menu")}
         </button>
         <nav
           id="navigation"
           className={open ? "nav open" : "nav"}
-          aria-label="Main navigation"
+          aria-label={tr("Main navigation")}
         >
-          <NavLink to="/services">Services</NavLink>
-          {items.some(i=>i.kind==="digital" && i.checkout_enabled) && <NavLink to="/shop">Digital shop</NavLink>}
-          <NavLink to="/work">Selected work</NavLink>
-          <NavLink to="/journal">Journal</NavLink>
-          <NavLink to="/about">About</NavLink>
+          <NavLink to="/services">{tr("Services")}</NavLink>
+          {items.some(i=>i.kind==="digital" && i.checkout_enabled) && <NavLink to="/shop">{tr("Digital shop")}</NavLink>}
+          <NavLink to="/work">{tr("Selected work")}</NavLink>
+          <NavLink to="/journal">{tr("Journal")}</NavLink>
+          <NavLink to="/about">{tr("About")}</NavLink>
           <Link to="/portal" className="nav-portal">
-            Client portal <Arrow />
+            {tr("Client portal")} <Arrow />
           </Link>
         </nav>
       </header>
@@ -77,9 +81,9 @@ export default function Shell({ children }: { children: ReactNode }) {
       <footer className="site-footer">
         <div className="footer-top">
           <div>
-            <p className="eyebrow">LET’S MAKE SOMETHING USEFUL</p>
+            <p className="eyebrow">{tr("LET’S MAKE SOMETHING USEFUL")}</p>
             <Link to="/services" className="footer-invite">
-              Start with a clear next step. <Arrow />
+              {tr("Start with a clear next step.")} <Arrow />
             </Link>
           </div>
           <a href={`mailto:${business.contact_email}`}>
@@ -90,24 +94,24 @@ export default function Shell({ children }: { children: ReactNode }) {
           <span>
             {business.legal_name}
             <br />
-            {business.address}
+            {tr(business.address)}
           </span>
           <div>
-            <Link to="/legal/terms">Terms</Link>
-            <Link to="/legal/privacy">Privacy</Link>
-            <Link to="/legal/refunds">Refunds</Link>
-            <Link to="/about">Company details</Link>
-            <Link to="/shop">Digital shop</Link>
-            <Link to="/staff">Staff portal</Link>
+            <Link to="/legal/terms">{tr("Terms")}</Link>
+            <Link to="/legal/privacy">{tr("Privacy")}</Link>
+            <Link to="/legal/refunds">{tr("Refunds")}</Link>
+            <Link to="/about">{tr("Company details")}</Link>
+            <Link to="/shop">{tr("Digital shop")}</Link>
+            <Link to="/staff">{tr("Staff portal")}</Link>
                 <button
                   onClick={() =>
                     window.dispatchEvent(new Event("analytics:preferences"))
                   }
                 >
-                  Analytics preferences
+                  {tr("Analytics preferences")}
                 </button>
           </div>
-          <span>© {new Date().getFullYear()} Capistor</span>
+          <span>© {new Date().getFullYear()} {tr("Capistor")}</span>
         </div>
       </footer>
     </div>
@@ -120,12 +124,13 @@ export function Notice({
   children: ReactNode;
   error?: boolean;
 }) {
+  const tr=useCopy();
   return (
     <div
       className={`notice ${error ? "error" : ""}`}
       role={error ? "alert" : "status"}
     >
-      {children}
+      {typeof children==="string"?tr(children):children}
     </div>
   );
 }
@@ -138,10 +143,11 @@ export function PageIntro({
   title: string;
   children?: ReactNode;
 }) {
+  const tr=useCopy();
   return (
     <header className="page-intro">
-      <p className="eyebrow">{label}</p>
-      <h1>{title}</h1>
+      <p className="eyebrow">{tr(label)}</p>
+      <h1>{tr(title)}</h1>
       {children && <div className="intro-text">{children}</div>}
     </header>
   );

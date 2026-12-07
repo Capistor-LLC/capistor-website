@@ -1,3 +1,4 @@
+import {useCopy} from "../../i18n/locale";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, DbProductImage } from "../../lib/supabase";
@@ -23,6 +24,7 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, "");
 
 export default function AdminProductEditor({ mode }: { mode: Mode }) {
+  const tr=useCopy();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -232,7 +234,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
   if (loading) {
     return (
       <AdminLayout>
-        <p className="text-sexyblue/50 font-fransisco">Loading…</p>
+        <p className="text-sexyblue/50 font-fransisco">{tr("Loading…")}</p>
       </AdminLayout>
     );
   }
@@ -245,10 +247,10 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
             to="/admin/products"
             className="text-sexyblue/40 hover:text-sexyblue font-futura text-sm transition-colors"
           >
-            ← All products
+            {tr("← All products")}
           </Link>
           <h1 className="text-3xl font-futura font-bold text-black mt-1">
-            {mode === "new" ? "New product" : "Edit product"}
+            {mode === "new" ? tr("New product") : tr("Edit product")}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -259,21 +261,21 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
               onChange={(e) => setIsPublished(e.target.checked)}
               className="w-4 h-4 accent-sexyblue"
             />
-            Published
+            {tr("Published")}
           </label>
           <button
             onClick={onSave}
             disabled={saving}
             className="px-5 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura font-bold text-sm hover:bg-capistor-600 transition-colors disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? tr("Saving…") : tr("Save")}
           </button>
         </div>
       </div>
 
       {error && (
         <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 font-fransisco text-sm">
-          {error}
+          {tr(error)}
         </div>
       )}
 
@@ -284,20 +286,20 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
           <div className="p-5 rounded-2xl border border-capistor-200/70 bg-white space-y-4">
             <div>
               <label className="block text-black font-futura font-semibold text-sm mb-1.5">
-                Name *
+                {tr("Name *")}
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Smart Watch"
+                placeholder={tr("Smart Watch")}
                 className="w-full px-3 py-2 rounded-lg border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-sm focus:outline-none focus:ring-2 focus:ring-sexyblue"
               />
             </div>
 
             <div>
               <label className="block text-black font-futura font-semibold text-sm mb-1.5">
-                Slug *
+                {tr("Slug *")}
               </label>
               <input
                 type="text"
@@ -306,22 +308,22 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                   slugTouched.current = true;
                   setSlug(slugify(e.target.value));
                 }}
-                placeholder="smart-watch"
+                placeholder={tr("smart-watch")}
                 className="w-full px-3 py-2 rounded-lg border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sexyblue"
               />
               <p className="text-sexyblue/35 font-fransisco text-xs mt-1">
-                URL: /products/{slug || "..."}
+                {tr("URL: /products/")}{slug || "..."}
               </p>
             </div>
 
             <div>
               <label className="block text-black font-futura font-semibold text-sm mb-1.5">
-                Tagline
+                {tr("Tagline")}
               </label>
               <textarea
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
-                placeholder="One-line summary shown on cards and gallery."
+                placeholder={tr("One-line summary shown on cards and gallery.")}
                 rows={2}
                 className="w-full px-3 py-2 rounded-lg border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-sm focus:outline-none focus:ring-2 focus:ring-sexyblue resize-none"
               />
@@ -329,12 +331,12 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
 
             <div>
               <label className="block text-black font-futura font-semibold text-sm mb-1.5">
-                Long description
+                {tr("Long description")}
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Full product description for the detail page."
+                placeholder={tr("Full product description for the detail page.")}
                 rows={6}
                 className="w-full px-3 py-2 rounded-lg border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-sm focus:outline-none focus:ring-2 focus:ring-sexyblue resize-y"
               />
@@ -342,7 +344,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
 
             <div>
               <label className="block text-black font-futura font-semibold text-sm mb-1.5">
-                Position
+                {tr("Position")}
               </label>
               <input
                 type="number"
@@ -351,7 +353,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                 className="w-full px-3 py-2 rounded-lg border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-sm focus:outline-none focus:ring-2 focus:ring-sexyblue"
               />
               <p className="text-sexyblue/35 font-fransisco text-xs mt-1">
-                Lower = shown first. Use 0, 10, 20… to leave room.
+                {tr("Lower = shown first. Use 0, 10, 20… to leave room.")}
               </p>
             </div>
           </div>
@@ -362,14 +364,13 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
           <div className="p-5 rounded-2xl border border-capistor-200/70 bg-white">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="font-futura font-bold text-black">Images</h2>
+                <h2 className="font-futura font-bold text-black">{tr("Images")}</h2>
                 <p className="text-sexyblue/45 font-fransisco text-xs">
-                  Drag-and-drop coming later — for now use the upload button or
-                  arrow buttons to reorder.
+                  {tr("Drag-and-drop coming later — for now use the upload button or arrow buttons to reorder.")}
                 </p>
               </div>
               <label className="px-3 py-1.5 rounded-md bg-sexyblue text-kindofwhite font-futura text-xs cursor-pointer hover:bg-capistor-600 transition-colors">
-                + Upload
+                {tr("+ Upload")}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -384,7 +385,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
             {images.length === 0 ? (
               <div className="p-10 text-center rounded-lg border border-dashed border-capistor-300/50">
                 <p className="text-sexyblue/45 font-fransisco text-sm">
-                  No images yet. Upload one to get started.
+                  {tr("No images yet. Upload one to get started.")}
                 </p>
               </div>
             ) : (
@@ -407,7 +408,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                         type="text"
                         value={img.alt}
                         onChange={(e) => updateImage(idx, { alt: e.target.value })}
-                        placeholder="Alt text"
+                        placeholder={tr("Alt text")}
                         className="px-2 py-1.5 rounded-md border border-capistor-300/40 bg-white text-black font-fransisco text-sm focus:outline-none focus:ring-1 focus:ring-sexyblue"
                       />
                       <input
@@ -416,7 +417,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                         onChange={(e) =>
                           updateImage(idx, { caption: e.target.value })
                         }
-                        placeholder="Caption (optional)"
+                        placeholder={tr("Caption (optional)")}
                         className="px-2 py-1.5 rounded-md border border-capistor-300/40 bg-white text-black font-fransisco text-sm focus:outline-none focus:ring-1 focus:ring-sexyblue"
                       />
                     </div>
@@ -427,7 +428,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                         onClick={() => moveImage(idx, -1)}
                         disabled={idx === 0}
                         className="w-8 h-8 rounded-md border border-capistor-300/40 text-sexyblue/70 hover:text-sexyblue disabled:opacity-30 transition-colors"
-                        aria-label="Move up"
+                        aria-label={tr("Move up")}
                       >
                         ↑
                       </button>
@@ -436,7 +437,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                         onClick={() => moveImage(idx, 1)}
                         disabled={idx === images.length - 1}
                         className="w-8 h-8 rounded-md border border-capistor-300/40 text-sexyblue/70 hover:text-sexyblue disabled:opacity-30 transition-colors"
-                        aria-label="Move down"
+                        aria-label={tr("Move down")}
                       >
                         ↓
                       </button>
@@ -444,7 +445,7 @@ export default function AdminProductEditor({ mode }: { mode: Mode }) {
                         type="button"
                         onClick={() => removeImage(idx)}
                         className="w-8 h-8 rounded-md text-red-600 hover:bg-red-50 transition-colors"
-                        aria-label="Remove image"
+                        aria-label={tr("Remove image")}
                       >
                         ×
                       </button>

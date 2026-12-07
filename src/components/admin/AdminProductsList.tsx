@@ -1,3 +1,4 @@
+import {useCopy} from "../../i18n/locale";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -5,6 +6,7 @@ import { supabase, ProductWithImages } from "../../lib/supabase";
 import AdminLayout from "./AdminLayout";
 
 export default function AdminProductsList() {
+  const tr=useCopy();
   const [products, setProducts] = useState<ProductWithImages[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,34 +60,34 @@ export default function AdminProductsList() {
       <div className="flex items-end justify-between mb-8">
         <div>
           <p className="text-sexyblue/35 font-futura text-xs uppercase tracking-[0.2em] mb-2">
-            Catalog
+            {tr("Catalog")}
           </p>
-          <h1 className="text-3xl font-futura font-bold text-black">Products</h1>
+          <h1 className="text-3xl font-futura font-bold text-black">{tr("Products")}</h1>
         </div>
         <Link
           to="/admin/products/new"
           className="px-4 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura text-sm hover:bg-capistor-600 transition-colors"
         >
-          + New product
+          {tr("+ New product")}
         </Link>
       </div>
 
       {error && (
         <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 font-fransisco text-sm">
-          {error}
+          {tr(error)}
         </div>
       )}
 
       {products === null ? (
-        <p className="text-sexyblue/50 font-fransisco">Loading…</p>
+        <p className="text-sexyblue/50 font-fransisco">{tr("Loading…")}</p>
       ) : products.length === 0 ? (
         <div className="p-10 text-center rounded-2xl border border-dashed border-capistor-300/50 bg-white">
-          <p className="text-sexyblue/55 font-fransisco mb-4">No products yet.</p>
+          <p className="text-sexyblue/55 font-fransisco mb-4">{tr("No products yet.")}</p>
           <Link
             to="/admin/products/new"
             className="inline-block px-4 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura text-sm"
           >
-            Add your first product
+            {tr("Add your first product")}
           </Link>
         </div>
       ) : (
@@ -106,7 +108,7 @@ export default function AdminProductsList() {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="text-sexyblue/30 font-futura text-xs">No image</span>
+                  <span className="text-sexyblue/30 font-futura text-xs">{tr("No image")}</span>
                 )}
               </div>
 
@@ -115,15 +117,15 @@ export default function AdminProductsList() {
                   <h3 className="font-futura font-bold text-black truncate">{p.name}</h3>
                   {!p.is_published && (
                     <span className="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 text-[10px] font-futura uppercase tracking-wide">
-                      Draft
+                      {tr("Draft")}
                     </span>
                   )}
                 </div>
                 <p className="text-sexyblue/60 font-fransisco text-sm truncate">
-                  {p.tagline || <em className="text-sexyblue/30">No tagline</em>}
+                  {p.tagline || <em className="text-sexyblue/30">{tr("No tagline")}</em>}
                 </p>
                 <p className="text-sexyblue/35 font-futura text-xs mt-1">
-                  {p.images.length} image{p.images.length === 1 ? "" : "s"} · /{p.slug}
+                  {p.images.length} {tr("image")}{p.images.length === 1 ? "" : tr("s")} · /{p.slug}
                 </p>
               </div>
 
@@ -132,19 +134,19 @@ export default function AdminProductsList() {
                   onClick={() => onTogglePublish(p.id, !p.is_published)}
                   className="px-3 py-1.5 rounded-md border border-capistor-300/40 text-sexyblue/70 hover:text-sexyblue hover:border-sexyblue/40 font-futura text-xs transition-colors"
                 >
-                  {p.is_published ? "Unpublish" : "Publish"}
+                  {p.is_published ? tr("Unpublish") : tr("Publish")}
                 </button>
                 <Link
                   to={`/admin/products/${p.id}/edit`}
                   className="px-3 py-1.5 rounded-md bg-sexyblue text-kindofwhite font-futura text-xs hover:bg-capistor-600 transition-colors"
                 >
-                  Edit
+                  {tr("Edit")}
                 </Link>
                 <button
                   onClick={() => onDelete(p.id, p.name)}
                   className="px-3 py-1.5 rounded-md text-red-600 hover:bg-red-50 font-futura text-xs transition-colors"
                 >
-                  Delete
+                  {tr("Delete")}
                 </button>
               </div>
             </motion.div>

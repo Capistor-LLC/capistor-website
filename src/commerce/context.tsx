@@ -26,9 +26,10 @@ const initial = {
 };
 const CatalogContext = createContext<Catalog>(initial);
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const { items } = useBuildContent();
+  const { items, business } = useBuildContent();
   const [data, setData] = useState<Catalog>({
     ...initial,
+    business:{...initial.business,...business},
     items: offers(items?.length ? items : initial.items),
     available: !!items?.length,
   });

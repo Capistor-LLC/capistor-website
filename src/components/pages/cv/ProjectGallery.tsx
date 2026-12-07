@@ -1,3 +1,4 @@
+import {useCopy,useLocale} from "../../../i18n/locale";
 import { useRef, useState } from "react";
 
 type Project = {
@@ -89,17 +90,24 @@ const stories: Record<string, { category: string; focus: string; evidence: strin
   "Capistor QX RP2040 carrier": {
     category: "PCB integration",
     focus: "Expose connections and integrate onboard power for an RP2040 Pico carrier.",
-    evidence: "Carrier render and downloadable project files.",
+    evidence: "Carrier board render showing the module and peripheral connections.",
   },
 };
 
 const categories = ["All projects", "Control systems", "Connected devices", "Product prototypes", "PCB integration"];
 
 export default function ProjectGallery({ projects }: { projects: Project[] }) {
+  const tr=useCopy();
+  const {lang}=useLocale();
   const [category, setCategory] = useState("All projects");
   const [selected, setSelected] = useState<Project | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const visible = projects.filter((project) => category === "All projects" || stories[project.title]?.category === category);
+  const [query,setQuery]=useState("");
+  const visible = projects.filter(project=>{
+    if(category!=="All projects" && stories[project.title]?.category!==category)return false;
+    return [project.title,project.description,project.skills,tr(project.title),tr(project.description)]
+      .join(" ").toLowerCase().includes(query.trim().toLowerCase());
+  });
   const story = selected && stories[selected.title];
 
   function openProject(project: Project) {
@@ -109,41 +117,47 @@ export default function ProjectGallery({ projects }: { projects: Project[] }) {
 
   return (
     <>
-      <div className="cv-filters" aria-label="Filter hardware projects">
+      <input className="cv-search" type="search" dir="auto" value={query} onChange={e=>setQuery(e.target.value)}
+        aria-label={tr("Search hardware projects")} placeholder={tr("Search by project or technology, e.g. ESP32")} />
+      <div className="cv-filters" aria-label={tr("Filter hardware projects")}>
         {categories.map((name) => (
-          <button type="button" key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>
+          <button type="button" key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>{tr(name)}</button>
         ))}
       </div>
-      <p className="cv-skills" role="status">{visible.length} {visible.length === 1 ? "project" : "projects"}</p>
+      <p className="cv-skills" role="status">{lang==="ar"?<>عدد المشاريع المعروضة: {visible.length}</>:<>{visible.length} {visible.length===1?tr("project"):tr("projects")}</>}</p>
+      {!visible.length && <button className="text-link" onClick={()=>{setCategory("All projects");setQuery("")}}>{tr("Clear search and filters")}</button>}
       <div className="cv-project-grid">
         {visible.map((project) => (
           <article key={project.title} className="cv-project">
-            <button type="button" className="cv-project-image" aria-label={`Explore ${project.title}`} onClick={() => openProject(project)}>
-              <img src={project.image} alt={project.alt} loading="lazy" />
+            <button type="button" className="cv-project-image" aria-label={tr("Explore")+" "+tr(project.title)} onClick={() => openProject(project)}>
+              <img src={project.image} alt={tr(project.alt)} loading="lazy" />
             </button>
             <div className="cv-project-body">
-              <p className="cv-skills">{stories[project.title]?.category}</p>
-              <h3>{project.title}</h3>
-              <p>{project.description}</p>
-              <button className="text-link cv-project-action" type="button" onClick={() => openProject(project)}>Explore project <span aria-hidden="true">↗</span></button>
+              <p className="cv-skills">{tr(stories[project.title]?.category)}</p>
+              <h3>{tr(project.title)}</h3>
+              <p>{tr(project.description)}</p>
+              <button className="text-link cv-project-action" type="button" onClick={() => openProject(project)}>{tr("Explore project")} <span aria-hidden="true">↗</span></button>
             </div>
           </article>
         ))}
       </div>
-      <dialog className="cv-project-dialog" ref={dialog} aria-label={selected?.title || "Project details"} onClose={() => setSelected(null)}>
-        <form method="dialog" className="cv-dialog-toolbar"><button className="small-button" autoFocus>Close</button></form>
+      <dialog className="cv-project-dialog" ref={dialog} aria-label={selected ? tr(selected.title) : tr("Project details")} onClose={() => setSelected(null)}>
+        <form method="dialog" className="cv-dialog-toolbar">
+          {selected && visible.length>1 && <button type="button" className="small-button" onClick={()=>{
+            setSelected(visible[(visible.indexOf(selected)+1)%visible.length]);dialog.current?.scrollTo(0,0)
+          }}>{tr("Next project →")}</button>}<button className="small-button" autoFocus>{tr("Close")}</button></form>
         {selected && story && (
           <div className="cv-dialog-body">
-            <p className="cv-skills">{story.category}</p>
-            <h2>{selected.title}</h2>
+            <p className="cv-skills">{tr(story.category)}</p>
+            <h2>{tr(selected.title)}</h2>
             <figure>
-              <a href={selected.image} target="_blank" rel="noreferrer"><img src={selected.image} alt={selected.alt} /></a>
-              <figcaption>{story.evidence}</figcaption>
+              <a href={selected.image} target="_blank" rel="noreferrer"><img src={selected.image} alt={tr(selected.alt)} /></a>
+              <figcaption>{tr(story.evidence)}</figcaption>
             </figure>
-            <h3>Design focus</h3>
-            <p>{story.focus}</p>
-            <div className="cv-tool-list">{selected.skills.split(" · ").map((tool) => <span key={tool}>{tool}</span>)}</div>
-            {story.extra && <figure><img src={story.extra.src} alt={story.extra.caption} loading="lazy" /><figcaption>{story.extra.caption}</figcaption></figure>}
+            <h3>{tr("Design focus")}</h3>
+            <p>{tr(story.focus)}</p>
+            <div className="cv-tool-list">{selected.skills.split(" · ").map((tool) => <span key={tool}>{tr(tool)}</span>)}</div>
+            {story.extra && <figure><img src={story.extra.src} alt={tr(story.extra.caption)} loading="lazy" /><figcaption>{tr(story.extra.caption)}</figcaption></figure>}
           </div>
         )}
       </dialog>

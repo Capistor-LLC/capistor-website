@@ -1,3 +1,4 @@
+import {useCopy} from "../i18n/locale";
 import { useEffect, useState, FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -7,6 +8,7 @@ import { Notice } from "./Shell";
 import { api } from "./api";
 import { parseEmailLink } from "./emailLink";
 export function safeNext(value: string | null) {
+  if(value?.startsWith("/ar/"))value=value.slice(3);
   return value &&
     value.startsWith("/") &&
     !value.startsWith("//") &&
@@ -15,6 +17,7 @@ export function safeNext(value: string | null) {
     : "/portal";
 }
 export default function Login() {
+  const tr=useCopy();
   const { user, isStaff, isAdmin, loading, signOut } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -67,7 +70,7 @@ export default function Login() {
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email"));
     const password = String(form.get("password") || "");
-    const redirectTo = `${window.location.origin}/login?next=${encodeURIComponent(next)}`;
+    const redirectTo = `${window.location.origin}/login?next=${encodeURIComponent(next)}${document.documentElement.lang==="ar"?"&lang=ar":""}`;
     let result: { error: Error | null };
     if (mode === "signin")
       result = await supabase.auth.signInWithPassword({ email, password });
@@ -96,7 +99,7 @@ export default function Login() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/login?next=${encodeURIComponent(next)}`,
+        redirectTo: `${window.location.origin}/login?next=${encodeURIComponent(next)}${document.documentElement.lang==="ar"?"&lang=ar":""}`,
       },
     });
     if (error) {
@@ -163,26 +166,25 @@ export default function Login() {
   return (
     <div className="auth-page">
       <Helmet>
-        <title>Client sign-in — Capistor</title>
+        <title>{tr("Client sign-in — Capistor")}</title>
         <meta name="robots" content="noindex,nofollow" />
       </Helmet>
       <div className="auth-layout">
       <div className="login-card">
-        <h1>{loading || user || emailLink || recovering ? "Your Capistor account" : mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : mode === "magic" ? "Sign in by email" : "Sign in to Capistor"}</h1>
-        <p className="auth-intro">{next.startsWith("/checkout/") ? "Sign in or create an account to continue to your selected service." : "Access your orders, project updates and files."}</p>
+        <h1>{loading || user || emailLink || recovering ? tr("Your Capistor account") : mode === "signup" ? tr("Create your account") : mode === "reset" ? tr("Reset your password") : mode === "magic" ? tr("Sign in by email") : tr("Sign in to Capistor")}</h1>
+        <p className="auth-intro">{next.startsWith("/checkout/") ? tr("Sign in or create an account to continue to your selected service.") : tr("Access your orders, project updates and files.")}</p>
         {!hasSupabase ? (
           <Notice>
-            Client sign-in is being prepared. Email{" "}
-            <a href="mailto:inquiry@capistortechnologies.com">inquiry@capistortechnologies.com</a> to
-            start a project.
+            {tr("Client sign-in is being prepared. Email")}{" "}
+            <a href="mailto:inquiry@capistortechnologies.com">{tr("inquiry@capistortechnologies.com")}</a> {tr("to start a project.")}
           </Notice>
         ) : loading ? (
-          <p>Checking your account…</p>
+          <p>{tr("Checking your account…")}</p>
         ) : emailLink ? (
           <div className="stack-form">
-            <h2>{recovering ? "Continue to set your password" : "Confirm your email link"}</h2>
-            <p>Continue only if you requested this email from Capistor. This link can be used once.</p>
-            <button className="button" disabled={busy} onClick={() => void confirmEmailLink()}>{busy ? "Verifying…" : "Continue securely"}</button>
+            <h2>{recovering ? tr("Continue to set your password") : tr("Confirm your email link")}</h2>
+            <p>{tr("Continue only if you requested this email from Capistor. This link can be used once.")}</p>
+            <button className="button" disabled={busy} onClick={() => void confirmEmailLink()}>{busy ? tr("Verifying…") : tr("Continue securely")}</button>
           </div>
         ) : recovering && user ? (
           <form className="stack-form" onSubmit={async (e) => {
@@ -195,21 +197,20 @@ export default function Login() {
             if (result.error) setError(result.error.message);
             else navigate(next, {replace:true});
           }}>
-            <h2>Set your new password</h2>
-            <label>New password<input name="new_password" type="password" minLength={12} autoComplete="new-password" required /></label>
-            <label>Confirm password<input name="confirm_password" type="password" minLength={12} autoComplete="new-password" required /></label>
-            <button className="button" disabled={busy}>Save new password</button>
+            <h2>{tr("Set your new password")}</h2>
+            <label>{tr("New password")}<input name="new_password" type="password" minLength={12} autoComplete="new-password" required /></label>
+            <label>{tr("Confirm password")}<input name="confirm_password" type="password" minLength={12} autoComplete="new-password" required /></label>
+            <button className="button" disabled={busy}>{tr("Save new password")}</button>
           </form>
         ) : user ? (
           <>
             <h2>
-              {isStaff ? "Protect your admin account" : "You’re signed in"}
+              {isStaff ? tr("Protect your admin account") : tr("You’re signed in")}
             </h2>
             {isStaff && !isAdmin ? (
               <>
                 <p>
-                  Administrator access requires an authenticator code. Your
-                  client account stays separate from administrative permissions.
+                  {tr("Administrator access requires an authenticator code. Your client account stays separate from administrative permissions.")}
                 </p>
                 {!factor ? (
                   <button
@@ -217,25 +218,25 @@ export default function Login() {
                     disabled={busy}
                     onClick={prepareMfa}
                   >
-                    Set up or verify two-factor access
+                    {tr("Set up or verify two-factor access")}
                   </button>
                 ) : (
                   <form className="stack-form" onSubmit={verify}>
                     {factor.qr && (
                       <>
-                        <p>Scan this QR code in your authenticator app.</p>
+                        <p>{tr("Scan this QR code in your authenticator app.")}</p>
                         <img
                           src={factor.qr}
-                          alt="Authenticator enrollment QR code"
+                          alt={tr("Authenticator enrollment QR code")}
                         />
                         <details>
-                          <summary>Use a setup key instead</summary>
+                          <summary>{tr("Use a setup key instead")}</summary>
                           <code className="fingerprint">{factor.secret}</code>
                         </details>
                       </>
                     )}
                     <label>
-                      Six-digit authenticator code
+                      {tr("Six-digit authenticator code")}
                       <input
                         name="code"
                         inputMode="numeric"
@@ -246,7 +247,7 @@ export default function Login() {
                       />
                     </label>
                     <button className="button" disabled={busy}>
-                      Verify & continue
+                      {tr("Verify & continue")}
                     </button>
                   </form>
                 )}
@@ -255,50 +256,49 @@ export default function Login() {
               !isStaff ? (
               <>
                 <p>
-                  This is the designated owner account. Activate it once, then
-                  protect the workspace with an authenticator.
+                  {tr("This is the designated owner account. Activate it once, then protect the workspace with an authenticator.")}
                 </p>
                 <button
                   className="button"
                   disabled={busy}
                   onClick={() => void activateOwner()}
                 >
-                  Activate owner workspace
+                  {tr("Activate owner workspace")}
                 </button>
               </>
             ) : (
               <p>
-                This account does not have administrator access.{" "}
-                <Link to="/portal">Open your client portal.</Link>
+                {tr("This account does not have administrator access.")}{" "}
+                <Link to="/portal">{tr("Open your client portal.")}</Link>
               </p>
             )}
             <button className="small-button" onClick={() => void signOut()}>
-              Sign out
+              {tr("Sign out")}
             </button>
           </>
         ) : sent ? (
           <Notice>
             {mode === "signin"
-              ? "Signed in. Your workspace is opening."
+              ? tr("Signed in. Your workspace is opening.")
               : mode === "signup"
-                ? "Check your inbox to verify the new account, then return here to sign in."
+                ? tr("Check your inbox to verify the new account, then return here to sign in.")
                 : mode === "reset"
-                  ? "Check your inbox for the password reset link."
-                  : "Check your inbox for a secure sign-in link and open it in this browser."}
+                  ? tr("Check your inbox for the password reset link.")
+                  : tr("Check your inbox for a secure sign-in link and open it in this browser.")}
             <button className="small-button" onClick={() => { setSent(false); setMode("signin"); }}>
-              Back to sign in
+              {tr("Back to sign in")}
             </button>
           </Notice>
         ) : (
           <>
             <form onSubmit={login} className="stack-form">
               <label>
-                Email address
+                {tr("Email address")}
                 <input type="email" name="email" required autoComplete="email" />
               </label>
               {(mode === "signin" || mode === "signup") && (
                 <label>
-                  Password
+                  {tr("Password")}
                   <input
                     type="password"
                     name="password"
@@ -310,54 +310,54 @@ export default function Login() {
                   />
                 </label>
               )}
-              {mode === "signin" && <button type="button" className="auth-reset" disabled={busy} onClick={() => { setError(""); setMode("reset"); }}>Forgot password?</button>}
-              {mode === "signup" && <small>Use at least 12 characters.</small>}
+              {mode === "signin" && <button type="button" className="auth-reset" disabled={busy} onClick={() => { setError(""); setMode("reset"); }}>{tr("Forgot password?")}</button>}
+              {mode === "signup" && <small>{tr("Use at least 12 characters.")}</small>}
               <button className="button" disabled={busy}>
                 {busy
-                  ? "Please wait…"
+                  ? tr("Please wait…")
                   : mode === "signup"
-                    ? "Create secure account"
+                    ? tr("Create secure account")
                     : mode === "reset"
-                      ? "Send password reset"
+                      ? tr("Send password reset")
                       : mode === "magic"
-                        ? "Email a one-time link"
-                        : "Sign in"}
+                        ? tr("Email a one-time link")
+                        : tr("Sign in")}
               </button>
             </form>
             {(mode === "signin" || mode === "signup") && (providers.google || providers.apple) && <>
-            <div className="login-divider"><span>or</span></div>
+            <div className="login-divider"><span>{tr("or")}</span></div>
             <div className="oauth-grid">
               {providers.google && <button
                 className="button secondary"
                 disabled={busy}
                 onClick={() => void oauth("google")}
               >
-                Continue with Google
+                {tr("Continue with Google")}
               </button>}
               {providers.apple && <button
                 className="button secondary"
                 disabled={busy}
                 onClick={() => void oauth("apple")}
               >
-                Continue with Apple
+                {tr("Continue with Apple")}
               </button>}
             </div>
             </>}
             <div className="login-options">
               {mode === "signin" ? <>
-                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signup"); }}>Create an account</button>
-                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("magic"); }}>Use a one-time email link</button>
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signup"); }}>{tr("Create an account")}</button>
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("magic"); }}>{tr("Use a one-time email link")}</button>
               </> : (
-                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signin"); }}>Back to sign in</button>
+                <button type="button" disabled={busy} onClick={() => { setError(""); setMode("signin"); }}>{tr("Back to sign in")}</button>
               )}
             </div>
           </>
         )}
-        {error && <Notice error>{error}</Notice>}
+        {error && <Notice error>{tr(error)}</Notice>}
       </div>
       <figure className="auth-art">
         <img src="/redesign/macro-render.webp" alt="" />
-        <figcaption>Component placement and layout from a Capistor board design</figcaption>
+        <figcaption>{tr("Component placement and layout from a Capistor board design")}</figcaption>
       </figure>
       </div>
     </div>

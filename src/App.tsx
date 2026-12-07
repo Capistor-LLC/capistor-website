@@ -1,3 +1,4 @@
+import {useCopy} from "./i18n/locale";
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { HelmetProvider, type HelmetServerState } from "react-helmet-async";
@@ -48,6 +49,7 @@ export default function App({
   helmetContext?: { helmet?: HelmetServerState };
   content?: BuildContent;
 } = {}) {
+  const tr=useCopy();
   return (
     <HelmetProvider context={helmetContext}>
       <BuildContext.Provider value={content}>
@@ -55,7 +57,7 @@ export default function App({
           <Suspense
             fallback={wrap(
               <div className="page-wrap">
-                <PageIntro label="CAPISTOR" title="Loading…" />
+                <PageIntro label={tr("CAPISTOR")} title={tr("Loading…")} />
               </div>,
             )}
           >
@@ -151,8 +153,8 @@ export default function App({
                 path="*"
                 element={wrap(
                   <div className="page-wrap">
-                    <PageIntro label="404" title="That page isn’t here." />
-                    <ButtonLink to="/">Return home</ButtonLink>
+                    <PageIntro label="404" title={tr("That page isn’t here.")} />
+                    <ButtonLink to="/">{tr("Return home")}</ButtonLink>
                   </div>,
                 )}
               />

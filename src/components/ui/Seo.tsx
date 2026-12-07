@@ -1,3 +1,4 @@
+import {localizedPath,useLocale} from "../../i18n/locale";
 import { Helmet } from "react-helmet-async";
 
 interface SeoProps {
@@ -25,19 +26,23 @@ export default function Seo({
   publishedTime,
   tags,
 }: SeoProps) {
+  const {lang,t}=useLocale();
+  title=t(title);
+  description=t(description);
   const fullTitle = title.includes(SITE_NAME) ? title : `${title} — ${SITE_NAME}`;
-  const fullUrl = url
-    ? url.startsWith("http")
-      ? url
-      : `${SITE_URL}${url}`
-    : typeof window !== "undefined"
-      ? `${SITE_URL}${window.location.pathname}`
-      : SITE_URL;
+  const path = new URL(url || (typeof window!=="undefined"?window.location.pathname:"/"),SITE_URL).pathname;
+  const en = SITE_URL+localizedPath(path,"en");
+  const ar = SITE_URL+localizedPath(path,"ar");
+  const fullUrl = lang==="ar"?ar:en;
   const fullImage = image.startsWith("http") ? image : `${SITE_URL}${image}`;
 
   return (
     <Helmet>
       <title>{fullTitle}</title>
+      <link rel="alternate" hrefLang="en" href={en}/>
+      <link rel="alternate" hrefLang="ar" href={ar}/>
+      <link rel="alternate" hrefLang="x-default" href={en}/>
+      <meta property="og:locale" content={lang==="ar"?"ar_AE":"en_AE"}/>
       {url === "/" && <script type="application/ld+json">{JSON.stringify({
         "@context":"https://schema.org","@type":"Organization",name:SITE_NAME,
         legalName:"CAPISTOR TECHNOLOGIES - FZCO",url:SITE_URL,
@@ -45,8 +50,8 @@ export default function Seo({
       })}</script>}
       {url && /^\/(services|work|journal)\//.test(url) && <script type="application/ld+json">{JSON.stringify({
         "@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[
-          {"@type":"ListItem",position:1,name:"Capistor",item:SITE_URL},
-          {"@type":"ListItem",position:2,name:url.split("/")[1],item:SITE_URL+"/"+url.split("/")[1]},
+          {"@type":"ListItem",position:1,name:"Capistor",item:SITE_URL+localizedPath("/",lang)},
+          {"@type":"ListItem",position:2,name:t(url.split("/")[1]),item:SITE_URL+localizedPath("/"+url.split("/")[1],lang)},
           {"@type":"ListItem",position:3,name:title,item:fullUrl}
         ]
       }).replace(/</g,"\\u003c")}</script>}

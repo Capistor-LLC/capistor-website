@@ -1,9 +1,11 @@
+import {useCopy} from "../../i18n/locale";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import AdminLayout from "./AdminLayout";
 
 export default function AdminDashboard() {
+  const tr=useCopy();
   const [stats, setStats] = useState<{
     products: number;
     posts: number;
@@ -49,9 +51,9 @@ export default function AdminDashboard() {
     <AdminLayout>
       <div className="mb-10">
         <p className="text-sexyblue/35 font-futura text-xs uppercase tracking-[0.2em] mb-2">
-          Overview
+          {tr("Overview")}
         </p>
-        <h1 className="text-3xl font-futura font-bold text-black">Dashboard</h1>
+        <h1 className="text-3xl font-futura font-bold text-black">{tr("Dashboard")}</h1>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-12">
@@ -75,31 +77,31 @@ export default function AdminDashboard() {
       </div>
 
       <div className="rounded-2xl border border-capistor-200/70 bg-white p-7">
-        <h2 className="font-futura font-bold text-black mb-3">Quick actions</h2>
+        <h2 className="font-futura font-bold text-black mb-3">{tr("Quick actions")}</h2>
         <div className="flex flex-wrap gap-3">
           <Link
             to="/admin/products/new"
             className="px-4 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura text-sm hover:bg-capistor-600 transition-colors"
           >
-            + New product
+            {tr("+ New product")}
           </Link>
           <Link
             to="/admin/blog/new"
             className="px-4 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura text-sm hover:bg-capistor-600 transition-colors"
           >
-            + New blog post
+            {tr("+ New blog post")}
           </Link>
           <Link
             to="/products"
             className="px-4 py-2 rounded-lg border border-capistor-300/40 text-sexyblue font-futura text-sm hover:border-sexyblue/40 transition-colors"
           >
-            View /products
+            {tr("View /products")}
           </Link>
           <Link
             to="/blog"
             className="px-4 py-2 rounded-lg border border-capistor-300/40 text-sexyblue font-futura text-sm hover:border-sexyblue/40 transition-colors"
           >
-            View /blog
+            {tr("View /blog")}
           </Link>
         </div>
       </div>

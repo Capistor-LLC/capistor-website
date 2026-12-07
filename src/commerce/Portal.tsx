@@ -1,3 +1,4 @@
+import {useCopy,displayLocale} from "../i18n/locale";
 import { ProjectAlert, ProjectMeetings, Gallery } from "./ProjectTools";
 import { MediaPreview, ProjectProgress } from "./ProjectProgress";
 import "./project-progress.css";
@@ -14,7 +15,7 @@ import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 import { AdminOrderTools } from "./OrderAdmin";
 import { downloadAppointment } from "./calendar";
 export const date = (s: string) =>
-  new Date(s).toLocaleString(undefined, {
+  new Date(s).toLocaleString(displayLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -25,12 +26,13 @@ export function PrivatePage({
   children: ReactNode;
   admin?: boolean;
 }) {
+  const tr=useCopy();
   const { user, isAdmin, loading } = useAuth();
   const location = useLocation();
   if (loading)
     return (
       <div className="page-wrap">
-        <PageIntro label="CLIENT WORKSPACE" title="Checking your account…" />
+        <PageIntro label={tr("CLIENT WORKSPACE")} title={tr("Checking your account…")} />
       </div>
     );
   if (!user || (admin && !isAdmin))
@@ -50,6 +52,7 @@ export function PrivatePage({
   );
 }
 export function Portal() {
+  const tr=useCopy();
   const { user, signOut, isAdmin } = useAuth();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
@@ -72,34 +75,34 @@ export function Portal() {
   return (
     <div className="page-wrap">
       <Helmet>
-        <title>Your projects — Capistor</title>
+        <title>{tr("Your projects — Capistor")}</title>
       </Helmet>
       <header className="portal-heading">
         <div>
-          <p className="eyebrow">YOUR WORKSPACE</p>
-          <h1>Your projects, in one place.</h1>
+          <p className="eyebrow">{tr("YOUR WORKSPACE")}</p>
+          <h1>{tr("Your projects, in one place.")}</h1>
           <p className="micro">{user?.email}</p>
         </div>
         <div className="actions">
           {isAdmin && (
             <ButtonLink to="/admin/commerce" secondary>
-              Admin
+              {tr("Admin")}
             </ButtonLink>
           )}
           <button className="small-button" onClick={() => void signOut()}>
-            Sign out
+            {tr("Sign out")}
           </button>
         </div>
       </header>
       {error ? (
         <Notice error>
-          {error}{" "}
+          {tr(error)}{" "}
           <button className="small-button" onClick={load}>
-            Retry
+            {tr("Retry")}
           </button>
         </Notice>
       ) : orders === null ? (
-        <p>Loading your projects…</p>
+        <p>{tr("Loading your projects…")}</p>
       ) : orders.length ? (
         <div className="orders-list">
           {orders.map((o) => (
@@ -113,39 +116,40 @@ export function Portal() {
                 <p className="micro">{date(o.created_at)}</p>
               </div>
               <div>
-                <h3>{o.item_snapshot.title}</h3>
+                <h3>{tr(o.item_snapshot.title)}</h3>
                 <ProjectAlert order={o} userId={user?.id}/>
                 <p className="micro">
-                  {o.nextStep ? "Next · "+o.nextStep.title+" · "+o.nextStep.due : o.status==="scoping" ? "Your proposal is being prepared" : humanStatus(o.payment_status)}
+                  {o.nextStep ? tr("Next · ")+o.nextStep.title+" · "+o.nextStep.due : o.status==="scoping" ? tr("Your proposal is being prepared") : tr(humanStatus(o.payment_status))}
                 </p>
               </div>
-              <span className="badge">{humanStatus(o.status)}</span>
+              <span className="badge">{tr(humanStatus(o.status))}</span>
               <strong>
-                {o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)} <Arrow />
+                {o.status==="scoping"?tr("Quote pending"):money(o.total_minor, o.currency)} <Arrow />
               </strong>
             </Link>
           ))}
         </div>
       ) : (
         <section className="empty-shop">
-          <h2>Your next project starts here.</h2>
+          <h2>{tr("Your next project starts here.")}</h2>
           <p>
-            Describe your project or choose a service to get started.
+            {tr("Describe your project or choose a service to get started.")}
           </p>
-          <ButtonLink to="/services">Find a service</ButtonLink>
+          <ButtonLink to="/services">{tr("Find a service")}</ButtonLink>
         </section>
       )}
       <details className="panel project-billing">
-        <summary>Billing and payment methods</summary>
-        <p>Securely manage saved cards, billing details and invoices with Stripe. Saving a card is optional at checkout; each new order still requires your approval.</p>
-        <button className="small-button" disabled={billingBusy} onClick={()=>void openBilling()}>{billingBusy ? 'Opening Stripe…' : 'Manage billing with Stripe'}</button>
-        <p className="micro">Earlier invoices remain available in their order workspace. Billing changes do not change your Capistor sign-in details or signed agreements.</p>
+        <summary>{tr("Billing and payment methods")}</summary>
+        <p>{tr("Securely manage saved cards, billing details and invoices with Stripe. Saving a card is optional at checkout; each new order still requires your approval.")}</p>
+        <button className="small-button" disabled={billingBusy} onClick={()=>void openBilling()}>{billingBusy ? tr('Opening Stripe…') : tr('Manage billing with Stripe')}</button>
+        <p className="micro">{tr("Earlier invoices remain available in their order workspace. Billing changes do not change your Capistor sign-in details or signed agreements.")}</p>
         {billingError && <Notice error>{billingError}</Notice>}
       </details>
     </div>
   );
 }
 export function OrderPage() {
+  const tr=useCopy();
   const { id } = useParams();
   const location = useLocation();
   const [data, setData] = useState<OrderDetail | null>(null);
@@ -209,14 +213,14 @@ export function OrderPage() {
     return (
       <div className="page-wrap">
         <PageIntro
-          label="ORDER WORKSPACE"
-          title={error ? "Unable to open this order" : "Loading your order…"}
+          label={tr("ORDER WORKSPACE")}
+          title={error ? tr("Unable to open this order") : tr("Loading your order…")}
         />
         {error && (
           <Notice error>
-            {error}
+            {tr(error)}
             <button className="small-button" onClick={() => void refresh()}>
-              Retry
+              {tr("Retry")}
             </button>
           </Notice>
         )}
@@ -253,7 +257,7 @@ export function OrderPage() {
               void action(() => exportRecord(o.id, "json", o.reference))
             }
           >
-            Export full record
+            {tr("Export full record")}
           </button>
           <button
             className="small-button"
@@ -264,7 +268,7 @@ export function OrderPage() {
               )
             }
           >
-            History CSV
+            {tr("History CSV")}
           </button>
         </div>
   );
@@ -291,64 +295,61 @@ export function OrderPage() {
   return (
     <div className="page-wrap">
       <Helmet>
-        <title>{o.reference} — Capistor workspace</title>
+        <title>{o.reference} {tr("— Capistor workspace")}</title>
       </Helmet>
       <Link
         className="back-link"
         to={data.isAdmin ? "/admin/commerce" : "/portal"}
       >
-        ← {data.isAdmin ? "Admin workspace" : "Your projects"}
+        ← {data.isAdmin ? tr("Admin workspace") : tr("Your projects")}
       </Link>
       <header className="portal-heading">
         <div>
           <p className="eyebrow">
-            {o.reference} · CREATED {date(o.created_at)}
+            {o.reference} {tr("· CREATED")} {date(o.created_at)}
           </p>
-          <h1>{o.item_snapshot.title}</h1>
+          <h1>{tr(o.item_snapshot.title)}</h1>
           {project && o.status !== "completed" && (o.due_at || days > 0) && (
-            <p className="micro">{o.due_at ? "Project due " + date(o.due_at) : deliveryWindow}</p>
+            <p className="micro">{o.due_at ? tr("Project due ") + date(o.due_at) : deliveryWindow}</p>
           )}
         </div>
         {!project && exportsMenu}
       </header>
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice error>{tr(error)}</Notice>}
       {window.location.search.includes("payment=processing") &&
         o.payment_status !== "paid" && (
           <Notice>
-            Payment confirmation is still being checked. This page cannot
-            confirm a payment on its own. Please do not pay again while it is
-            processing.{" "}
+            {tr("Payment confirmation is still being checked. This page cannot confirm a payment on its own. Please do not pay again while it is processing.")}{" "}
             <button className="small-button" onClick={() => void refresh()}>
-              Refresh status
+              {tr("Refresh status")}
             </button>
           </Notice>
         )}
       {project ? null : o.status === "cancelled" ? (
         <Notice>
-          This order is cancelled. Contact Capistor if a payment still needs
-          reconciliation.
+          {tr("This order is cancelled. Contact Capistor if a payment still needs reconciliation.")}
         </Notice>
       ) : (
         <ol className="steps">
           {steps.map((s, i) => (
             <li key={s} className={i <= step ? "done" : ""}>
-              {i + 1}. {s}
+              {i + 1}. {tr(s)}
             </li>
           ))}
         </ol>
       )}
       <div className={project ? "project-layout" : "portal-layout"}>
-        {project && <nav className="project-nav panel" aria-label="Project menu">
+        {project && <nav className="project-nav panel" aria-label={tr("Project menu")}>
           {Object.entries({
             progress: "Progress", files: "Files", meetings: "Meetings", history: "History", scope: "Project scope",
             agreements: "NDA & contract", payment: "Payment", support: "Support",
             ...(data.isAdmin ? {manage:"Manage order"} : {}),
           }).map(([key,label]) => <button key={key} aria-current={tab===key?"page":undefined}
-            onClick={()=>setTab(key)}>{label}</button>)}
-          <details><summary>Export</summary>{exportsMenu}</details>
+            onClick={()=>setTab(key)}>{tr(label)}</button>)}
+          <details><summary>{tr("Export")}</summary>{exportsMenu}</details>
         </nav>}
         <div>
-          {!project && <div className="tabs" role="tablist" aria-label="Order sections">
+          {!project && <div className="tabs" role="tablist" aria-label={tr("Order sections")}>
             {["payment", "history", "agreements", "files", "scope", "support"].map((t) => (
               <button
                 key={t}
@@ -357,7 +358,7 @@ export function OrderPage() {
                 aria-controls="order-tab"
                 onClick={() => setTab(t)}
               >
-                {humanStatus(t)}
+                {tr(humanStatus(t))}
               </button>
             ))}
           </div>}
@@ -365,14 +366,13 @@ export function OrderPage() {
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}
-            {!project && tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? "Payment confirmed" : "Review and pay"}</h2><p>{o.payment_status === "paid" ? "Your payment is recorded. Your next steps and booking options are in this order workspace." : "Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider."}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? "View next steps" : "View payment options"}</a></div>}
+            {!project && tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? tr("Payment confirmed") : tr("Review and pay")}</h2><p>{o.payment_status === "paid" ? tr("Your payment is recorded. Your next steps and booking options are in this order workspace.") : tr("Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider.")}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? tr("View next steps") : tr("View payment options")}</a></div>}
             {tab === "history" && (
               <>
                 <div className="panel">
-                  <h2>Project history</h2>
+                  <h2>{tr("Project history")}</h2>
                   <p className="micro">
-                    Times are shown in your local timezone. Exports retain UTC
-                    timestamps.
+                    {tr("Times are shown in your local timezone. Exports retain UTC timestamps.")}
                   </p>
                   <ol className="timeline">
                     {data.events.map((e) => (
@@ -384,12 +384,12 @@ export function OrderPage() {
                         {e.detail && <p>{e.detail}</p>}
                         {e.findings && (
                           <p>
-                            <strong>Findings:</strong> {e.findings}
+                            <strong>{tr("Findings:")}</strong> {e.findings}
                           </p>
                         )}
                         {e.outcome && (
                           <p>
-                            <strong>Outcome:</strong> {e.outcome}
+                            <strong>{tr("Outcome:")}</strong> {e.outcome}
                           </p>
                         )}
                       </li>
@@ -408,19 +408,19 @@ export function OrderPage() {
                     });
                   }}
                 >
-                  <h2>Add to the conversation</h2>
+                  <h2>{tr("Add to the conversation")}</h2>
                   <label>
-                    Message
+                    {tr("Message")}
                     <textarea name="message" required maxLength={10000} />
                   </label>
                   <p className="micro">
-                    Messages become part of this order’s permanent record.
+                    {tr("Messages become part of this order’s permanent record.")}
                   </p>
                   <button
                     className="button"
                     disabled={busy || o.status === "cancelled"}
                   >
-                    Add message <Arrow />
+                    {tr("Add message")} <Arrow />
                   </button>
                 </form>
               </>
@@ -428,30 +428,28 @@ export function OrderPage() {
             {tab === "agreements" && (
               <>
                 {documents.length > 0 && <Notice>
-                  Read the entire document before signing. Each signature
-                  records your name, verified email, date, consent and document
-                  fingerprint. New versions require new signatures.
+                  {tr("Read the entire document before signing. Each signature records your name, verified email, date, consent and document fingerprint. New versions require new signatures.")}
                 </Notice>}
                 {documents.length === 0 ? (
                   <div className="panel">
                     <p>
                       {o.item_snapshot.kind === "digital"
-                        ? "Your purchase is governed by the saved customer terms and product licence under Scope."
+                        ? tr("Your purchase is governed by the saved customer terms and product licence under Scope.")
                         : o.item_snapshot.agreement_required === false
-                          ? "This order does not require a separate portal agreement. See Project scope for details."
-                        : "Your project-specific agreements are being prepared. Confidential uploads remain closed until the NDA is signed by both parties."}
+                          ? tr("This order does not require a separate portal agreement. See Project scope for details.")
+                        : tr("Your project-specific agreements are being prepared. Confidential uploads remain closed until the NDA is signed by both parties.")}
                     </p>
                   </div>
                 ) : (
                   documents.map((d) => (
                     <div className="panel" key={d.id}>
                       <div className="eyebrow">
-                        {d.kind} · VERSION {d.version} · {d.status}
-                        {!latest.includes(d) ? " · PREVIOUS VERSION" : ""}
+                        {d.kind} {tr("· VERSION")} {d.version} · {tr(humanStatus(d.status))}
+                        {!latest.includes(d) ? tr(" · PREVIOUS VERSION") : ""}
                       </div>
                       <h2>{d.title}</h2>
                       <pre className="document-text">{d.body}</pre>
-                      <p className="fingerprint">SHA-256: {d.sha256}</p>
+                      <p className="fingerprint">{tr("SHA-256:")} {d.sha256}</p>
                       {signatures
                         .filter((s) => s.document_id === d.id)
                         .map((s) => (
@@ -474,10 +472,9 @@ export function OrderPage() {
                   ))
                 )}
                 <div className="panel">
-                  <h2>Proposal and decision history</h2>
+                  <h2>{tr("Proposal and decision history")}</h2>
                   <p className="micro">
-                    Comments, objections, decisions and document versions stay
-                    dated and cannot be overwritten.
+                    {tr("Comments, objections, decisions and document versions stay dated and cannot be overwritten.")}
                   </p>
                   {data.negotiations.length ? (
                     <ol className="timeline compact">
@@ -485,22 +482,22 @@ export function OrderPage() {
                         <li key={n.id}>
                           <time dateTime={n.created_at}>{date(n.created_at)}</time>
                           <h3>
-                            {n.document_kind.toUpperCase()} · {humanStatus(n.event_type)} · {n.actor_party}
+                            {n.document_kind.toUpperCase()} · {tr(humanStatus(n.event_type))} · {n.actor_party}
                           </h3>
-                          {n.clause_key && <p><strong>Clause:</strong> {n.clause_key}</p>}
+                          {n.clause_key && <p><strong>{tr("Clause:")}</strong> {n.clause_key}</p>}
                           <p>{n.message}</p>
                           {(n.previous_text || n.proposed_text) && (
                             <details>
-                              <summary>Compare recorded text</summary>
+                              <summary>{tr("Compare recorded text")}</summary>
                               <TextDifference before={n.previous_text} after={n.proposed_text} />
                             </details>
                           )}
-                          {n.decision && <p><strong>Decision:</strong> {n.decision}</p>}
+                          {n.decision && <p><strong>{tr("Decision:")}</strong> {n.decision}</p>}
                         </li>
                       ))}
                     </ol>
                   ) : (
-                    <p className="micro">No objections or decisions recorded yet.</p>
+                    <p className="micro">{tr("No objections or decisions recorded yet.")}</p>
                   )}
                   <NegotiationForm orderId={o.id} documents={documents} busy={busy} run={action} />
                 </div>
@@ -510,10 +507,9 @@ export function OrderPage() {
             {tab === "files" && (
               <>
                 <div className="panel">
-                  <h2>Project files</h2>
+                  <h2>{tr("Project files")}</h2>
                   <p className="micro">
-                    Files are private. New uploads remain quarantined until
-                    reviewed. Approved deliverables require confirmed payment.
+                    {tr("Files are private. New uploads remain quarantined until reviewed. Approved deliverables require confirmed payment.")}
                   </p>
                   {o.item_snapshot.kind === "service" &&
                     !["cancelled", "completed"].includes(o.status) && (
@@ -525,8 +521,7 @@ export function OrderPage() {
                         />
                       ) : (
                         <Notice>
-                          Both parties must sign the current NDA before project
-                          uploads open.
+                          {tr("Both parties must sign the current NDA before project uploads open.")}
                         </Notice>
                       )}
                     </>
@@ -543,69 +538,68 @@ export function OrderPage() {
             )}
             {tab === "scope" && (
               <div className="panel">
-                <h2>The agreed work</h2>
+                <h2>{tr("The agreed work")}</h2>
                 <p>
-                  <strong>Client:</strong> {o.client_name}
+                  <strong>{tr("Client:")}</strong> {o.client_name}
                   {o.company && ` · ${o.company}`}
                 </p>
                 <p className="prose-text">
-                  <strong>Brief</strong>
+                  <strong>{tr("Brief")}</strong>
                   <br />
                   {o.brief}
                 </p>
                 <p className="prose-text">
-                  <strong>Scope</strong>
+                  <strong>{tr("Scope")}</strong>
                   <br />
                   {o.item_snapshot.scope}
                 </p>
                 <p className="prose-text">
-                  <strong>Exclusions</strong>
+                  <strong>{tr("Exclusions")}</strong>
                   <br />
                   {o.item_snapshot.exclusions}
                 </p>
                 <p>
-                  <strong>Revision rounds:</strong>{" "}
+                  <strong>{tr("Revision rounds:")}</strong>{" "}
                   {o.item_snapshot.revision_limit}
                 </p>
                 <p>
-                  <strong>Delivery window:</strong>{" "}
-                  {deliveryWindow}, unless your signed agreement states otherwise.
+                  <strong>{tr("Delivery window:")}</strong>{" "}
+                  {deliveryWindow}{tr(", unless your signed agreement states otherwise.")}
                 </p>
                 {o.accepted_license && (
                   <details>
-                    <summary>Saved product licence</summary>
+                    <summary>{tr("Saved product licence")}</summary>
                     <pre className="document-text">{o.accepted_license}</pre>
                   </details>
                 )}
                 <details>
-                  <summary>Saved customer terms & refund policy</summary>
+                  <summary>{tr("Saved customer terms & refund policy")}</summary>
                   <pre className="document-text">{o.accepted_terms}</pre>
                 </details>
               </div>
             )}
             {tab === "support" && (
               <div className="panel">
-                <h2>Support, refund or dispute</h2>
+                <h2>{tr("Support, refund or dispute")}</h2>
                 <p>
-                  Open a dated ticket here or email {business.contact_email} with
-                  {` ${o.reference}`}. The request, decision and outcome remain
-                  with the order.
+                  {tr("Open a dated ticket here or email")} {business.contact_email} {tr("with")}
+                  {` ${o.reference}`}{tr(". The request, decision and outcome remain with the order.")}
                 </p>
                 {data.supportCases.map((c) => (
                   <article className="support-case" key={c.id}>
-                    <p className="eyebrow">{humanStatus(c.case_type)} · {humanStatus(c.status)} · {date(c.created_at)}</p>
+                    <p className="eyebrow">{tr(humanStatus(c.case_type))} · {tr(humanStatus(c.status))} · {date(c.created_at)}</p>
                     <h3>{c.subject}</h3>
                     <p>{c.detail}</p>
-                    {c.requested_remedy && <p><strong>Requested:</strong> {c.requested_remedy}</p>}
-                    {c.decision && <p><strong>Decision:</strong> {c.decision}</p>}
+                    {c.requested_remedy && <p><strong>{tr("Requested:")}</strong> {c.requested_remedy}</p>}
+                    {c.decision && <p><strong>{tr("Decision:")}</strong> {c.decision}</p>}
                     {data.isAdmin && (
                       <form className="stack-form" onSubmit={(e) => {
                         e.preventDefault(); const f = new FormData(e.currentTarget);
                         void action(() => api("update-support-case", { id: c.id, status: f.get("status"), decision: f.get("decision") || "" }));
                       }}>
-                        <label>Status<select name="status" defaultValue={c.status}><option>open</option><option>investigating</option><option>waiting_customer</option><option>approved</option><option>resolved</option><option>rejected</option><option>closed</option></select></label>
-                        <label>Decision and outcome<textarea name="decision" defaultValue={c.decision} maxLength={20000} /></label>
-                        <button className="small-button" disabled={busy}>Save ticket decision</button>
+                        <label>{tr("Status")}<select name="status" defaultValue={c.status}><option value="open">{tr("open")}</option><option value="investigating">{tr("investigating")}</option><option value="waiting_customer">{tr("waiting_customer")}</option><option value="approved">{tr("approved")}</option><option value="resolved">{tr("resolved")}</option><option value="rejected">{tr("rejected")}</option><option value="closed">{tr("closed")}</option></select></label>
+                        <label>{tr("Decision and outcome")}<textarea name="decision" defaultValue={c.decision} maxLength={20000} /></label>
+                        <button className="small-button" disabled={busy}>{tr("Save ticket decision")}</button>
                       </form>
                     )}
                   </article>
@@ -618,25 +612,25 @@ export function OrderPage() {
             <AdminOrderTools data={data} run={action} busy={busy} />
           )}
           {project && tab==="payment" && <div className="panel">
-            <h2>Payment confirmed</h2>
-            <p>{o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)} · {o.reference}</p>
+            <h2>{tr("Payment confirmed")}</h2>
+            <p>{o.status==="scoping"?tr("Quote pending"):money(o.total_minor, o.currency)} · {o.reference}</p>
             {data.events.filter(e=>e.kind==="payment").map(e=><p key={e.id}>{e.detail}</p>)}
-            {o.invoice_pdf && <p><a className="text-link" href={o.invoice_pdf}>Download paid invoice</a></p>}
-            {o.invoice_url && <p><a className="text-link" href={o.invoice_url}>View Stripe invoice</a></p>}
+            {o.invoice_pdf && <p><a className="text-link" href={o.invoice_pdf}>{tr("Download paid invoice")}</a></p>}
+            {o.invoice_url && <p><a className="text-link" href={o.invoice_url}>{tr("View Stripe invoice")}</a></p>}
           </div>}
         </div>
         {!project && <aside id="order-payment">
           <div className="panel">
-            <p className="eyebrow">ORDER SUMMARY</p>
-            <div className="big-price">{o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)}</div>
+            <p className="eyebrow">{tr("ORDER SUMMARY")}</p>
+            <div className="big-price">{o.status==="scoping"?tr("Quote pending"):money(o.total_minor, o.currency)}</div>
             <span className="badge">
-              Payment: {humanStatus(o.payment_status)}
+              {tr("Payment:")} {tr(humanStatus(o.payment_status))}
             </span>
             <dl className="details-list">
-              <dt>Status</dt>
-              <dd>{humanStatus(o.status)}</dd>
-              <dt>Due</dt>
-              <dd>{o.due_at ? date(o.due_at) : "Confirmed at kickoff"}</dd>
+              <dt>{tr("Status")}</dt>
+              <dd>{tr(humanStatus(o.status))}</dd>
+              <dt>{tr("Due")}</dt>
+              <dd>{o.due_at ? date(o.due_at) : tr("Confirmed at kickoff")}</dd>
             </dl>
             {o.outcome && <p className="prose-text">{o.outcome}</p>}
             {o.invoice_pdf && (
@@ -646,7 +640,7 @@ export function OrderPage() {
                 rel="noreferrer"
                 href={o.invoice_pdf}
               >
-                Download paid invoice <Arrow />
+                {tr("Download paid invoice")} <Arrow />
               </a>
             )}
             {o.invoice_url && (
@@ -657,7 +651,7 @@ export function OrderPage() {
                   rel="noreferrer"
                   href={o.invoice_url}
                 >
-                  View Stripe invoice <Arrow />
+                  {tr("View Stripe invoice")} <Arrow />
                 </a>
               </p>
             )}
@@ -669,9 +663,9 @@ export function OrderPage() {
             ["unpaid", "pending"].includes(o.payment_status) &&
             user?.id === o.client_id && (
               <div className="panel">
-                <h2>Choose how to pay</h2>
+                <h2>{tr("Choose how to pay")}</h2>
                 <p className="micro">
-                  Pay by card or bank transfer. Choosing bank transfer closes any unpaid Stripe checkout first. If a card payment is already processing, wait for confirmation before sending a transfer.
+                  {tr("Pay by card or bank transfer. Choosing bank transfer closes any unpaid Stripe checkout first. If a card payment is already processing, wait for confirmation before sending a transfer.")}
                 </p>
                 {business.stripe_enabled && (
                   <>
@@ -680,13 +674,12 @@ export function OrderPage() {
                       disabled={busy}
                       onClick={() => void pay("stripe")}
                     >
-                      Continue to Stripe <Arrow />
+                      {tr("Continue to Stripe")} <Arrow />
                     </button>
                     <p className="micro">
-                      Cards · Apple Pay · Google Pay · Link
+                      {tr("Cards · Apple Pay · Google Pay · Link")}
                       <br />
-                      Wallet availability depends on your device, location and
-                      account eligibility.
+                      {tr("Wallet availability depends on your device, location and account eligibility.")}
                     </p>
                   </>
                 )}
@@ -697,7 +690,7 @@ export function OrderPage() {
                       disabled={busy}
                       onClick={() => void pay("bank")}
                     >
-                      Bank transfer instructions
+                      {tr("Bank transfer instructions")}
                     </button>
                   )}
                 {business.btc_enabled &&
@@ -707,29 +700,25 @@ export function OrderPage() {
                       disabled={busy}
                       onClick={() => void pay("btcpay")}
                     >
-                      Pay with Bitcoin
+                      {tr("Pay with Bitcoin")}
                     </button>
                   )}
                 {!business.stripe_enabled &&
                   !business.bank_enabled &&
                   !business.btc_enabled && (
                     <Notice>
-                      Payment options are being prepared. Please contact
-                      Capistor.
+                      {tr("Payment options are being prepared. Please contact Capistor.")}
                     </Notice>
                   )}
                 {bank && (
                   <div>
                     <Notice>
-                      Send exactly {money(o.total_minor, o.currency)} using
-                      reference <strong>{o.reference}</strong>. Only cleared
-                      funds confirm payment. Contact us before sending another
-                      currency.
+                      {tr("Send exactly")} {money(o.total_minor, o.currency)} {tr("using reference")} <strong>{o.reference}</strong>{tr(". Only cleared funds confirm payment. Contact us before sending another currency.")}
                     </Notice>
                     <dl className="details-list">
                       {Object.entries(bank).map(([k, v]) => (
                         <div key={k} style={{ gridColumn: "1/-1" }}>
-                          <dt>{humanStatus(k)}</dt>
+                          <dt>{tr(humanStatus(k))}</dt>
                           <dd>{v}</dd>
                         </div>
                       ))}
@@ -739,20 +728,20 @@ export function OrderPage() {
               </div>
             )}
           <div className="panel">
-            <h3>Need a hand?</h3>
-            <p className="micro">Include {o.reference} when contacting us.</p>
+            <h3>{tr("Need a hand?")}</h3>
+            <p className="micro">{tr("Include")} {o.reference} {tr("when contacting us.")}</p>
             <a
               className="text-link"
               href={`mailto:${business.contact_email}?subject=${o.reference}`}
             >
-              Contact Capistor <Arrow />
+              {tr("Contact Capistor")} <Arrow />
             </a>
             {business.fiverr_enabled && (
               <p className="micro">
                 <a href={FIVERR_URL} target="_blank" rel="noreferrer">
-                  Prefer Fiverr?
+                  {tr("Prefer Fiverr?")}
                 </a>{" "}
-                Agree on that route before paying. Do not pay twice.
+                {tr("Agree on that route before paying. Do not pay twice.")}
               </p>
             )}
           </div>
@@ -772,9 +761,10 @@ function NegotiationForm({
   busy: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tr=useCopy();
   return (
     <details>
-      <summary>Add a comment, objection or decision</summary>
+      <summary>{tr("Add a comment, objection or decision")}</summary>
       <form
         className="stack-form"
         onSubmit={(e) => {
@@ -801,36 +791,37 @@ function NegotiationForm({
       >
         <div className="form-grid">
           <label className="field">
-            Document
-            <select name="kind"><option value="contract">Contract</option><option value="nda">NDA</option></select>
+            {tr("Document")}
+            <select name="kind"><option value="contract">{tr("Contract")}</option><option value="nda">{tr("NDA")}</option></select>
           </label>
           <label className="field">
-            Entry type
-            <select name="event_type"><option value="commented">Comment</option><option value="objected">Objection</option><option value="accepted">Acceptance</option><option value="decision">Decision</option></select>
+            {tr("Entry type")}
+            <select name="event_type"><option value="commented">{tr("Comment")}</option><option value="objected">{tr("Objection")}</option><option value="accepted">{tr("Acceptance")}</option><option value="decision">{tr("Decision")}</option></select>
           </label>
         </div>
         <label>
-          Clause or subject
-          <input name="clause_key" maxLength={120} placeholder="e.g. 6. Revisions" />
+          {tr("Clause or subject")}
+          <input name="clause_key" maxLength={120} placeholder={tr("e.g. 6. Revisions")} />
         </label>
         <label>
-          Comment or reason
+          {tr("Comment or reason")}
           <textarea name="message" required maxLength={10000} />
         </label>
         <label>
-          Proposed replacement text (optional)
+          {tr("Proposed replacement text (optional)")}
           <textarea name="proposed_text" maxLength={40000} />
         </label>
         <label>
-          Recorded decision (optional)
+          {tr("Recorded decision (optional)")}
           <textarea name="decision" maxLength={10000} />
         </label>
-        <button className="button secondary" disabled={busy}>Record entry</button>
+        <button className="button secondary" disabled={busy}>{tr("Record entry")}</button>
       </form>
     </details>
   );
 }
 function TextDifference({ before, after }: { before: string; after: string }) {
+  const tr=useCopy();
   const oldLines = before.split("\n");
   const newLines = after.split("\n");
   let start = 0;
@@ -845,8 +836,8 @@ function TextDifference({ before, after }: { before: string; after: string }) {
   const contextNewEnd = Math.min(newLines.length, newEnd + 3);
   return (
     <div className="document-diff">
-      <div><h4>Previous</h4><pre className="document-text diff-old">{oldLines.slice(contextStart, contextOldEnd).join("\n") || "No previous text"}</pre></div>
-      <div><h4>Proposed</h4><pre className="document-text diff-new">{newLines.slice(contextStart, contextNewEnd).join("\n") || "No proposed text"}</pre></div>
+      <div><h4>{tr("Previous")}</h4><pre className="document-text diff-old">{oldLines.slice(contextStart, contextOldEnd).join("\n") || tr("No previous text")}</pre></div>
+      <div><h4>{tr("Proposed")}</h4><pre className="document-text diff-new">{newLines.slice(contextStart, contextNewEnd).join("\n") || tr("No proposed text")}</pre></div>
     </div>
   );
 }
@@ -860,9 +851,10 @@ function SupportForm({
   busy: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tr=useCopy();
   return (
     <details>
-      <summary>Open a new ticket</summary>
+      <summary>{tr("Open a new ticket")}</summary>
       <form
         className="stack-form"
         onSubmit={(e) => {
@@ -882,19 +874,19 @@ function SupportForm({
         }}
       >
         <label>
-          Ticket type
+          {tr("Ticket type")}
           <select name="case_type">
-            <option value="support">General support</option>
-            <option value="engineering_flaw">Engineering flaw guarantee</option>
-            <option value="return">Return or physical PCB problem</option>
-            <option value="refund">Refund request</option>
-            <option value="dispute">Dispute</option>
+            <option value="support">{tr("General support")}</option>
+            <option value="engineering_flaw">{tr("Engineering flaw guarantee")}</option>
+            <option value="return">{tr("Return or physical PCB problem")}</option>
+            <option value="refund">{tr("Refund request")}</option>
+            <option value="dispute">{tr("Dispute")}</option>
           </select>
         </label>
-        <label>Subject<input name="subject" required maxLength={200} /></label>
-        <label>What happened?<textarea name="detail" required maxLength={20000} /></label>
-        <label>Preferred remedy<textarea name="remedy" maxLength={5000} placeholder="Correction, replacement or refund" /></label>
-        <button className="button" disabled={busy}>Open ticket</button>
+        <label>{tr("Subject")}<input name="subject" required maxLength={200} /></label>
+        <label>{tr("What happened?")}<textarea name="detail" required maxLength={20000} /></label>
+        <label>{tr("Preferred remedy")}<textarea name="remedy" maxLength={5000} placeholder={tr("Correction, replacement or refund")} /></label>
+        <button className="button" disabled={busy}>{tr("Open ticket")}</button>
       </form>
     </details>
   );
@@ -909,6 +901,7 @@ function AppointmentPanel({
   busy: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tr=useCopy();
   const [slots, setSlots] = useState<
     { id: string; starts_at: string; ends_at: string }[]
   >([]);
@@ -933,25 +926,25 @@ function AppointmentPanel({
   if (data.appointment)
     return (
       <div className="panel appointment-card">
-        <p className="eyebrow">YOUR CONSULTATION</p>
+        <p className="eyebrow">{tr("YOUR CONSULTATION")}</p>
         <h2>{date(data.appointment.starts_at)}</h2>
-        <p>{Intl.DateTimeFormat().resolvedOptions().timeZone} · {humanStatus(data.appointment.status)}</p>
+        <p>{Intl.DateTimeFormat().resolvedOptions().timeZone} · {tr(humanStatus(data.appointment.status))}</p>
         {data.appointment.status === "scheduled" && /^https:\/\//i.test(data.appointment.meeting_url) ? (
-          <a className="button full" href={data.appointment.meeting_url} target="_blank" rel="noreferrer">Join call <Arrow /></a>
+          <a className="button full" href={data.appointment.meeting_url} target="_blank" rel="noreferrer">{tr("Join call")} <Arrow /></a>
         ) : (
-          <Notice>{data.appointment.status === "cancelled" ? "This appointment has been cancelled. Use the order conversation to arrange a new time." : data.appointment.status === "scheduled" ? "Capistor will add the joining link to this order. Check here before your call, or use the order conversation if you need help." : "This appointment is closed. Its details remain in your order history."}</Notice>
+          <Notice>{data.appointment.status === "cancelled" ? tr("This appointment has been cancelled. Use the order conversation to arrange a new time.") : data.appointment.status === "scheduled" ? tr("Capistor will add the joining link to this order. Check here before your call, or use the order conversation if you need help.") : tr("This appointment is closed. Its details remain in your order history.")}</Notice>
         )}
-        <button className="button secondary full" onClick={() => downloadAppointment(data.appointment!, data.order.reference)}>Download calendar event</button>
-        {data.appointment.meeting_url.startsWith("https://meet.jit.si/") && <p className="micro">Your call opens in Jitsi. If asked to wait for a moderator, wait for your engineer to start the meeting. Keep the joining link private.</p>}
-        <p className="micro">Import into Apple Calendar, Google Calendar or Outlook. This is a snapshot; download it again if the appointment changes.</p>
+        <button className="button secondary full" onClick={() => downloadAppointment(data.appointment!, data.order.reference)}>{tr("Download calendar event")}</button>
+        {data.appointment.meeting_url.startsWith("https://meet.jit.si/") && <p className="micro">{tr("Your call opens in Jitsi. If asked to wait for a moderator, wait for your engineer to start the meeting. Keep the joining link private.")}</p>}
+        <p className="micro">{tr("Import into Apple Calendar, Google Calendar or Outlook. This is a snapshot; download it again if the appointment changes.")}</p>
       </div>
     );
   return (
     <div className="panel appointment-card">
-      <p className="eyebrow">BOOK YOUR CALL</p>
-      <h2>Choose an available time.</h2>
-      <p>Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
-      {!loaded ? <p role="status">Loading available times…</p> : slotError ? <><Notice error>{slotError}</Notice><button className="small-button" onClick={() => setSlotAttempt((value) => value + 1)}>Retry available times</button></> : slots.length ? (
+      <p className="eyebrow">{tr("BOOK YOUR CALL")}</p>
+      <h2>{tr("Choose an available time.")}</h2>
+      <p>{tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+      {!loaded ? <p role="status">{tr("Loading available times…")}</p> : slotError ? <><Notice error>{slotError}</Notice><button className="small-button" onClick={() => setSlotAttempt((value) => value + 1)}>{tr("Retry available times")}</button></> : slots.length ? (
         <div className="slot-list">
           {slots.map((slot) => (
             <button
@@ -973,9 +966,9 @@ function AppointmentPanel({
           ))}
         </div>
       ) : (
-        <Notice>No appointment times are currently published. Use this order’s conversation to arrange a time with Capistor, or open a support request. Your payment and request remain recorded with this order.</Notice>
+        <Notice>{tr("No appointment times are currently published. Use this order’s conversation to arrange a time with Capistor, or open a support request. Your payment and request remain recorded with this order.")}</Notice>
       )}
-      {loaded && !slotError && <button className="small-button" disabled={busy} onClick={() => setSlotAttempt((value) => value + 1)}>Refresh available times</button>}
+      {loaded && !slotError && <button className="small-button" disabled={busy} onClick={() => setSlotAttempt((value) => value + 1)}>{tr("Refresh available times")}</button>}
     </div>
   );
 }
@@ -991,6 +984,7 @@ function SignForm({
   busy: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tr=useCopy();
   return (
     <form
       className="stack-form"
@@ -1009,19 +1003,17 @@ function SignForm({
       }}
     >
       <label>
-        Full legal name
+        {tr("Full legal name")}
         <input name="name" required maxLength={150} autoComplete="name" />
       </label>
       <label className="checkbox">
         <input type="checkbox" name="consent" required />
         <span>
-          I have read this complete document and agree to sign it
-          electronically. I am authorised to sign for the named party. My
-          signature applies only to this version and its SHA-256 fingerprint.
+          {tr("I have read this complete document and agree to sign it electronically. I am authorised to sign for the named party. My signature applies only to this version and its SHA-256 fingerprint.")}
         </span>
       </label>
       <button className="button" disabled={busy}>
-        Sign this version as {party === "company" ? "Capistor" : "the customer"}
+        {tr("Sign this version as")} {party === "company" ? tr("Capistor") : tr("the customer")}
       </button>
     </form>
   );
@@ -1033,6 +1025,7 @@ export function Upload({
   destination: { order_id?: string; item_id?: string };
   onDone: () => void | Promise<void>;
 }) {
+  const tr=useCopy();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -1060,7 +1053,7 @@ export function Upload({
       }}
     >
       <label>
-        Select a file
+        {tr("Select a file")}
         <input
           type="file"
           name="file"
@@ -1069,23 +1062,22 @@ export function Upload({
         />
       </label>
       <label>
-        Version / label{destination.order_id ? " (optional)" : ""}
+        {tr("Version / label")}{destination.order_id ? tr(" (optional)") : ""}
         <input
           name="version"
           required={!destination.order_id}
           maxLength={50}
-          placeholder="e.g. Prototype v1.2"
+          placeholder={tr("e.g. Prototype v1.2")}
         />
       </label>
       <p className="micro">
-        Photos, MP4, MOV, WebM, engineering files, PDF, text or ZIP · up to 25 MB. Do not
-        include passwords or unrelated personal information.
+        {tr("Photos, MP4, MOV, WebM, engineering files, PDF, text or ZIP · up to 25 MB. Do not include passwords or unrelated personal information.")}
       </p>
       <button className="button secondary" disabled={busy}>
-        {busy ? "Uploading & verifying…" : "Upload private file"}
+        {busy ? tr("Uploading & verifying…") : tr("Upload private file")}
       </button>
-      {error && <Notice error>{error}</Notice>}
-      {message && <Notice>{message}</Notice>}
+      {error && <Notice error>{tr(error)}</Notice>}
+      {message && <Notice>{tr(message)}</Notice>}
     </form>
   );
 }
@@ -1100,8 +1092,9 @@ export function Files({
   admin: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tr=useCopy();
   const [review, setReview] = useState<string | null>(null);
-  if (!files.length) return <p className="micro">No released files yet.</p>;
+  if (!files.length) return <p className="micro">{tr("No released files yet.")}</p>;
   return (
     <>
       {files.map((f) => (
@@ -1110,12 +1103,12 @@ export function Files({
             <div>
               <strong>{f.filename}</strong>
               <p>
-                Version {f.version_label} ·{" "}
-                {(f.size_bytes / 1024 / 1024).toFixed(2)} MB ·{" "}
+                {tr("Version")} {f.version_label} ·{" "}
+                {(f.size_bytes / 1024 / 1024).toFixed(2)} {tr("MB ·")}{" "}
                 {date(f.created_at)}
               </p>
-              <span className="badge">{f.status}</span>
-              <p className="fingerprint">SHA-256 {f.sha256}</p>
+              <span className="badge">{tr(humanStatus(f.status))}</span>
+              <p className="fingerprint">{tr("SHA-256")} {f.sha256}</p>
               {f.review_note && <p>{f.review_note}</p>}
             </div>
             <div className="file-actions">
@@ -1134,8 +1127,8 @@ export function Files({
                   }
                 >
                   {f.status === "quarantined"
-                    ? "Download for review"
-                    : "Download"}
+                    ? tr("Download for review")
+                    : tr("Download")}
                 </button>
               )}
               {admin && f.status !== "uploading" && (
@@ -1143,7 +1136,7 @@ export function Files({
                   className="small-button"
                   onClick={() => setReview(review === f.id ? null : f.id)}
                 >
-                  {f.status === "quarantined" ? "Review for release" : "Review"}
+                  {f.status === "quarantined" ? tr("Review for release") : tr("Review")}
                 </button>
               )}
             </div>
@@ -1167,29 +1160,26 @@ export function Files({
               }}
             >
               <p>
-                This app does not include an automatic antivirus scanner.
-                Inspect quarantined files in an isolated environment and scan
-                them before release.
+                {tr("This app does not include an automatic antivirus scanner. Inspect quarantined files in an isolated environment and scan them before release.")}
               </p>
               <label>
-                Decision
+                {tr("Decision")}
                 <select name="status">
-                  <option value="rejected">Reject / keep access blocked</option>
-                  <option value="approved">Approve for release</option>
+                  <option value="rejected">{tr("Reject / keep access blocked")}</option>
+                  <option value="approved">{tr("Approve for release")}</option>
                 </select>
               </label>
               <label>
-                Review findings
+                {tr("Review findings")}
                 <textarea name="note" required maxLength={2000} />
               </label>
               <label className="checkbox">
                 <input type="checkbox" name="scanned" required />
                 <span>
-                  I have completed a malware scan and reviewed this exact file
-                  hash, including archive contents where applicable.
+                  {tr("I have completed a malware scan and reviewed this exact file hash, including archive contents where applicable.")}
                 </span>
               </label>
-              <button className="button">Save review decision</button>
+              <button className="button">{tr("Save review decision")}</button>
             </form>
           )}
         </div>

@@ -1,3 +1,4 @@
+import {useCopy,displayLocale} from "../i18n/locale";
 import {useAuth} from "../lib/useAuth";
 import { Today } from "./Today";
 import { ProjectAlert } from "./ProjectTools";
@@ -55,6 +56,7 @@ const newItem: ShopItem = {
   booking_required: false,
 };
 export default function CommerceAdmin() {
+  const tr=useCopy();
   const {user}=useAuth();
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState("");
@@ -106,20 +108,20 @@ export default function CommerceAdmin() {
     return (
       <div className="page-wrap">
         <div className="page-intro">
-          <h1>Business workspace</h1>
+          <h1>{tr("Business workspace")}</h1>
         </div>
         {error ? (
           <Notice error>
-            {error}
+            {tr(error)}
             <button
               onClick={() => load().catch((e) => setError(e.message))}
               className="small-button"
             >
-              Retry
+              {tr("Retry")}
             </button>
           </Notice>
         ) : (
-          <p>Loading…</p>
+          <p>{tr("Loading…")}</p>
         )}
       </div>
     );
@@ -155,12 +157,12 @@ export default function CommerceAdmin() {
   return (
     <div className="page-wrap">
       <Helmet>
-        <title>Business workspace — Capistor</title>
+        <title>{tr("Business workspace — Capistor")}</title>
       </Helmet>
       <header className="portal-heading">
         <div>
-          <p className="eyebrow">CAPISTOR ADMIN · TWO-FACTOR PROTECTED</p>
-          <h1>Your business workspace.</h1>
+          <p className="eyebrow">{tr("CAPISTOR ADMIN · TWO-FACTOR PROTECTED")}</p>
+          <h1>{tr("Your business workspace.")}</h1>
         </div>
         <div className="actions">
           <button
@@ -186,16 +188,16 @@ export default function CommerceAdmin() {
               }
             }}
           >
-            Publish page updates
+            {tr("Publish page updates")}
           </button>
           {["owner", "admin"].includes(data.role) && (
             <Link className="small-button" to="/admin/blog">
-              Manage blog posts ↗
+              {tr("Manage blog posts ↗")}
             </Link>
           )}
         </div>
       </header>
-      <div className="tabs" role="tablist" aria-label="Business sections">
+      <div className="tabs" role="tablist" aria-label={tr("Business sections")}>
         {(data.role==="editor" ? allowedTabs : ["today",...allowedTabs]).map(
           (t) => (
             <button
@@ -204,32 +206,31 @@ export default function CommerceAdmin() {
               aria-selected={tab === t}
               onClick={() => setTab(t)}
             >
-              {t}
+              {tr(t)}
             </button>
           ),
         )}
       </div>
-      {error && <Notice error>{error}</Notice>}
-      {notice && <Notice>{notice}</Notice>}
+      {error && <Notice error>{tr(error)}</Notice>}
+      {notice && <Notice>{tr(notice)}</Notice>}
       {tab==="today" && data.role!=="editor" && <Today orders={data.orders} user={user?.id} mail={allowedTabs.includes("notifications")} reload={load} show={setTab} />}
       {tab === "notifications" && <NotificationQueue />}
       {tab === "orders" && (
         <>
           <p className="micro">
-            Latest 200 orders. Open an order to issue agreements, publish
-            updates, review files, and reconcile bank payments.
+            {tr("Latest 200 orders. Open an order to issue agreements, publish updates, review files, and reconcile bank payments.")}
           </p>
-          <input className="order-search" type="search" aria-label="Search orders" placeholder="Search name, company, project or order ID" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} />
-          <select className="order-search" aria-label="Filter orders" value={orderFilter} onChange={e=>{setOrderFilter(e.target.value);setPage(0)}}>
-            <option value="all">All orders</option><option value="active">Active</option><option value="quotes">Awaiting proposal</option>
-            <option value="pending">Pending payment</option><option value="paid">Paid</option><option value="closed">Closed</option>
+          <input className="order-search" type="search" aria-label={tr("Search orders")} placeholder={tr("Search name, company, project or order ID")} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} />
+          <select className="order-search" aria-label={tr("Filter orders")} value={orderFilter} onChange={e=>{setOrderFilter(e.target.value);setPage(0)}}>
+            <option value="all">{tr("All orders")}</option><option value="active">{tr("Active")}</option><option value="quotes">{tr("Awaiting proposal")}</option>
+            <option value="pending">{tr("Pending payment")}</option><option value="paid">{tr("Paid")}</option><option value="closed">{tr("Closed")}</option>
           </select>
           {lastPage>0 && <div className="actions">
-            <button className="small-button" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Previous</button>
-            <span>Page {currentPage+1} of {lastPage+1}</span>
-            <button className="small-button" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>Next</button>
+            <button className="small-button" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>{tr("Previous")}</button>
+            <span>{tr("Page")} {currentPage+1} {tr("of")} {lastPage+1}</span>
+            <button className="small-button" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>{tr("Next")}</button>
           </div>}
-          {data.orders.length>0 && !filtered.length && <p role="status">No matching orders. Try a different search or filter.</p>}
+          {data.orders.length>0 && !filtered.length && <p role="status">{tr("No matching orders. Try a different search or filter.")}</p>}
           <div className="orders-list">
             {data.orders.length ? (
               filtered.slice(currentPage*20,currentPage*20+20).map((o) => (
@@ -243,26 +244,25 @@ export default function CommerceAdmin() {
                     <p className="micro">{date(o.created_at)}</p>
                   </div>
                   <div>
-                    <h3>{o.item_snapshot.title}</h3>
+                    <h3>{tr(o.item_snapshot.title)}</h3>
                     <ProjectAlert order={o} userId={user?.id}/>
-                    {o.needsPlan && <strong className="plan-prompt">Set up checkpoints →</strong>}
+                    {o.needsPlan && <strong className="plan-prompt">{tr("Set up checkpoints →")}</strong>}
                     <p>
                       {o.client_name} · {o.company}
                     </p>
                   </div>
-                  <span className="badge">{humanStatus(o.status)}</span>
+                  <span className="badge">{tr(humanStatus(o.status))}</span>
                   <div>
-                    {o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)}
-                    <p className="micro">{humanStatus(o.payment_status)}</p>
+                    {o.status==="scoping"?tr("Quote pending"):money(o.total_minor, o.currency)}
+                    <p className="micro">{tr(humanStatus(o.payment_status))}</p>
                   </div>
                 </Link>
               ))
             ) : (
               <div className="panel">
-                <h2>No orders yet.</h2>
+                <h2>{tr("No orders yet.")}</h2>
                 <p>
-                  Publish your offers, complete your policies and enable the
-                  payment routes you’re ready to support.
+                  {tr("Publish your offers, complete your policies and enable the payment routes you’re ready to support.")}
                 </p>
               </div>
             )}
@@ -273,14 +273,14 @@ export default function CommerceAdmin() {
         <div className="admin-grid">
           <aside className="admin-list">
             <button onClick={() => setSelected({ ...newItem })}>
-              + New product or service
+              {tr("+ New product or service")}
             </button>
             {data.items.map((i) => (
               <button onClick={() => setSelected(i)} key={i.id}>
                 <strong>{i.title}</strong>
                 <br />
                 {money(i.price_minor, i.currency)} ·{" "}
-                {i.published ? "Published" : "Draft"}
+                {i.published ? tr("Published") : tr("Draft")}
               </button>
             ))}
           </aside>
@@ -301,12 +301,9 @@ export default function CommerceAdmin() {
                 />
                 {selected.id && (
                   <div className="panel">
-                    <h2>Downloadable product files</h2>
+                    <h2>{tr("Downloadable product files")}</h2>
                     <p className="micro">
-                      Use only for digital products. Save first, upload files,
-                      scan and approve them, then enable checkout. Purchases
-                      retain access to the approved files included at the time
-                      of ordering.
+                      {tr("Use only for digital products. Save first, upload files, scan and approve them, then enable checkout. Purchases retain access to the approved files included at the time of ordering.")}
                     </p>
                     <Upload
                       destination={{ item_id: selected.id }}
@@ -318,11 +315,9 @@ export default function CommerceAdmin() {
               </>
             ) : (
               <div className="panel">
-                <h2>Your catalogue, your prices.</h2>
+                <h2>{tr("Your catalogue, your prices.")}</h2>
                 <p>
-                  Select an item or create a new product. Prices are entered in
-                  normal currency units. Existing orders preserve the price and
-                  licence they were placed with.
+                  {tr("Select an item or create a new product. Prices are entered in normal currency units. Existing orders preserve the price and licence they were placed with.")}
                 </p>
               </div>
             )}
@@ -333,13 +328,13 @@ export default function CommerceAdmin() {
                 void run(async () => setTax(await api<Tax>("tax")))
               }
             >
-              Load Stripe Tax status & classifications
+              {tr("Load Stripe Tax status & classifications")}
             </button>
             {tax && (
               <Notice>
                 {tax.active
-                  ? "Tax settings and a registration are active. Confirm the correct classification with your accountant."
-                  : "Automatic Tax is not ready. Complete the required registration in Stripe before selecting automatic tax."}
+                  ? tr("Tax settings and a registration are active. Confirm the correct classification with your accountant.")
+                  : tr("Automatic Tax is not ready. Complete the required registration in Stripe before selecting automatic tax.")}
               </Notice>
             )}
           </div>
@@ -351,20 +346,18 @@ export default function CommerceAdmin() {
       {tab === "company & payments" && (
         <>
           <div className="panel">
-            <h2>Connection status</h2>
+            <h2>{tr("Connection status")}</h2>
             <div className="form-grid">
               {Object.entries(data.configured).map(([k, v]) => (
                 <p key={k}>
                   <span className="badge">
-                    {k}: {v ? "Configured" : "Setup needed"}
+                    {k}: {v ? tr("Configured") : tr("Setup needed")}
                   </span>
                 </p>
               ))}
             </div>
             <p className="micro">
-              A configured secret is not proof that a provider is live or fully
-              tested. Stripe business verification, webhook delivery, tax
-              registrations and wallet eligibility must be checked separately.
+              {tr("A configured secret is not proof that a provider is live or fully tested. Stripe business verification, webhook delivery, tax registrations and wallet eligibility must be checked separately.")}
             </p>
             <button
               className="small-button"
@@ -372,15 +365,15 @@ export default function CommerceAdmin() {
                 void run(async () => setTax(await api<Tax>("tax")))
               }
             >
-              Check Stripe Tax
+              {tr("Check Stripe Tax")}
             </button>
             {tax && (
               <Notice>
-                Settings: {tax.settings_status}. Active registrations:{" "}
-                {tax.registrations.map((r) => r.country).join(", ") || "None"}.{" "}
+                {tr("Settings:")} {tax.settings_status}{tr(". Active registrations:")}{" "}
+                {tax.registrations.map((r) => r.country).join(", ") || tr("None")}.{" "}
                 {tax.active
-                  ? "Ready for classification review."
-                  : "Automatic tax remains gated."}
+                  ? tr("Ready for classification review.")
+                  : tr("Automatic tax remains gated.")}
               </Notice>
             )}
           </div>
@@ -393,19 +386,12 @@ export default function CommerceAdmin() {
       )}
       {tab === "legal templates" && (
         <div className="panel admin-form">
-          <h2>Agreement templates</h2>
+          <h2>{tr("Agreement templates")}</h2>
           <Notice>
-            These are starting drafts, not a guarantee of legal enforceability.
-            Have the terms reviewed for your business and applicable law.
-            Approving a template allows service order requests; each generated
-            client document still requires your review, issue and signature.
+            {tr("These are starting drafts, not a guarantee of legal enforceability. Have the terms reviewed for your business and applicable law. Approving a template allows service order requests; each generated client document still requires your review, issue and signature.")}
           </Notice>
           <p className="micro">
-            Available fields: company_name, company_address, client_name,
-            client_company, client_address, client_email, effective_date,
-            support_email, reference, project_title, scope, exclusions, total,
-            delivery_days, revisions and brief. Wrap a field in double braces,
-            for example {"{{client_name}}"}.
+            {tr("Available fields: company_name, company_address, client_name, client_company, client_address, client_email, effective_date, support_email, reference, project_title, scope, exclusions, total, delivery_days, revisions and brief. Wrap a field in double braces, for example")} {tr("{{client_name}}")}.
           </p>
           {(["nda", "contract"] as const).map((kind) => {
             const t = data.templates.find((t) => t.id === kind);
@@ -428,7 +414,7 @@ export default function CommerceAdmin() {
               >
                 <h3>{kind.toUpperCase()}</h3>
                 <label>
-                  Title
+                  {tr("Title")}
                   <input
                     name="title"
                     defaultValue={
@@ -441,7 +427,7 @@ export default function CommerceAdmin() {
                   />
                 </label>
                 <label>
-                  Template text
+                  {tr("Template text")}
                   <textarea
                     className="large"
                     name="body"
@@ -457,12 +443,11 @@ export default function CommerceAdmin() {
                     defaultChecked={t?.approved}
                   />
                   <span>
-                    The template has been reviewed and all required clauses are
-                    complete.
+                    {tr("The template has been reviewed and all required clauses are complete.")}
                   </span>
                 </label>
                 <button className="button" disabled={busy}>
-                  Save template
+                  {tr("Save template")}
                 </button>
               </form>
             );
@@ -483,6 +468,7 @@ function ItemEditor({
   codes: Tax["codes"];
   save: (item: unknown) => Promise<void>;
 }) {
+  const tr=useCopy();
   return (
     <form
       className="panel admin-form stack-form"
@@ -518,10 +504,10 @@ function ItemEditor({
         });
       }}
     >
-      <h2>{item.id ? "Edit offer" : "Create an offer"}</h2>
+      <h2>{item.id ? tr("Edit offer") : tr("Create an offer")}</h2>
       <div className="form-grid">
         <label className="field">
-          Title
+          {tr("Title")}
           <input
             name="title"
             defaultValue={item.title}
@@ -530,7 +516,7 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          URL slug
+          {tr("URL slug")}
           <input
             name="slug"
             defaultValue={item.slug}
@@ -540,14 +526,14 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Offer type
+          {tr("Offer type")}
           <select name="kind" defaultValue={item.kind}>
-            <option value="digital">Downloadable product</option>
-            <option value="service">Service</option>
+            <option value="digital">{tr("Downloadable product")}</option>
+            <option value="service">{tr("Service")}</option>
           </select>
         </label>
         <label className="field">
-          Category
+          {tr("Category")}
           <input
             name="category"
             defaultValue={item.category}
@@ -556,7 +542,7 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Price
+          {tr("Price")}
           <input
             name="price"
             type="number"
@@ -568,23 +554,23 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Currency
+          {tr("Currency")}
           <select name="currency" defaultValue={item.currency}>
             {["USD", "AED", "EUR", "GBP"].map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{tr(c)}</option>
             ))}
           </select>
         </label>
         <label className="field">
-          Tax treatment
+          {tr("Tax treatment")}
           <select name="tax_mode" defaultValue={item.tax_mode}>
-            <option value="none">No tax collection configured</option>
-            <option value="manual">Manual rate (added to price)</option>
-            <option value="automatic">Stripe Tax (included in price)</option>
+            <option value="none">{tr("No tax collection configured")}</option>
+            <option value="manual">{tr("Manual rate (added to price)")}</option>
+            <option value="automatic">{tr("Stripe Tax (included in price)")}</option>
           </select>
         </label>
         <label className="field">
-          Manual tax percentage
+          {tr("Manual tax percentage")}
           <input
             name="tax"
             type="number"
@@ -595,7 +581,7 @@ function ItemEditor({
           />
         </label>
         <label className="field wide">
-          Stripe tax code (automatic mode only)
+          {tr("Stripe tax code (automatic mode only)")}
           <input
             name="tax_code"
             list="tax-codes"
@@ -610,12 +596,11 @@ function ItemEditor({
             ))}
           </datalist>
           <span className="micro">
-            Set manual rate to 0 for other modes. Automatic Tax requires an
-            active registration and uses Stripe only.
+            {tr("Set manual rate to 0 for other modes. Automatic Tax requires an active registration and uses Stripe only.")}
           </span>
         </label>
         <label className="field">
-          Business days after kickoff
+          {tr("Business days after kickoff")}
           <input
             name="delivery_days"
             type="number"
@@ -626,7 +611,7 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Revision rounds
+          {tr("Revision rounds")}
           <input
             name="revision_limit"
             type="number"
@@ -637,7 +622,7 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Version
+          {tr("Version")}
           <input
             name="version"
             defaultValue={item.version}
@@ -646,11 +631,11 @@ function ItemEditor({
           />
         </label>
         <label className="field">
-          Cover image URL
+          {tr("Cover image URL")}
           <input
             name="image_url"
             defaultValue={item.image_url}
-            placeholder="https://… or /public-image.webp"
+            placeholder={tr("https://… or /public-image.webp")}
           />
         </label>
       </div>
@@ -670,7 +655,7 @@ function ItemEditor({
         ],
       ].map(([name, label, value]) => (
         <label key={name}>
-          {label}
+          {tr(label)}
           <textarea
             name={name}
             defaultValue={value}
@@ -708,11 +693,11 @@ function ItemEditor({
             type="checkbox"
             defaultChecked={Boolean(checked)}
           />
-          <span>{label}</span>
+          <span>{tr(String(label))}</span>
         </label>
       ))}
       <button className="button" disabled={busy}>
-        Save offer
+        {tr("Save offer")}
       </button>
     </form>
   );
@@ -726,6 +711,7 @@ function Settings({
   busy: boolean;
   save: (s: unknown) => Promise<void>;
 }) {
+  const tr=useCopy();
   return (
     <form
       className="panel admin-form stack-form"
@@ -758,7 +744,7 @@ function Settings({
         void save(values);
       }}
     >
-      <h2>Company, trust & payment options</h2>
+      <h2>{tr("Company, trust & payment options")}</h2>
       <div className="form-grid">
         {[
           ["legal_name", "Legal company name"],
@@ -770,7 +756,7 @@ function Settings({
           ["license_url", "Public, redacted licence URL"],
         ].map(([key, label]) => (
           <label className="field" key={key}>
-            {label}
+            {tr(label)}
             <input
               name={key}
               type={key === "contact_email" ? "email" : "text"}
@@ -789,8 +775,7 @@ function Settings({
           defaultChecked={s.license_redacted_confirmed}
         />
         <span>
-          The public licence copy excludes sensitive IDs, signatures and
-          personal information.
+          {tr("The public licence copy excludes sensitive IDs, signatures and personal information.")}
         </span>
       </label>
       {[
@@ -799,7 +784,7 @@ function Settings({
         ["refund_policy", "Cancellation & refund policy"],
       ].map(([key, label]) => (
         <label key={key}>
-          {label}
+          {tr(label)}
           <textarea
             name={key}
             className="large"
@@ -815,11 +800,10 @@ function Settings({
           defaultChecked={s.legal_approved}
         />
         <span>
-          I have reviewed and approved the published customer policies. This
-          permits ordering where individual offers are enabled.
+          {tr("I have reviewed and approved the published customer policies. This permits ordering where individual offers are enabled.")}
         </span>
       </label>
-      <h3>Payment routes</h3>
+      <h3>{tr("Payment routes")}</h3>
       {[
         [
           "stripe_enabled",
@@ -835,21 +819,21 @@ function Settings({
             type="checkbox"
             defaultChecked={Boolean(s[key as keyof Business])}
           />
-          <span>{label}</span>
+          <span>{tr(String(label))}</span>
         </label>
       ))}
       <p className="micro">
-        Secrets and bank details are configured on the server, never in public
-        frontend settings. Enabling a route requires its server configuration.
+        {tr("Secrets and bank details are configured on the server, never in public frontend settings. Enabling a route requires its server configuration.")}
       </p>
       <button className="button" disabled={busy}>
-        Save business settings
+        {tr("Save business settings")}
       </button>
     </form>
   );
 }
 
 function StaffPanel() {
+  const tr=useCopy();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -862,25 +846,23 @@ function StaffPanel() {
   }, [load]);
   return (
     <div className="panel admin-form">
-      <h2>Staff access and permissions</h2>
+      <h2>{tr("Staff access and permissions")}</h2>
       <p>
-        Every staff account needs its own verified login and authenticator.
-        Roles control business access; only the owner can invite, change or
-        disable staff.
+        {tr("Every staff account needs its own verified login and authenticator. Roles control business access; only the owner can invite, change or disable staff.")}
       </p>
-      {error && <Notice error>{error}</Notice>}
-      {notice && <Notice>{notice}</Notice>}
+      {error && <Notice error>{tr(error)}</Notice>}
+      {notice && <Notice>{tr(notice)}</Notice>}
       <div className="staff-list">
         {staff.map((s) => (
           <div className="staff-row" key={s.user_id}>
             <div><strong>{s.display_name}</strong><p className="micro">{s.email}</p></div>
             <span className="badge">{s.role}</span>
-            <span>{s.active ? "Active" : "Disabled"}</span>
+            <span>{s.active ? tr("Active") : tr("Disabled")}</span>
           </div>
         ))}
       </div>
       <details>
-        <summary>Invite or update a staff member</summary>
+        <summary>{tr("Invite or update a staff member")}</summary>
         <form
           className="stack-form"
           onSubmit={(e) => {
@@ -904,12 +886,12 @@ function StaffPanel() {
           }}
         >
           <div className="form-grid">
-            <label className="field">Full name<input name="display_name" required maxLength={150} /></label>
-            <label className="field">Email<input name="email" type="email" required /></label>
-            <label className="field">Role<select name="role"><option value="admin">Administrator</option><option value="sales">Sales</option><option value="engineer">Engineer</option><option value="support">Support</option><option value="editor">Content editor</option><option value="owner">Owner</option></select></label>
+            <label className="field">{tr("Full name")}<input name="display_name" required maxLength={150} /></label>
+            <label className="field">{tr("Email")}<input name="email" type="email" required /></label>
+            <label className="field">{tr("Role")}<select name="role"><option value="admin">{tr("Administrator")}</option><option value="sales">{tr("Sales")}</option><option value="engineer">{tr("Engineer")}</option><option value="support">{tr("Support")}</option><option value="editor">{tr("Content editor")}</option><option value="owner">{tr("Owner")}</option></select></label>
           </div>
-          <label className="checkbox"><input type="checkbox" name="active" defaultChecked /><span>Access is active</span></label>
-          <button className="button" disabled={busy}>Save staff access</button>
+          <label className="checkbox"><input type="checkbox" name="active" defaultChecked /><span>{tr("Access is active")}</span></label>
+          <button className="button" disabled={busy}>{tr("Save staff access")}</button>
         </form>
       </details>
     </div>
@@ -917,6 +899,7 @@ function StaffPanel() {
 }
 
 function CustomersPanel() {
+  const tr=useCopy();
   const [customers, setCustomers] = useState<CustomerSummary[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -924,33 +907,33 @@ function CustomersPanel() {
   }, []);
   return (
     <div className="panel admin-form">
-      <h2>Customer profiles and buying journey</h2>
+      <h2>{tr("Customer profiles and buying journey")}</h2>
       <p className="micro">
-        Optional page activity appears only after analytics consent. Operational
-        orders, payments, refunds and disputes are recorded independently.
+        {tr("Optional page activity appears only after analytics consent. Operational orders, payments, refunds and disputes are recorded independently.")}
       </p>
-      {error && <Notice error>{error}</Notice>}
-      {!customers ? <p>Loading customer profiles…</p> : customers.length ? (
+      {error && <Notice error>{tr(error)}</Notice>}
+      {!customers ? <p>{tr("Loading customer profiles…")}</p> : customers.length ? (
         <div className="customer-table-wrap">
           <table className="customer-table">
-            <thead><tr><th>Customer</th><th>Phone</th><th>Journey</th><th>Orders</th><th>Relationship</th></tr></thead>
+            <thead><tr><th>{tr("Customer")}</th><th>{tr("Phone")}</th><th>{tr("Journey")}</th><th>{tr("Orders")}</th><th>{tr("Relationship")}</th></tr></thead>
             <tbody>{customers.map((c) => (
               <tr key={c.user_id}>
                 <td><strong>{c.full_name || c.email}</strong><br /><span className="micro">{c.company}<br />{c.email}</span></td>
-                <td>{c.phone_e164 || "Not provided"}<br /><span className="micro">{c.phone_verified_at ? "Verified" : "Not SMS-verified"}{c.marketing_phone_consent_at ? " · marketing opted in" : ""}</span></td>
-                <td>{c.visits} visits<br />{c.product_views} product views<br />{c.checkout_starts} checkout starts{(c.google_ads>0 || c.google_referrals>0) && <><br />Google Ads · {c.google_ads} requests, {c.google_paid} paid<br />Other Google referrals · {c.google_referrals} requests</>}{c.recent_products.length ? <><br /><span className="micro">Recent: {c.recent_products.join(", ")}</span></> : null}</td>
-                <td>{c.orders} total<br />{c.paid_orders} paid<br />{c.refunds} refunds · {c.disputes} disputes</td>
-                <td>Since {date(c.created_at)}<br /><span className="micro">Last seen {c.last_seen_at ? date(c.last_seen_at) : "not recorded"}</span></td>
+                <td>{c.phone_e164 || tr("Not provided")}<br /><span className="micro">{c.phone_verified_at ? tr("Verified") : tr("Not SMS-verified")}{c.marketing_phone_consent_at ? tr(" · marketing opted in") : ""}</span></td>
+                <td>{c.visits} {tr("visits")}<br />{c.product_views} {tr("product views")}<br />{c.checkout_starts} {tr("checkout starts")}{(c.google_ads>0 || c.google_referrals>0) && <><br />{tr("Google Ads ·")} {c.google_ads} {tr("requests,")} {c.google_paid} {tr("paid")}<br />{tr("Other Google referrals ·")} {c.google_referrals} {tr("requests")}</>}{c.recent_products.length ? <><br /><span className="micro">{tr("Recent:")} {c.recent_products.join(", ")}</span></> : null}</td>
+                <td>{c.orders} {tr("total")}<br />{c.paid_orders} {tr("paid")}<br />{c.refunds} {tr("refunds ·")} {c.disputes} {tr("disputes")}</td>
+                <td>{tr("Since")} {date(c.created_at)}<br /><span className="micro">{tr("Last seen")} {c.last_seen_at ? date(c.last_seen_at) : tr("not recorded")}</span></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      ) : <p>No customer profiles yet.</p>}
+      ) : <p>{tr("No customer profiles yet.")}</p>}
     </div>
   );
 }
 
 function CalendarPanel() {
+  const tr=useCopy();
   const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[]; meetings: (Appointment & { client_orders?: { reference: string } })[] } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -963,75 +946,75 @@ function CalendarPanel() {
     <div className="admin-grid calendar-admin">
       <div className="panel admin-form">
         {calendar?.meetings.length ? <>
-          <h2>Project meetings</h2>
+          <h2>{tr("Project meetings")}</h2>
           {calendar.meetings.map(m=><article key={m.id} className="appointment-row">
-            <strong>{date(m.starts_at)} · {(Date.parse(m.ends_at)-Date.parse(m.starts_at))/60000} minutes</strong>
+            <strong>{date(m.starts_at)} · {(Date.parse(m.ends_at)-Date.parse(m.starts_at))/60000} {tr("minutes")}</strong>
             <div className="actions">
-              <Link className="text-link" to={`/portal/orders/${m.order_id}?tab=meetings`}>{m.client_orders?.reference} · Manage meeting</Link>
-              <a className="small-button" href={m.meeting_url} target="_blank" rel="noreferrer">Join</a>
+              <Link className="text-link" to={`/portal/orders/${m.order_id}?tab=meetings`}>{m.client_orders?.reference} {tr("· Manage meeting")}</Link>
+              <a className="small-button" href={m.meeting_url} target="_blank" rel="noreferrer">{tr("Join")}</a>
             </div>
           </article>)}
         </> : null}
-        <h2>Upcoming consultations</h2>
-        <p>Paid bookings receive a joining link automatically. For Jitsi calls, open the link a few minutes early and sign in as host. Only admit the expected client.</p>
-        {error && <Notice error>{error}</Notice>}
-        {notice && <Notice>{notice}</Notice>}
+        <h2>{tr("Upcoming consultations")}</h2>
+        <p>{tr("Paid bookings receive a joining link automatically. For Jitsi calls, open the link a few minutes early and sign in as host. Only admit the expected client.")}</p>
+        {error && <Notice error>{tr(error)}</Notice>}
+        {notice && <Notice>{tr(notice)}</Notice>}
         {calendar?.appointments.length ? calendar.appointments.map((a) => (
           <article className="appointment-row" key={a.id + a.starts_at + a.status}>
-            <p className="eyebrow">{date(a.starts_at)} · {humanStatus(a.status)}</p>
-            <p>Order <Link to={`/portal/orders/${a.order_id}`}>{a.client_orders?.reference ?? a.order_id}</Link></p>
+            <p className="eyebrow">{date(a.starts_at)} · {tr(humanStatus(a.status))}</p>
+            <p>{tr("Order")} <Link to={`/portal/orders/${a.order_id}`}>{a.client_orders?.reference ?? a.order_id}</Link></p>
             <form className="stack-form" onSubmit={(e) => {
               e.preventDefault(); const f = new FormData(e.currentTarget);
               const slot = f.get("slot_id");
               if (!slot && f.get("status") === "cancelled" && a.status !== "cancelled" &&
-                !window.confirm("Cancel this consultation? You can choose a new slot for the same order later.")) return;
+                !window.confirm(tr("Cancel this consultation? You can choose a new slot for the same order later."))) return;
               setBusy(true); setError(""); setNotice("");
               api("update-appointment", { id: a.id, slot_id: slot || null, meeting_url: f.get("meeting_url") || "", status: slot ? "scheduled" : f.get("status"), notes: f.get("notes") || "" })
                 .then(() => { setNotice(slot ? "Consultation rescheduled. Client email queued." : "Appointment updated."); load(); })
                 .catch((e) => setError(e.message)).finally(() => setBusy(false));
             }}>
-              {a.meeting_url && <a className="small-button" href={a.meeting_url} target="_blank" rel="noreferrer">Open meeting</a>}
-              <label>Meeting URL<input name="meeting_url" type="url" defaultValue={a.meeting_url} placeholder="https://…" /></label>
-              <label>Status<select name="status" defaultValue={a.status}><option>scheduled</option><option>completed</option><option>cancelled</option><option>no_show</option></select></label>
+              {a.meeting_url && <a className="small-button" href={a.meeting_url} target="_blank" rel="noreferrer">{tr("Open meeting")}</a>}
+              <label>{tr("Meeting URL")}<input name="meeting_url" type="url" defaultValue={a.meeting_url} placeholder={tr("https://…")} /></label>
+              <label>{tr("Status")}<select name="status" defaultValue={a.status}><option value="scheduled">{tr("scheduled")}</option><option value="completed">{tr("completed")}</option><option value="cancelled">{tr("cancelled")}</option><option value="no_show">{tr("no_show")}</option></select></label>
               {["scheduled", "cancelled"].includes(a.status) && (
-                <label>Move to a new time (UAE)
+                <label>{tr("Move to a new time (UAE)")}
                   <select name="slot_id" defaultValue="">
-                    <option value="">Keep current time</option>
+                    <option value="">{tr("Keep current time")}</option>
                     {calendar.slots.filter((slot) => slot.status === "open" && Date.parse(slot.starts_at) > Date.now()).map((slot) => (
                       <option key={slot.id} value={slot.id}>
-                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }).format(new Date(slot.starts_at))}
+                        {new Intl.DateTimeFormat(displayLocale()??"en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }).format(new Date(slot.starts_at))}
                       </option>
                     ))}
                   </select>
                 </label>
               )}
-              <label>Notes visible to the client<textarea name="notes" defaultValue={a.notes} /></label>
-              <button className="small-button" disabled={busy}>Update appointment</button>
+              <label>{tr("Notes visible to the client")}<textarea name="notes" defaultValue={a.notes} /></label>
+              <button className="small-button" disabled={busy}>{tr("Update appointment")}</button>
             </form>
           </article>
-        )) : <p>No consultations booked.</p>}
+        )) : <p>{tr("No consultations booked.")}</p>}
       </div>
       <div className="panel admin-form">
-        <h2>Publish available times</h2>
-        <p>Daily consultations run 10 am–9 pm UAE time, with 45-minute calls and 15-minute gaps. The next 30 days are replenished automatically. Block any time you cannot attend; blocked slots stay blocked. Dates below use your device timezone.</p>
+        <h2>{tr("Publish available times")}</h2>
+        <p>{tr("Daily consultations run 10 am–9 pm UAE time, with 45-minute calls and 15-minute gaps. The next 30 days are replenished automatically. Block any time you cannot attend; blocked slots stay blocked. Dates below use your device timezone.")}</p>
         <form className="stack-form" onSubmit={(e) => {
           e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); setBusy(true); setError("");
           api("add-availability", { starts_at: new Date(String(f.get("starts_at"))).toISOString(), ends_at: new Date(String(f.get("ends_at"))).toISOString() })
             .then(() => { setNotice("Availability published."); form.reset(); load(); })
             .catch((e) => setError(e.message)).finally(() => setBusy(false));
         }}>
-          <label>Start<input name="starts_at" type="datetime-local" required /></label>
-          <label>End<input name="ends_at" type="datetime-local" required /></label>
-          <button className="button" disabled={busy}>Add available time</button>
+          <label>{tr("Start")}<input name="starts_at" type="datetime-local" required /></label>
+          <label>{tr("End")}<input name="ends_at" type="datetime-local" required /></label>
+          <button className="button" disabled={busy}>{tr("Add available time")}</button>
         </form>
-        <h3>Open and booked slots</h3>
+        <h3>{tr("Open and booked slots")}</h3>
         {calendar?.slots.map((s) => <div className="appointment-row" key={s.id}><p><span className="badge">{s.status}</span> {date(s.starts_at)} – {date(s.ends_at)}</p>
           {["open","blocked"].includes(s.status) && <button className="small-button" disabled={busy} onClick={() => {
             setBusy(true); setError("");
             api("set-availability",{id:s.id,status:s.status === "open" ? "blocked" : "open"})
               .then(() => {setNotice("Availability updated."); return load();})
               .catch(e=>setError(e.message)).finally(()=>setBusy(false));
-          }}>{s.status === "open" ? "Block this time" : "Reopen this time"}</button>}
+          }}>{s.status === "open" ? tr("Block this time") : tr("Reopen this time")}</button>}
         </div>)}
       </div>
     </div>

@@ -25,6 +25,7 @@ export default {
       url.hostname = 'capistortechnologies.com';
       return Response.redirect(url.toString(), 308);
     }
+    const route=url.pathname.replace(/^\/ar(?=\/|$)/,"")||"/";
     let response;
     if (url.pathname === '/api/brief') {
       response = await suggest(request, env.AI, env.APP_ORIGIN);
@@ -32,15 +33,15 @@ export default {
       response = await handleAsNodeRequest(8080, request);
     } else if (url.pathname.startsWith('/api/')) {
       response = new Response('Not found', {status: 404});
-    } else if (Object.hasOwn(redirects,url.pathname)) {
-      response = new Response(null, {status: 308, headers: {Location: redirects[url.pathname] + url.search}});
+    } else if (Object.hasOwn(redirects,route)) {
+      response = new Response(null, {status: 308, headers: {Location: (route===url.pathname?"":"/ar")+redirects[route] + url.search}});
     } else if (!['GET', 'HEAD'].includes(request.method)) {
       response = new Response('Method not allowed', {status: 405, headers: {Allow: 'GET, HEAD'}});
     } else {
       response = await env.ASSETS.fetch(request);
       // Preserve browser routes, but do not return HTML for missing asset files.
       if (response.status === 404 && !url.pathname.split('/').pop().includes('.')) {
-        const path=url.pathname.replace(/\/$/,"");
+        const path=route.replace(/\/$/,"");
         const dynamic=/^\/(portal|admin)(\/|$)|^\/(login|staff|brief)$|^\/checkout\/[a-z0-9-]+$/.test(path);
         let valid=dynamic;
         // Support newly published catalogue and CMS entries between static builds.
@@ -64,7 +65,7 @@ export default {
     }
     const result = new Response(response.body, response);
     for (const [key, value] of Object.entries(securityHeaders)) result.headers.set(key, value);
-    if (/^\/(api|portal|admin|staff|login|checkout|brief|app)(\/|$)/.test(new URL(request.url).pathname)) {
+    if (/^\/(api|portal|admin|staff|login|checkout|brief|app)(\/|$)/.test(route)) {
       result.headers.set('Cache-Control', 'private, no-store');
       result.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }

@@ -1,3 +1,4 @@
+import {useCopy} from "../i18n/locale";
 import type { OrderDetail } from "./types";
 import { api } from "./api";
 import { useCatalog } from "./context";
@@ -7,14 +8,15 @@ type Props = {
   busy: boolean;
 };
 export function AdminOrderTools({ data, run, busy }: Props) {
+  const tr=useCopy();
   const o = data.order;
   const { sandbox } = useCatalog();
   return (
     <section className="panel admin-form">
-      <p className="eyebrow">ADMINISTRATOR CONTROLS</p>
-      <h2>Manage this project</h2>
+      <p className="eyebrow">{tr("ADMINISTRATOR CONTROLS")}</p>
+      <h2>{tr("Manage this project")}</h2>
       <details>
-        <summary>Publish progress, findings & next steps</summary>
+        <summary>{tr("Publish progress, findings & next steps")}</summary>
         <form
           className="stack-form"
           onSubmit={(e) => {
@@ -36,23 +38,23 @@ export function AdminOrderTools({ data, run, busy }: Props) {
           }}
         >
           <label>
-            Update title
+            {tr("Update title")}
             <input name="title" required maxLength={200} />
           </label>
           <label>
-            Progress
+            {tr("Progress")}
             <textarea name="detail" maxLength={20000} />
           </label>
           <label>
-            Findings
+            {tr("Findings")}
             <textarea name="findings" maxLength={20000} />
           </label>
           <label>
-            Outcome / next step
+            {tr("Outcome / next step")}
             <textarea name="outcome" maxLength={20000} />
           </label>
           <label>
-            Status
+            {tr("Status")}
             <select name="status" defaultValue={o.status}>
               {[
                 "received",
@@ -64,12 +66,12 @@ export function AdminOrderTools({ data, run, busy }: Props) {
                 "completed",
                 "cancelled",
               ].map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{tr(s.replace(/_/g," "))}</option>
               ))}
             </select>
           </label>
           <label>
-            Committed due date & time
+            {tr("Committed due date & time")}
             <input
               type="datetime-local"
               name="due"
@@ -86,17 +88,15 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <button disabled={busy} className="button">
-            Publish update
+            {tr("Publish update")}
           </button>
         </form>
       </details>
       <hr />
       <details>
-        <summary>Set the client’s quote</summary>
+        <summary>{tr("Set the client’s quote")}</summary>
         <p className="micro">
-          Only before a contract is signed or payment starts. Repricing
-          supersedes unsigned contracts. Issue a new contract showing the
-          revised price and scope afterwards.
+          {tr("Only before a contract is signed or payment starts. Repricing supersedes unsigned contracts. Issue a new contract showing the revised price and scope afterwards.")}
         </p>
         <form
           className="stack-form"
@@ -117,7 +117,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
           }}
         >
           <label>
-            Price ({o.currency})
+            {tr("Price (")}{o.currency})
             <input
               name="price"
               type="number"
@@ -128,7 +128,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Manual tax rate (%)
+            {tr("Manual tax rate (%)")}
             <input
               name="tax"
               type="number"
@@ -139,7 +139,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Exact scope
+            {tr("Exact scope")}
             <textarea
               name="scope"
               defaultValue={o.item_snapshot.scope}
@@ -147,7 +147,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Exclusions
+            {tr("Exclusions")}
             <textarea
               name="exclusions"
               defaultValue={o.item_snapshot.exclusions}
@@ -155,7 +155,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Business days after kickoff
+            {tr("Business days after kickoff")}
             <input
               name="days"
               type="number"
@@ -166,7 +166,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Included revision rounds
+            {tr("Included revision rounds")}
             <input
               name="revisions"
               type="number"
@@ -177,17 +177,15 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <button className="button" disabled={busy}>
-            Save final quote
+            {tr("Save final quote")}
           </button>
         </form>
       </details>
       <hr />
       <details>
-        <summary>Prepare & issue project agreements</summary>
+        <summary>{tr("Prepare & issue project agreements")}</summary>
         <p className="micro">
-          Review all project-specific clauses. Issued versions cannot be edited.
-          Creating another version preserves history and requires new
-          signatures. Agreements lock when payment starts.
+          {tr("Review all project-specific clauses. Issued versions cannot be edited. Creating another version preserves history and requires new signatures. Agreements lock when payment starts.")}
         </p>
         {["nda", "contract"].map((kind) => {
           const d = [...data.documents].reverse().find((d) => d.kind === kind);
@@ -211,7 +209,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             >
               <h3>{kind.toUpperCase()}</h3>
               <label>
-                Document title
+                {tr("Document title")}
                 <input
                   name="title"
                   defaultValue={d?.title || kind.toUpperCase()}
@@ -219,7 +217,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
                 />
               </label>
               <label>
-                Full document text
+                {tr("Full document text")}
                 <textarea
                   className="large"
                   name="body"
@@ -231,12 +229,11 @@ export function AdminOrderTools({ data, run, busy }: Props) {
               <label className="checkbox">
                 <input name="issue" type="checkbox" />
                 <span>
-                  I have reviewed all clauses, scope and price; issue this
-                  version for signature.
+                  {tr("I have reviewed all clauses, scope and price; issue this version for signature.")}
                 </span>
               </label>
               <button className="button" disabled={busy}>
-                Save new {kind.toUpperCase()} version
+                {tr("Save new")} {kind.toUpperCase()} {tr("version")}
               </button>
             </form>
           );
@@ -244,12 +241,10 @@ export function AdminOrderTools({ data, run, busy }: Props) {
       </details>
       <hr />
       <details>
-        <summary>Reconcile a bank transfer</summary>
-        {sandbox && <p role="status">Bank settlement is unavailable in the sandbox. Complete a Stripe test payment from the order’s Payment tab to test the paid-order workflow.</p>}
+        <summary>{tr("Reconcile a bank transfer")}</summary>
+        {sandbox && <p role="status">{tr("Bank settlement is unavailable in the sandbox. Complete a Stripe test payment from the order’s Payment tab to test the paid-order workflow.")}</p>}
         <p className="micro">
-          Confirm cleared funds in the business bank account. A screenshot or
-          client receipt is not proof of settlement. Do not use this for Stripe
-          or Bitcoin.
+          {tr("Confirm cleared funds in the business bank account. A screenshot or client receipt is not proof of settlement. Do not use this for Stripe or Bitcoin.")}
         </p>
         <form
           className="stack-form"
@@ -268,11 +263,11 @@ export function AdminOrderTools({ data, run, busy }: Props) {
           }}
         >
           <label>
-            Amount actually received
+            {tr("Amount actually received")}
             <input type="number" step="0.01" name="amount" required min="1" />
           </label>
           <label>
-            Currency
+            {tr("Currency")}
             <input
               name="currency"
               required
@@ -281,18 +276,17 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             />
           </label>
           <label>
-            Bank transaction reference
+            {tr("Bank transaction reference")}
             <input name="reference" required maxLength={200} />
           </label>
           <label className="checkbox">
             <input name="received" type="checkbox" required />
             <span>
-              I verified these cleared funds in the company bank account, with
-              the correct order reference.
+              {tr("I verified these cleared funds in the company bank account, with the correct order reference.")}
             </span>
           </label>
           <button className="button" disabled={busy || sandbox}>
-            Confirm bank settlement
+            {tr("Confirm bank settlement")}
           </button>
         </form>
       </details>

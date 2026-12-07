@@ -1,3 +1,4 @@
+import {useCopy} from "../../i18n/locale";
 import {
   ChangeEvent,
   ClipboardEvent,
@@ -16,6 +17,7 @@ import AdminLayout from "./AdminLayout";
 type Mode = "new" | "edit";
 
 export default function AdminBlogEditor({ mode }: { mode: Mode }) {
+  const tr=useCopy();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -247,7 +249,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
   if (loading) {
     return (
       <AdminLayout>
-        <p className="text-sexyblue/50 font-fransisco">Loading…</p>
+        <p className="text-sexyblue/50 font-fransisco">{tr("Loading…")}</p>
       </AdminLayout>
     );
   }
@@ -260,10 +262,10 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
             to="/admin/blog"
             className="text-sexyblue/40 hover:text-sexyblue font-futura text-sm transition-colors"
           >
-            ← All posts
+            {tr("← All posts")}
           </Link>
           <h1 className="text-3xl font-futura font-bold text-black mt-1">
-            {mode === "new" ? "New post" : "Edit post"}
+            {mode === "new" ? tr("New post") : tr("Edit post")}
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -273,7 +275,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
               target="_blank"
               className="text-sexyblue/50 hover:text-sexyblue font-futura text-sm transition-colors"
             >
-              View live →
+              {tr("View live →")}
             </Link>
           )}
           <button
@@ -281,21 +283,21 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
             disabled={saving}
             className="px-4 py-2 rounded-lg border border-capistor-300/40 text-sexyblue hover:border-sexyblue/40 font-futura text-sm transition-colors disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save draft"}
+            {saving ? tr("Saving…") : tr("Save draft")}
           </button>
           <button
             onClick={() => onSave(true)}
             disabled={saving}
             className="px-5 py-2 rounded-lg bg-sexyblue text-kindofwhite font-futura font-bold text-sm hover:bg-capistor-600 transition-colors disabled:opacity-60"
           >
-            {isPublished ? "Save & keep published" : "Save & publish"}
+            {isPublished ? tr("Save & keep published") : tr("Save & publish")}
           </button>
         </div>
       </div>
 
       {error && (
         <div className="mb-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 font-fransisco text-sm">
-          {error}
+          {tr(error)}
         </div>
       )}
       {info && (
@@ -310,13 +312,13 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
           {/* Cover */}
           <div className="p-4 rounded-2xl border border-capistor-200/70 bg-white">
             <p className="font-futura font-bold text-black mb-2 text-sm">
-              Cover image
+              {tr("Cover image")}
             </p>
             {coverUrl ? (
               <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-capistor-50 mb-2">
                 <img
                   src={coverUrl}
-                  alt="Cover"
+                  alt={tr("Cover")}
                   className="w-full h-full object-cover"
                 />
                 <button
@@ -328,11 +330,11 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
               </div>
             ) : (
               <div className="aspect-[16/9] rounded-lg border border-dashed border-capistor-300/50 flex items-center justify-center text-sexyblue/30 font-fransisco text-xs mb-2">
-                No cover
+                {tr("No cover")}
               </div>
             )}
             <label className="block w-full text-center px-3 py-2 rounded-md bg-sexyblue text-kindofwhite font-futura text-xs cursor-pointer hover:bg-capistor-600 transition-colors">
-              {coverUrl ? "Replace" : "Upload"} cover
+              {coverUrl ? tr("Replace") : tr("Upload")} {tr("cover")}
               <input
                 ref={coverInputRef}
                 type="file"
@@ -347,7 +349,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
           <div className="p-4 rounded-2xl border border-capistor-200/70 bg-white space-y-3">
             <div>
               <label className="block text-black font-futura font-semibold text-xs mb-1">
-                Slug
+                {tr("Slug")}
               </label>
               <input
                 type="text"
@@ -359,36 +361,36 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
                 className="w-full px-3 py-1.5 rounded-md border border-capistor-300/40 bg-kindofwhite text-black font-mono text-xs focus:outline-none focus:ring-1 focus:ring-sexyblue"
               />
               <p className="text-sexyblue/35 font-fransisco text-[10px] mt-1">
-                /blog/{slug || "..."}
+                {tr("/blog/")}{slug || "..."}
               </p>
             </div>
 
             <div>
               <label className="block text-black font-futura font-semibold text-xs mb-1">
-                Tags
+                {tr("Tags")}
               </label>
               <input
                 type="text"
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="tutorial, esp32, thoughts"
+                placeholder={tr("tutorial, esp32, thoughts")}
                 className="w-full px-3 py-1.5 rounded-md border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-xs focus:outline-none focus:ring-1 focus:ring-sexyblue"
               />
               <p className="text-sexyblue/35 font-fransisco text-[10px] mt-1">
-                Comma-separated.
+                {tr("Comma-separated.")}
               </p>
             </div>
 
             <div>
               <label className="block text-black font-futura font-semibold text-xs mb-1">
-                Series
+                {tr("Series")}
               </label>
               <select
                 value={seriesId ?? ""}
                 onChange={(e) => setSeriesId(e.target.value || null)}
                 className="w-full px-3 py-1.5 rounded-md border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-xs focus:outline-none focus:ring-1 focus:ring-sexyblue"
               >
-                <option value="">— None —</option>
+                <option value="">{tr("— None —")}</option>
                 {allSeries.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.title}
@@ -404,7 +406,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
                       e.target.value ? Number(e.target.value) : null,
                     )
                   }
-                  placeholder="Position in series"
+                  placeholder={tr("Position in series")}
                   className="mt-2 w-full px-3 py-1.5 rounded-md border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-xs focus:outline-none focus:ring-1 focus:ring-sexyblue"
                 />
               )}
@@ -417,7 +419,7 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
                 onChange={(e) => setIsFeatured(e.target.checked)}
                 className="w-4 h-4 accent-sexyblue"
               />
-              Featured (pin to top)
+              {tr("Featured (pin to top)")}
             </label>
 
             <label className="flex items-center gap-2 text-xs font-futura text-sexyblue/80 cursor-pointer">
@@ -427,17 +429,17 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
                 onChange={(e) => setIsPublished(e.target.checked)}
                 className="w-4 h-4 accent-sexyblue"
               />
-              Published
+              {tr("Published")}
             </label>
 
             <div>
               <label className="block text-black font-futura font-semibold text-xs mb-1">
-                Custom excerpt
+                {tr("Custom excerpt")}
               </label>
               <textarea
                 value={excerpt}
                 onChange={(e) => setExcerpt(e.target.value)}
-                placeholder="(auto-derived from body if blank)"
+                placeholder={tr("(auto-derived from body if blank)")}
                 rows={3}
                 className="w-full px-3 py-1.5 rounded-md border border-capistor-300/40 bg-kindofwhite text-black font-fransisco text-xs focus:outline-none focus:ring-1 focus:ring-sexyblue resize-y"
               />
@@ -447,18 +449,18 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
           {/* Send to subscribers */}
           <div className="p-4 rounded-2xl border border-capistor-200/70 bg-white">
             <p className="font-futura font-bold text-black mb-1 text-sm">
-              Email subscribers
+              {tr("Email subscribers")}
             </p>
             {emailSentAt ? (
               <p className="text-sexyblue/55 font-fransisco text-xs mb-2">
-                ✓ Sent {new Date(emailSentAt).toLocaleString()}
+                {tr("✓ Sent")} {new Date(emailSentAt).toLocaleString()}
               </p>
             ) : (
               <p className="text-sexyblue/55 font-fransisco text-xs mb-2">
-                Not yet sent.
+                {tr("Not yet sent.")}
               </p>
             )}
-            <p className="text-sexyblue/70 text-xs">Bulk email is paused. Published posts are available in the journal.</p>
+            <p className="text-sexyblue/70 text-xs">{tr("Bulk email is paused. Published posts are available in the journal.")}</p>
           </div>
         </div>
 
@@ -468,14 +470,14 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Post title"
+            placeholder={tr("Post title")}
             className="w-full px-4 py-3 rounded-xl border border-capistor-200/70 bg-white text-2xl font-futura font-bold text-black focus:outline-none focus:ring-2 focus:ring-sexyblue"
           />
           <input
             type="text"
             value={subtitle}
             onChange={(e) => setSubtitle(e.target.value)}
-            placeholder="Subtitle (optional)"
+            placeholder={tr("Subtitle (optional)")}
             className="w-full px-4 py-2.5 rounded-xl border border-capistor-200/70 bg-white text-base font-fransisco text-sexyblue/80 focus:outline-none focus:ring-2 focus:ring-sexyblue"
           />
 
@@ -496,13 +498,12 @@ export default function AdminBlogEditor({ mode }: { mode: Mode }) {
           </div>
 
           <p className="text-sexyblue/35 font-fransisco text-xs">
-            Markdown · code blocks, $math$, $$blocks$$, tables, links.
+            {tr("Markdown · code blocks, $math$, $$blocks$$, tables, links.")}
             <strong className="text-sexyblue/60">
               {" "}
-              Drag images into the editor or paste from clipboard
+              {tr("Drag images into the editor or paste from clipboard")}
             </strong>{" "}
-            — they auto-upload to Supabase Storage and the markdown is inserted
-            at the end of the post.
+            {tr("— they auto-upload to Supabase Storage and the markdown is inserted at the end of the post.")}
           </p>
         </div>
       </div>

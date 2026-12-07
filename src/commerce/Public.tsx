@@ -1,3 +1,5 @@
+import {useCopy} from "../i18n/locale";
+import {useLocale} from "../i18n/locale";
 import { prototypeSlug } from "./prototype";
 import { Availability, BriefInput } from "./Brief";
 import {clearBrief} from "./draft";
@@ -14,26 +16,27 @@ import { api, trackJourney } from "./api";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 
 function ServiceComparison({featured=false}:{featured?:boolean}) {
+  const tr=useCopy();
   const { items, available } = useCatalog();
   return (
     <div className="service-comparison">
       {items.filter((item) => item.kind === "service" && (!featured || ["custom-pcb-design","hardware-idea-review","pcb-pre-order-review"].includes(item.slug))).map((item) => (
         <article className="service-plan" key={item.slug}>
           <header>
-            <p className="eyebrow">{item.category.replace(/^\d+ \/ /, "")}</p>
-            <h3>{item.title}</h3>
+            <p className="eyebrow">{tr(item.category.replace(/^\d+ \/ /, ""))}</p>
+            <h3>{tr(item.title)}</h3>
           </header>
           <p className="service-plan-price">
-            <small>{item.slug===prototypeSlug ? "Project pricing" : item.requires_quote ? "Starting from" : available ? "Fixed price" : "Guide price"}</small>
-            <strong>{item.slug===prototypeSlug ? "By quote" : money(item.price_minor, item.currency)}</strong>
+            <small>{item.slug===prototypeSlug ? tr("Project pricing") : item.requires_quote ? tr("Starting from") : available ? tr("Fixed price") : tr("Guide price")}</small>
+            <strong>{item.slug===prototypeSlug ? tr("By quote") : money(item.price_minor, item.currency)}</strong>
           </p>
-          <p>{item.summary}</p>
-          <ul aria-label="Deliverables">
-            {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{entry}</li>)}
+          <p>{tr(item.summary)}</p>
+          <ul aria-label={tr("Deliverables")}>
+            {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{tr(entry)}</li>)}
           </ul>
           <div className="service-plan-footer">
-            <small>{item.requires_quote ? "Final scope and price agreed before payment" : `${item.delivery_days} business days after kickoff`}</small>
-            <ButtonLink to={`/services/${item.slug}`}>{item.requires_quote ? "View quote details" : "View service"}</ButtonLink>
+            <small>{item.requires_quote ? tr("Final scope and price agreed before payment") : item.delivery_days+" "+tr("business days after kickoff")}</small>
+            <ButtonLink to={`/services/${item.slug}`}>{item.requires_quote ? tr("View quote details") : tr("View service")}</ButtonLink>
           </div>
         </article>
       ))}
@@ -64,149 +67,142 @@ const clientReviews: {
 ];
 
 function ClientTestimonials() {
+  const tr=useCopy();
   const reviews = useRef<HTMLDivElement>(null);
   function step(direction:number) {
     const el=reviews.current;
     if(!el || el.children.length<2)return;
     const distance=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left;
-    el.scrollBy({left:distance*direction,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    el.scrollBy({left:distance*direction*(getComputedStyle(el).direction==="rtl"?-1:1),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   }
   return (
     <section className="section client-testimonials" id="testimonials" aria-labelledby="testimonials-title">
       <div className="section-heading">
-        <h2 id="testimonials-title">Client testimonials</h2>
-        <a className="text-link" href={FIVERR_URL} target="_blank" rel="noreferrer">Read the original reviews <Arrow /></a>
+        <h2 id="testimonials-title">{tr("Client testimonials")}</h2>
+        <a className="text-link" href={FIVERR_URL} target="_blank" rel="noreferrer">{tr("Read the original reviews")} <Arrow /></a>
       </div>
       <div className="review-controls">
-        <button aria-label="Previous review" onClick={()=>step(-1)}>←</button>
-        <button aria-label="Next review" onClick={()=>step(1)}>→</button>
+        <button aria-label={tr("Previous review")} onClick={()=>step(-1)}>←</button>
+        <button aria-label={tr("Next review")} onClick={()=>step(1)}>→</button>
       </div>
       <div className="client-review-grid" ref={reviews}>
         {clientReviews.map((review) => (
           <article className="client-review" key={review.project}>
             <div className="client-review-media">
-              {review.image ? <img src={review.image} alt="Basketball shot timer board render" loading="lazy" /> : (
-                <span>Project image not shared publicly</span>
+              {review.image ? <img src={review.image} alt={tr("Basketball shot timer board render")} loading="lazy" /> : (
+                <span>{tr("Project image not shared publicly")}</span>
               )}
             </div>
             <div>
-              <h3>{review.project}</h3>
-              {review.quote ? <blockquote>“{review.quote}”</blockquote> : <p className="client-review-summary">Review summary</p>}
-              <p>{review.context}</p>
-              <p className="micro">Client in {review.country} · {review.rating}/5</p>
+              <h3>{tr(review.project)}</h3>
+              {review.quote ? <blockquote>“{tr(review.quote)}”</blockquote> : <p className="client-review-summary">{tr("Review summary")}</p>}
+              <p>{tr(review.context)}</p>
+              <p className="micro">{tr("Client in")} {tr(review.country)} · {review.rating}/5</p>
             </div>
           </article>
         ))}
       </div>
-      <p className="micro">Selected excerpts and summaries from reviews of Shoaib’s freelance engineering work.</p>
+      <p className="micro">{tr("Selected excerpts and summaries from reviews of Shoaib’s freelance engineering work.")}</p>
     </section>
   );
 }
 
 export function Home() {
+  const tr=useCopy();
   return (
     <>
       <Seo
-        title="Custom PCB design & electronics prototypes in Dubai"
+        title={tr("Custom PCB design & electronics prototypes in Dubai")}
         url="/"
-        description="Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai."
+        description={tr("Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai.")}
         image="/redesign/race-timing-board-angle.webp"
       />
       <section className="hero hero-full-bleed">
         <img className="hero-backdrop" src="/redesign/race-timing-board-angle.webp" alt="" {...{fetchpriority:"high"}} />
         <div className="hero-copy">
-          <h1>Custom PCB design <em>and electronics prototypes</em></h1>
-          <p className="hero-description">Work directly with Shoaib in Dubai, from a first sketch to a working board.</p>
-          <div className="actions"><ButtonLink to="/brief">Describe my project</ButtonLink><a className="text-link" href="#start-here">Compare services ↓</a></div>
-          <details className="quick-finder"><summary>Help me choose a service</summary><ServiceFinder /></details>
+          <h1>{tr("Custom PCB design")} <em>{tr("and electronics prototypes")}</em></h1>
+          <p className="hero-description">{tr("Work directly with Shoaib in Dubai, from a first sketch to a working board.")}</p>
+          <div className="actions"><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink><a className="text-link" href="#start-here">{tr("Compare services ↓")}</a></div>
+          <details className="quick-finder"><summary>{tr("Help me choose a service")}</summary><ServiceFinder /></details>
         </div>
       </section>
-      <section className="proof-band" aria-label="Engineer and client review">
-        <Link to="/cv"><img src="/cv_assets/my_picture.png" alt="" width="60" height="60" /><span><strong>Shoaib Mustafa</strong><br/>Hardware engineer · Dubai</span></Link>
-        <div><blockquote>“{clientReviews[0].quote}”</blockquote><a href="#testimonials">US client · 5/5 · See more reviews</a></div>
+      <section className="proof-band" aria-label={tr("Engineer and client review")}>
+        <Link to="/cv"><img src="/cv_assets/my_picture.png" alt="" width="60" height="60" /><span><strong>{tr("Shoaib Mustafa")}</strong><br/>{tr("Hardware engineer · Dubai")}</span></Link>
+        <div><blockquote>“{tr(clientReviews[0].quote??"")}”</blockquote><a href="#testimonials">{tr("US client · 5/5 · See more reviews")}</a></div>
       </section>
       <section className="section" id="start-here">
-        <div className="section-heading"><h2>Compare services</h2><Link className="text-link" to="/services">All engineering services →</Link></div>
+        <div className="section-heading"><h2>{tr("Compare services")}</h2><Link className="text-link" to="/services">{tr("All engineering services →")}</Link></div>
         <ServiceComparison featured />
-        <div className="prototype-band"><div><h3>Need a complete working prototype?</h3><p>Plan the electronics, firmware, enclosure and testing together.</p></div><ButtonLink to={"/services/"+prototypeSlug}>Explore prototype development</ButtonLink></div>
+        <div className="prototype-band"><div><h3>{tr("Need a complete working prototype?")}</h3><p>{tr("Plan the electronics, firmware, enclosure and testing together.")}</p></div><ButtonLink to={"/services/"+prototypeSlug}>{tr("Explore prototype development")}</ButtonLink></div>
       </section>
       <section className="section project-story" aria-labelledby="project-story-title">
-        <div className="section-heading"><h2 id="project-story-title">How a hardware project unfolds</h2></div>
+        <div className="section-heading"><h2 id="project-story-title">{tr("How a hardware project unfolds")}</h2></div>
         <ol className="project-story-grid">
           {projectStages.map((stage, index) => (
             <li key={stage.title}>
               <img src={`/redesign/workflow-${index + 1}.webp`} alt="" width={520} height={693} loading="lazy" />
-              <h3>{stage.title}</h3>
-              <p>{stage.text}</p>
+              <h3>{tr(stage.title)}</h3>
+              <p>{tr(stage.text)}</p>
             </li>
           ))}
         </ol>
       </section>
       <section className="guarantee-strip">
         <div>
-          <p className="eyebrow">ENGINEERING INTEGRITY GUARANTEE</p>
-          <h2>We take responsibility for the work.</h2>
+          <p className="eyebrow">{tr("ENGINEERING INTEGRITY GUARANTEE")}</p>
+          <h2>{tr("We take responsibility for the work.")}</h2>
         </div>
         <p>
-          A verified engineering flaw introduced by Capistor is corrected,
-          remade or replaced without charge. If it cannot be corrected, the
-          affected design fee is refunded in full. Physical PCBs supplied by
-          Capistor pass the quality-control steps recorded for the order before
-          dispatch.
+          {tr("A verified engineering flaw introduced by Capistor is corrected, remade or replaced without charge. If it cannot be corrected, the affected design fee is refunded in full. Physical PCBs supplied by Capistor pass the quality-control steps recorded for the order before dispatch.")}
         </p>
-        <Link className="text-link" to="/legal/refunds">Read the guarantee <Arrow /></Link>
+        <Link className="text-link" to="/legal/refunds">{tr("Read the guarantee")} <Arrow /></Link>
       </section>
       <ClientTestimonials />
       <section className="section">
         <div className="section-heading">
           <div>
-            <h2>Ready to discuss your design?</h2><ButtonLink to="/brief">Describe my project</ButtonLink>
-            <p>Our guides help you write a useful brief, prepare PCB files for review and know what to expect before fabrication.</p>
+            <h2>{tr("Ready to discuss your design?")}</h2><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink>
+            <p>{tr("Our guides help you write a useful brief, prepare PCB files for review and know what to expect before fabrication.")}</p>
           </div>
-          <Link className="text-link" to="/journal">Read the project guides <Arrow /></Link>
+          <Link className="text-link" to="/journal">{tr("Read the project guides")} <Arrow /></Link>
         </div>
       </section>
     </>
   );
 }
 export function Services() {
+  const tr=useCopy();
   return (
     <div className="page-wrap">
-      <Seo title="PCB design & engineering services" url="/services" />
+      <Seo title={tr("PCB design & engineering services")} url="/services" />
       <PageIntro
-        label="ENGINEERING SERVICES"
-        title="A useful next step. A defined scope."
+        label={tr("ENGINEERING SERVICES")}
+        title={tr("A useful next step. A defined scope.")}
       >
         <p>
-          Start with a consultation, get your design reviewed, or commission a
-          custom board. Every service has clear inclusions and limits.
+          {tr("Start with a consultation, get your design reviewed, or commission a custom board. Every service has clear inclusions and limits.")}
         </p>
       </PageIntro>
       <ServiceComparison />
       <section className="two-col section">
         <div>
-          <h2>Before the clock starts.</h2>
+          <h2>{tr("Before the clock starts.")}</h2>
           <p>
-            Delivery windows start after scope is agreed, required files are
-            received, both parties sign, and payment is confirmed. Requested
-            changes and missing information can affect the schedule; updates
-            belong in your project record.
+            {tr("Delivery windows start after scope is agreed, required files are received, both parties sign, and payment is confirmed. Requested changes and missing information can affect the schedule; updates belong in your project record.")}
           </p>
         </div>
         <div>
-          <h3>Have something different in mind?</h3>
+          <h3>{tr("Have something different in mind?")}</h3>
           <p>
-            CAD, enclosure work, firmware or a larger development project can be
-            scoped separately. Explain the outcome you need and we’ll establish
-            what fits.
+            {tr("CAD, enclosure work, firmware or a larger development project can be scoped separately. Explain the outcome you need and we’ll establish what fits.")}
           </p>
           <a className="text-link" href="mailto:inquiry@capistortechnologies.com">
-            Discuss a custom project <Arrow />
+            {tr("Discuss a custom project")} <Arrow />
           </a>
         </div>
       </section>
       <section className="faq">
-        <h2>A few things to know.</h2>
+        <h2>{tr("A few things to know.")}</h2>
         {[
           [
             "Can I share confidential files?",
@@ -226,8 +222,8 @@ export function Services() {
           ],
         ].map(([q, a]) => (
           <details key={q}>
-            <summary>{q}</summary>
-            <p>{a}</p>
+            <summary>{tr(q)}</summary>
+            <p>{tr(a)}</p>
           </details>
         ))}
       </section>
@@ -235,20 +231,21 @@ export function Services() {
   );
 }
 export function Shop() {
+  const tr=useCopy();
   const { items } = useCatalog();
   const products = items.filter((i) => i.kind === "digital");
   return (
     <div className="page-wrap">
       <Seo
-        title="Digital PCB designs, CAD files & 3D print files"
+        title={tr("Digital PCB designs, CAD files & 3D print files")}
         url="/shop"
       />
       <PageIntro
-        label="THE DIGITAL WORKBENCH"
-        title="Digital design library"
+        label={tr("THE DIGITAL WORKBENCH")}
+        title={tr("Digital design library")}
       >
         <p>
-          {products.some(i=>i.checkout_enabled) ? "Check the file list, version, compatibility and licence for each design." : "Browse project previews. These designs are not yet available for download."}
+          {products.some(i=>i.checkout_enabled) ? tr("Check the file list, version, compatibility and licence for each design.") : tr("Browse project previews. These designs are not yet available for download.")}
         </p>
       </PageIntro>
       {products.length ? (
@@ -261,19 +258,19 @@ export function Shop() {
               onClick={() => void trackJourney("product_click", i.id, { source: "shop_grid" })}
             >
               {i.image_url ? (
-                <img src={i.image_url} alt={i.title} loading="lazy" decoding="async" />
+                <img src={i.image_url} alt={tr(i.title)} loading="lazy" decoding="async" />
               ) : (
                 <div className="file-cover" aria-hidden="true">
-                  {i.category}
+                  {tr(i.category)}
                   <span>↗</span>
                 </div>
               )}
               <p className="eyebrow">
-                {i.category} · V{i.version}
+                {tr(i.category)} {tr("· V")}{tr(i.version??"")}
               </p>
-              <h2>{i.title}</h2>
-              <p>{i.summary}</p>
-              <div className="product-price-row"><strong>{i.checkout_enabled ? money(i.price_minor, i.currency) : "Preview only"}</strong><span>View design</span></div>
+              <h2>{tr(i.title)}</h2>
+              <p>{tr(i.summary)}</p>
+              <div className="product-price-row"><strong>{i.checkout_enabled ? money(i.price_minor, i.currency) : tr("Preview only")}</strong><span>{tr("View design")}</span></div>
             </Link>
           ))}
         </div>
@@ -282,17 +279,16 @@ export function Shop() {
           <div className="empty-glyph" aria-hidden="true">
             [ + ]
           </div>
-          <p className="eyebrow">FIRST RELEASES IN PREPARATION</p>
-          <h2>The workbench is taking shape.</h2>
+          <p className="eyebrow">{tr("FIRST RELEASES IN PREPARATION")}</p>
+          <h2>{tr("The workbench is taking shape.")}</h2>
           <p>
-            No downloadable products are on sale yet. Looking for a particular
-            PCB, design file or printable part? Tell me what would be useful.
+            {tr("No downloadable products are on sale yet. Looking for a particular PCB, design file or printable part? Tell me what would be useful.")}
           </p>
           <a
             className="button"
             href="mailto:inquiry@capistortechnologies.com?subject=Digital%20product%20request"
           >
-            Suggest a useful design <Arrow />
+            {tr("Suggest a useful design")} <Arrow />
           </a>
         </div>
       )}
@@ -317,6 +313,7 @@ const serviceExamples: Record<string, { image?: string; caption: string; outcome
 };
 
 export function ItemPage() {
+  const tr=useCopy();
   const { slug } = useParams();
   const { items, available, business, loading } = useCatalog();
   const item = items.find((i) => i.slug === slug);
@@ -327,17 +324,17 @@ export function ItemPage() {
     return (
       <div className="page-wrap">
         <PageIntro
-          label="CATALOGUE"
-          title={loading ? "Loading…" : "Item not found"}
+          label={tr("CATALOGUE")}
+          title={loading ? tr("Loading…") : tr("Item not found")}
         />
-        <ButtonLink to="/services">See available services</ButtonLink>
+        <ButtonLink to="/services">{tr("See available services")}</ButtonLink>
       </div>
     );
   return (
     <div className="page-wrap">
       <Seo
-        title={item.title}
-        description={item.summary}
+        title={tr(item.title)}
+        description={tr(item.summary)}
         image={item.image_url || serviceExamples[item.slug]?.image}
         url={`/${item.kind === "service" ? "services" : "shop"}/${item.slug}`}
       />
@@ -345,114 +342,110 @@ export function ItemPage() {
         className="back-link"
         to={item.kind === "service" ? "/services" : "/shop"}
       >
-        ← {item.kind === "service" ? "All services" : "Digital shop"}
+        ← {item.kind === "service" ? tr("All services") : tr("Digital shop")}
       </Link>
       <div className="item-layout">
         <article>
-          <p className="eyebrow">{item.category}</p>
-          <h1>{item.title}</h1>
-          <p className="large-copy">{item.summary}</p>
+          <p className="eyebrow">{tr(item.category)}</p>
+          <h1>{tr(item.title)}</h1>
+          <p className="large-copy">{tr(item.summary)}</p>
           {item.kind==="service" && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) &&
-            <div className="service-action"><strong>{item.slug===prototypeSlug?"Priced by proposal":(item.requires_quote?"From ":"")+money(item.price_minor,item.currency)}</strong>
-              <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?"Request a quote":"Continue to checkout"}</ButtonLink>
+            <div className="service-action"><strong>{item.slug===prototypeSlug?tr("Priced by proposal"):(item.requires_quote?tr("From "):"")+money(item.price_minor,item.currency)}</strong>
+              <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?tr("Request a quote"):tr("Continue to checkout")}</ButtonLink>
             </div>}
           {item.booking_required && <Availability />}
           {(item.image_url || serviceExamples[item.slug]) && (
             <figure className="service-example">
-              <img className="item-image" src={item.image_url || serviceExamples[item.slug]?.image} alt={serviceExamples[item.slug]?.caption || item.title} />
-              {serviceExamples[item.slug] && <figcaption>{serviceExamples[item.slug].caption}</figcaption>}
+              <img className="item-image" src={item.image_url || serviceExamples[item.slug]?.image} alt={tr(serviceExamples[item.slug]?.caption || item.title)} />
+              {serviceExamples[item.slug] && <figcaption>{tr(serviceExamples[item.slug].caption)}</figcaption>}
             </figure>
           )}
-          {serviceExamples[item.slug]?.outcome && <p className="large-copy">{serviceExamples[item.slug].outcome}</p>}
-          <div className="prose-text">{item.description}</div>
+          {serviceExamples[item.slug]?.outcome && <p className="large-copy">{tr(serviceExamples[item.slug].outcome??"")}</p>}
+          <div className="prose-text">{tr(item.description)}</div>
           <section>
-            <h2>What’s included</h2>
-            <ul className="deliverables-list">{item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}><span aria-hidden="true">✓</span>{entry}</li>)}</ul>
+            <h2>{tr("What’s included")}</h2>
+            <ul className="deliverables-list">{item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}><span aria-hidden="true">✓</span>{tr(entry)}</li>)}</ul>
           </section>
           <section>
-            <h2>What’s outside the scope</h2>
-            <p className="prose-text">{item.exclusions}</p>
+            <h2>{tr("What’s outside the scope")}</h2>
+            <p className="prose-text">{tr(item.exclusions)}</p>
           </section>
           {item.kind === "digital" ? (
             <section>
-              <h2>Usage licence · version {item.version}</h2>
-              <p>Use and modify the files for your own personal or internal company projects. Ownership stays with Capistor; resale and redistribution are not permitted.</p>
-              <details><summary>Read the full product licence</summary><p className="prose-text">{item.license_text}</p></details>
+              <h2>{tr("Usage licence · version")} {tr(item.version??"")}</h2>
+              <p>{tr("Use and modify the files for your own personal or internal company projects. Ownership stays with Capistor; resale and redistribution are not permitted.")}</p>
+              <details><summary>{tr("Read the full product licence")}</summary><p className="prose-text">{tr(item.license_text??"")}</p></details>
             </section>
           ) : item.booking_required ? (
             <section>
-              <h2>Book without back-and-forth</h2>
+              <h2>{tr("Book without back-and-forth")}</h2>
               <p>
-                Create the order, pay securely, then choose an available call
-                time in your workspace. Your workspace includes a joining link and a calendar download.
+                {tr("Create the order, pay securely, then choose an available call time in your workspace. Your workspace includes a joining link and a calendar download.")}
               </p>
             </section>
           ) : (
             <section>
-              <h2>How your project starts</h2>
+              <h2>{tr("How your project starts")}</h2>
               <p>
-                Share a non-confidential brief. We’ll review the fit and prepare
-                your project-specific NDA and agreement. You can review and sign
-                them in your workspace before paying. Confidential uploads open
-                after both NDA signatures.
+                {tr("Share a non-confidential brief. We’ll review the fit and prepare your project-specific NDA and agreement. You can review and sign them in your workspace before paying. Confidential uploads open after both NDA signatures.")}
               </p>
             </section>
           )}
         </article>
         <aside className="order-card">
           <p className="eyebrow">
-            {item.kind==="digital" && !item.checkout_enabled ? "DESIGN LIBRARY" : item.slug===prototypeSlug?"CUSTOM PROJECT":item.requires_quote
-              ? "STARTING FROM"
+            {item.kind==="digital" && !item.checkout_enabled ? tr("DESIGN LIBRARY") : item.slug===prototypeSlug?tr("CUSTOM PROJECT"):item.requires_quote
+              ? tr("STARTING FROM")
               : available
-                ? item.kind === "digital" ? "DIGITAL DOWNLOAD" : "YOUR SERVICE"
-                : "GUIDE PRICE"}
+                ? item.kind === "digital" ? tr("DIGITAL DOWNLOAD") : tr("YOUR SERVICE")
+                : tr("GUIDE PRICE")}
           </p>
           <div className="big-price">
-            {item.kind==="digital" && !item.checkout_enabled ? "Preview only" : item.slug===prototypeSlug?"By quote":money(item.price_minor, item.currency)}
+            {item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)}
           </div>
           <p className="price-note">
-            {item.kind==="digital" && !item.checkout_enabled ? "No downloads or payments are available for this preview." : item.requires_quote ? "Final scope and price are agreed before payment." : item.tax_mode === "automatic"
-              ? "Includes applicable tax, calculated at checkout."
+            {item.kind==="digital" && !item.checkout_enabled ? tr("No downloads or payments are available for this preview.") : item.requires_quote ? tr("Final scope and price are agreed before payment.") : item.tax_mode === "automatic"
+              ? tr("Includes applicable tax, calculated at checkout.")
               : item.tax_bps
                 ? `Plus ${item.tax_bps / 100}% tax · total ${money(item.price_minor + Math.round((item.price_minor * item.tax_bps) / 10000), item.currency)}`
-                : "The total shown is payable; no additional tax is added."}
+                : tr("The total shown is payable; no additional tax is added.")}
           </p>
           <dl>
-            <dt>Delivery</dt>
+            <dt>{tr("Delivery")}</dt>
             <dd>
               {item.kind === "digital"
-                ? "After confirmed payment"
+                ? tr("After confirmed payment")
                 : item.requires_quote
-                  ? "Agreed in your proposal"
-                  : `${item.delivery_days} business days after kickoff`}
+                  ? tr("Agreed in your proposal")
+                  : item.delivery_days+" "+tr("business days after kickoff")}
             </dd>
-            <dt>{item.kind === "digital" ? "Release" : "Revisions"}</dt>
+            <dt>{item.kind === "digital" ? tr("Release") : tr("Revisions")}</dt>
             <dd>
               {item.kind === "digital"
-                ? `Version ${item.version}`
-                : `${item.revision_limit} included round(s)`}
+                ? tr("Version")+" "+tr(item.version??"")
+                : item.revision_limit+" "+tr("included round(s)")}
             </dd>
           </dl>
           <div className="order-trust">
-            <strong>100% engineering-flaw guarantee</strong>
-            <span>Secure payment verification</span>
-            <span>Versioned files and order history</span>
-            {item.kind === "digital" && <span>Files release only after confirmed payment</span>}
+            <strong>{tr("100% engineering-flaw guarantee")}</strong>
+            <span>{tr("Secure payment verification")}</span>
+            <span>{tr("Versioned files and order history")}</span>
+            {item.kind === "digital" && <span>{tr("Files release only after confirmed payment")}</span>}
           </div>
           {available &&
           business.legal_approved &&
           (item.checkout_enabled || item.requires_quote) ? (
-            <ButtonLink to={`/checkout/${item.slug}`}>{item.requires_quote ? "Request a quote" : "Continue to checkout"}</ButtonLink>
+            <ButtonLink to={`/checkout/${item.slug}`}>{item.requires_quote ? tr("Request a quote") : tr("Continue to checkout")}</ButtonLink>
           ) : (
             <>
               <Notice>
-                {item.kind === "digital" ? "This design is not released for sale yet. Contact us for release updates or a custom design with an agreed scope." : "Contact us to confirm price, scope and availability for this service."}
+                {item.kind === "digital" ? tr("This design is not released for sale yet. Contact us for release updates or a custom design with an agreed scope.") : tr("Contact us to confirm price, scope and availability for this service.")}
               </Notice>
               <a
                 className="button full"
                 href={`mailto:${business.contact_email}?subject=${encodeURIComponent(item.title)}`}
               >
-                Request a proposal <Arrow />
+                {tr("Request a proposal")} <Arrow />
               </a>
             </>
           )}
@@ -463,12 +456,12 @@ export function ItemPage() {
               target="_blank"
               rel="noreferrer"
             >
-              Prefer Fiverr? Discuss an order there <Arrow />
+              {tr("Prefer Fiverr? Discuss an order there")} <Arrow />
             </a>
           )}
           <p className="micro">
-            Questions before committing?{" "}
-            <a href={`mailto:${business.contact_email}`}>Contact Shoaib.</a>
+            {tr("Questions before committing?")}{" "}
+            <a href={`mailto:${business.contact_email}`}>{tr("Contact Shoaib.")}</a>
           </p>
         </aside>
       </div>
@@ -476,31 +469,33 @@ export function ItemPage() {
   );
 }
 export function CheckoutPage() {
+  const tr=useCopy();
   const { slug } = useParams();
   const { items, available, business, loading } = useCatalog();
   const item = items.find((entry) => entry.slug === slug);
   return <div className="page-wrap">
-    <PageIntro label={item?.requires_quote ? "QUOTE REQUEST" : "CHECKOUT"} title={item?.requires_quote ? "Tell us about your project" : "Review your order"}><p>{item?.requires_quote?"Describe the work first. You won’t be charged for requesting a quote.":"Check the details and review the terms before payment."}</p></PageIntro>
-    <ol className="checkout-steps" aria-label="Checkout progress">
-      <li aria-current="step">{item?.requires_quote?"Project brief":"Your details"}</li>
-      <li>{item?.kind === "digital" ? "Licence & policies" : "Agreements"}</li>
-      <li>Payment</li><li>{item?.kind === "digital" ? "Downloads" : "Project or booking"}</li>
+    <PageIntro label={item?.requires_quote ? tr("QUOTE REQUEST") : tr("CHECKOUT")} title={item?.requires_quote ? tr("Tell us about your project") : tr("Review your order")}><p>{item?.requires_quote?tr("Describe the work first. You won’t be charged for requesting a quote."):tr("Check the details and review the terms before payment.")}</p></PageIntro>
+    <ol className="checkout-steps" aria-label={tr("Checkout progress")}>
+      <li aria-current="step">{item?.requires_quote?tr("Project brief"):tr("Your details")}</li>
+      <li>{item?.kind === "digital" ? tr("Licence & policies") : tr("Agreements")}</li>
+      <li>{tr("Payment")}</li><li>{item?.kind === "digital" ? tr("Downloads") : tr("Project or booking")}</li>
     </ol>
-    {loading ? <p role="status">Loading your order…</p> : item && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) ?
+    {loading ? <p role="status">{tr("Loading your order…")}</p> : item && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) ?
       <div className="checkout-layout">
-        <section className="checkout-form-panel"><h2>{item.kind==="service"?"Your project":"Your contact details"}</h2><OrderForm key={item.slug} item={item} /></section>
-        <aside className="order-card checkout-summary" aria-label="Order summary">
-          {item.image_url && <img src={item.image_url} alt={item.title} />}
-          <p className="eyebrow">{item.requires_quote?"QUOTE REQUEST":"ORDER SUMMARY"}</p><h2>{item.title}</h2>
-          <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? "Preview only" : item.slug===prototypeSlug?"By quote":money(item.price_minor, item.currency)}</div>
-          <p className="price-note">{item.slug===prototypeSlug ? "Scope, price and timing are agreed in your proposal." : item.requires_quote ? "Starting price. Your final quote is agreed before payment." : item.tax_mode === "automatic" ? "Includes applicable tax, calculated at checkout." : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : "No additional tax is added."}</p>
-          <div className="order-trust"><span>{item.kind === "digital" ? "Files unlock after payment verification" : "Scope and terms reviewed before payment"}</span><span>Order history in your account</span></div>
-          <Link className="text-link" to={`/${item.kind === "digital" ? "shop" : "services"}/${item.slug}`}>Review full details</Link>
+        <section className="checkout-form-panel"><h2>{item.kind==="service"?tr("Your project"):tr("Your contact details")}</h2><OrderForm key={item.slug} item={item} /></section>
+        <aside className="order-card checkout-summary" aria-label={tr("Order summary")}>
+          {item.image_url && <img src={item.image_url} alt={tr(item.title)} />}
+          <p className="eyebrow">{item.requires_quote?tr("QUOTE REQUEST"):tr("ORDER SUMMARY")}</p><h2>{tr(item.title)}</h2>
+          <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)}</div>
+          <p className="price-note">{item.slug===prototypeSlug ? tr("Scope, price and timing are agreed in your proposal.") : item.requires_quote ? tr("Starting price. Your final quote is agreed before payment.") : item.tax_mode === "automatic" ? tr("Includes applicable tax, calculated at checkout.") : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : tr("No additional tax is added.")}</p>
+          <div className="order-trust"><span>{item.kind === "digital" ? tr("Files unlock after payment verification") : tr("Scope and terms reviewed before payment")}</span><span>{tr("Order history in your account")}</span></div>
+          <Link className="text-link" to={`/${item.kind === "digital" ? "shop" : "services"}/${item.slug}`}>{tr("Review full details")}</Link>
         </aside>
-      </div> : <Notice>This item is not available for checkout yet.</Notice>}
+      </div> : <Notice>{tr("This item is not available for checkout yet.")}</Notice>}
   </div>;
 }
 function OrderForm({ item }: { item: ShopItem }) {
+  const tr=useCopy();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -542,31 +537,31 @@ function OrderForm({ item }: { item: ShopItem }) {
       setBusy(false);
     }
   }
-  if (loading) return <p>Checking your account…</p>;
+  if (loading) return <p>{tr("Checking your account…")}</p>;
   if (!user)
     return (
       <div className="stack-form">
       {item.kind==="service" && <BriefInput slug={item.slug} />}
-      <p>Sign in to save this request to your private workspace and review the terms.</p>
+      <p>{tr("Sign in to save this request to your private workspace and review the terms.")}</p>
       <ButtonLink
         to={`/login?next=${encodeURIComponent(`/checkout/${item.slug}`)}`}
       >
-        Sign in to continue
+        {tr("Sign in to continue")}
       </ButtonLink></div>
     );
   return (
     <form onSubmit={submit} className="stack-form">
       {item.kind==="service" && <BriefInput slug={item.slug} />}
       <label>
-        Your full name
+        {tr("Your full name")}
         <input name="name" required maxLength={150} autoComplete="name" />
       </label>
       <label>
-        Company (optional)
+        {tr("Company (optional)")}
         <input name="company" maxLength={200} autoComplete="organization" />
       </label>
       <label>
-        Billing address
+        {tr("Billing address")}
         <textarea
           name="address"
           required
@@ -575,7 +570,7 @@ function OrderForm({ item }: { item: ShopItem }) {
         />
       </label>
       <label>
-        Active phone number
+        {tr("Active phone number")}
         <input
           type="tel"
           name="phone"
@@ -585,25 +580,24 @@ function OrderForm({ item }: { item: ShopItem }) {
           autoComplete="tel"
         />
         <span className="micro">
-          Use international format. We use this for appointments, delivery and
-          urgent order updates.
+          {tr("Use international format. We use this for appointments, delivery and urgent order updates.")}
         </span>
       </label>
-      {item.kind==="digital" && <label>Intended use<textarea name="brief" required maxLength={10000} /></label>}
+      {item.kind==="digital" && <label>{tr("Intended use")}<textarea name="brief" required maxLength={10000} /></label>}
       <label className="checkbox">
         <input type="checkbox" name="terms" required />
         <span>
-          I accept the{" "}
+          {tr("I accept the")}{" "}
           <Link to="/legal/terms" target="_blank">
-            terms
+            {tr("terms")}
           </Link>{" "}
-          and{" "}
+          {tr("and")}{" "}
           <Link to="/legal/refunds" target="_blank">
-            refund policy
+            {tr("refund policy")}
           </Link>
-          . I’ve read the{" "}
+          {tr(". I’ve read the")}{" "}
           <Link to="/legal/privacy" target="_blank">
-            privacy policy
+            {tr("privacy policy")}
           </Link>
           .
         </span>
@@ -611,83 +605,78 @@ function OrderForm({ item }: { item: ShopItem }) {
       {item.kind === "digital" && (
         <label className="checkbox">
           <input name="license" type="checkbox" required />
-          <span>I accept the product licence: personal or internal company use and modification only; no resale or redistribution.<details><summary>Full licence terms</summary><p className="prose-text">{item.license_text}</p></details></span>
+          <span>{tr("I accept the product licence: personal or internal company use and modification only; no resale or redistribution.")}<details><summary>{tr("Full licence terms")}</summary><p className="prose-text">{tr(item.license_text??"")}</p></details></span>
         </label>
       )}
       <label className="checkbox">
         <input name="marketing_phone" type="checkbox" />
         <span>
-          Optional: I agree to occasional Capistor offers by phone or message.
-          I can withdraw this at any time. This is not required to order.
+          {tr("Optional: I agree to occasional Capistor offers by phone or message. I can withdraw this at any time. This is not required to order.")}
         </span>
       </label>
-      {error && <Notice error>{error}</Notice>}
+      {error && <Notice error>{tr(error)}</Notice>}
       <button disabled={busy} className="button full">
         {busy
-          ? "Creating your workspace…"
+          ? tr("Creating your workspace…")
           : item.kind === "digital"
-            ? "Review order & pay"
+            ? tr("Review order & pay")
             : item.booking_required
-              ? "Continue to checkout"
-              : "Create project request"}{" "}
+              ? tr("Continue to checkout")
+              : tr("Create project request")}{" "}
         <Arrow />
       </button>
       <p className="micro">
         {item.kind === "digital"
-          ? "You will see payment options before paying."
+          ? tr("You will see payment options before paying.")
           : item.booking_required
-            ? "After payment, choose an available call time in your workspace."
-            : "No payment yet. Review your agreements first."}
+            ? tr("After payment, choose an available call time in your workspace.")
+            : tr("No payment yet. Review your agreements first.")}
       </p>
     </form>
   );
 }
 export function About() {
+  const tr=useCopy();
   const { business } = useCatalog();
   return (
     <div className="page-wrap">
-      <Seo title="Meet Shoaib Mustafa & Capistor" url="/about" />
+      <Seo title={tr("Meet Shoaib Mustafa & Capistor")} url="/about" />
       <PageIntro
-        label="THE ENGINEER BEHIND CAPISTOR"
-        title="Real work starts with a real conversation."
+        label={tr("THE ENGINEER BEHIND CAPISTOR")}
+        title={tr("Real work starts with a real conversation.")}
       />
       <div className="about-layout">
         <img
           src={business.portrait_url || "/cv_assets/my_picture.png"}
-          alt="Shoaib Mustafa"
+          alt={tr("Shoaib Mustafa")}
         />
         <article>
-          <h2>I’m Shoaib Mustafa.</h2>
+          <h2>{tr("I’m Shoaib Mustafa.")}</h2>
           <p>
-            I work on PCB design, embedded electronics and the practical
-            decisions involved in developing a product. Capistor is my business,
-            based in the United Arab Emirates.
+            {tr("I work on PCB design, embedded electronics and the practical decisions involved in developing a product. Capistor is my business, based in the United Arab Emirates.")}
           </p>
           <p>
-            You can start with a specific technical question. I’ll help clarify
-            the requirements, identify what needs investigating, and agree on a
-            useful piece of work.
+            {tr("You can start with a specific technical question. I’ll help clarify the requirements, identify what needs investigating, and agree on a useful piece of work.")}
           </p>
           <div className="text-links">
             <Link to="/cv">
-              Experience & background <Arrow />
+              {tr("Experience & background")} <Arrow />
             </Link>
             <a href={FIVERR_URL} target="_blank" rel="noreferrer">
-              See my Fiverr profile & reviews <Arrow />
+              {tr("See my Fiverr profile & reviews")} <Arrow />
             </a>
           </div>
           <p className="micro">
-            Fiverr reviews describe work completed through my Fiverr profile.
-            Read the original reviews and project context on Fiverr.
+            {tr("Fiverr reviews describe work completed through my Fiverr profile. Read the original reviews and project context on Fiverr.")}
           </p>
           <hr />
-          <h3>Company details</h3>
+          <h3>{tr("Company details")}</h3>
           <dl className="details-list">
-            <dt>Legal name</dt>
+            <dt>{tr("Legal name")}</dt>
             <dd>{business.legal_name}</dd>
-            <dt>Location</dt>
-            <dd>{business.address}</dd>
-            <dt>Email</dt>
+            <dt>{tr("Location")}</dt>
+            <dd>{tr(business.address)}</dd>
+            <dt>{tr("Email")}</dt>
             <dd>
               <a href={`mailto:${business.contact_email}`}>
                 {business.contact_email}
@@ -695,7 +684,7 @@ export function About() {
             </dd>
             {business.registration_number && (
               <>
-                <dt>Registration</dt>
+                <dt>{tr("Registration")}</dt>
                 <dd>{business.registration_number}</dd>
               </>
             )}
@@ -707,7 +696,7 @@ export function About() {
               target="_blank"
               rel="noreferrer"
             >
-              Verify the business registration <Arrow />
+              {tr("Verify the business registration")} <Arrow />
             </a>
           )}
           {business.license_url && business.license_redacted_confirmed && (
@@ -717,33 +706,28 @@ export function About() {
               target="_blank"
               rel="noreferrer"
             >
-              View the redacted business licence <Arrow />
+              {tr("View the redacted business licence")} <Arrow />
             </a>
           )}
           <p>
-            Request company documents before committing to a project. Sensitive
-            personal information is withheld from public copies.
+            {tr("Request company documents before committing to a project. Sensitive personal information is withheld from public copies.")}
           </p>
         </article>
       </div>
       <section className="section two-col">
         <div>
           <h2>
-            Choose a payment route
+            {tr("Choose a payment route")}
             <br />
-            you’re comfortable with.
+            {tr("you’re comfortable with.")}
           </h2>
         </div>
         <div>
           <p>
-            Eligible wallets and cards are processed on Stripe’s checkout. Bank
-            transfer is available when enabled for your order. Prefer an
-            established marketplace? Discuss a separately scoped order through
-            Fiverr, where Fiverr’s terms and fees apply.
+            {tr("Eligible wallets and cards are processed on Stripe’s checkout. Bank transfer is available when enabled for your order. Prefer an established marketplace? Discuss a separately scoped order through Fiverr, where Fiverr’s terms and fees apply.")}
           </p>
           <p>
-            Capistor does not hold escrow. Never pay twice for one order;
-            confirm the payment route before sending funds.
+            {tr("Capistor does not hold escrow. Never pay twice for one order; confirm the payment route before sending funds.")}
           </p>
         </div>
       </section>
@@ -751,6 +735,8 @@ export function About() {
   );
 }
 export function Legal() {
+  const tr=useCopy();
+  const language=useLocale().lang;
   const { kind } = useParams();
   const { business } = useCatalog();
   useEffect(() => {
@@ -770,16 +756,18 @@ export function Legal() {
         : "Customer terms";
   return (
     <div className="page-wrap narrow">
-      <Seo title={title} url={`/legal/${kind}`} />
-      <PageIntro label="CUSTOMER INFORMATION" title={title} />
-      {kind==="privacy" && <p className="panel">The optional AI service selector sends your short idea to Cloudflare Workers AI only when you choose it. Leave out personal and confidential information. You can use the ordinary form instead. Brief drafts stay in this tab for up to an hour before submission.</p>}
+      <Seo title={tr(title)} url={`/legal/${kind}`} />
+      <PageIntro label={tr("CUSTOMER INFORMATION")} title={tr(title)} />
+      {kind==="privacy" && <p className="panel">{tr("The optional AI service selector sends your short idea to Cloudflare Workers AI only when you choose it. Leave out personal and confidential information. You can use the ordinary form instead. Brief drafts stay in this tab for up to an hour before submission.")}</p>}
       {business.legal_approved && value ? (
-        <PolicyText value={value} />
+        <>
+          {language==="ar" && <p className="micro">هذه ترجمة للاطّلاع. يمكنك مراجعة النص الإنجليزي الأصلي أسفل الصفحة.</p>}
+          <PolicyText value={value} />
+          {language==="ar" && <details className="panel"><summary>عرض النص الإنجليزي الأصلي</summary><article dir="ltr" lang="en" style={{whiteSpace:"pre-wrap"}}>{value}</article></details>}
+        </>
       ) : (
         <Notice>
-          These policies are being finalised. Online ordering stays closed until
-          they are published. For a project proposal and applicable terms,
-          contact{" "}
+          {tr("These policies are being finalised. Online ordering stays closed until they are published. For a project proposal and applicable terms, contact")}{" "}
           <a href={`mailto:${business.contact_email}`}>
             {business.contact_email}
           </a>
@@ -790,36 +778,36 @@ export function Legal() {
   );
 }
 function PolicyText({ value }: { value: string }) {
+  const tr=useCopy();
   return (
     <article className="policy-document">
       {value.split(/\n\n+/).map((block, index) => {
         const text = block.trim();
         if (!text) return null;
-        if (index === 0) return <h2 key={index}>{text}</h2>;
+        if (index === 0) return <h2 key={index}>{tr(text)}</h2>;
         if (/^Effective date:/i.test(text))
-          return <p className="policy-date" key={index}>{text}</p>;
+          return <p className="policy-date" key={index}>{tr(text)}</p>;
         if (/^(\d+\.\s+)?[A-Z][A-Z0-9, &/’'-]+$/.test(text) && text.length < 120)
-          return <h3 key={index}>{text}</h3>;
+          return <h3 key={index}>{tr(text)}</h3>;
         const lines = text.split("\n");
         if (lines.every((line) => line.trim().startsWith("•")))
-          return <ul key={index}>{lines.map((line) => <li key={line}>{line.replace(/^\s*•\s*/, "")}</li>)}</ul>;
-        return <p key={index}>{text}</p>;
+          return <ul key={index}>{lines.map((line) => <li key={line}>{tr(line.replace(/^\s*•\s*/, ""))}</li>)}</ul>;
+        return <p key={index}>{tr(text)}</p>;
       })}
     </article>
   );
 }
 export function Work() {
+  const tr=useCopy();
   return (
     <div className="page-wrap">
-      <Seo title="Selected PCB & electronics work" url="/work" />
+      <Seo title={tr("Selected PCB & electronics work")} url="/work" />
       <PageIntro
-        label="SELECTED WORK"
-        title="From a design file to a physical board."
+        label={tr("SELECTED WORK")}
+        title={tr("From a design file to a physical board.")}
       >
         <p>
-          A look at the electronics work shown in Capistor’s portfolio. Explore
-          the engineering background or discuss the requirements for your own
-          project.
+          {tr("A look at the electronics work shown in Capistor’s portfolio. Explore the engineering background or discuss the requirements for your own project.")}
         </p>
       </PageIntro>
       <CaseLinks />
@@ -842,27 +830,25 @@ export function Work() {
           ],
         ].map(([src, title, desc]) => (
           <figure key={src}>
-            <img src={src} alt={title} loading="lazy" />
+            <img src={src} alt={tr(title)} loading="lazy" />
             <figcaption>
-              <h2>{title}</h2>
-              <p>{desc}</p>
+              <h2>{tr(title)}</h2>
+              <p>{tr(desc)}</p>
             </figcaption>
           </figure>
         ))}
       </div>
       <section className="section two-col">
         <h2>
-          Every project has
+          {tr("Every project has")}
           <br />
-          different constraints.
+          {tr("different constraints.")}
         </h2>
         <div>
           <p>
-            Images show examples of past work; they do not imply that every
-            design is certified or ready for your application. We’ll agree on
-            the appropriate review and testing scope for your project.
+            {tr("Images show examples of past work; they do not imply that every design is certified or ready for your application. We’ll agree on the appropriate review and testing scope for your project.")}
           </p>
-          <ButtonLink to="/services">Find the right service</ButtonLink>
+          <ButtonLink to="/services">{tr("Find the right service")}</ButtonLink>
         </div>
       </section>
     </div>

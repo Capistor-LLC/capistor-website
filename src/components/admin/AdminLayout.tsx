@@ -1,3 +1,5 @@
+import {useCopy} from "../../i18n/locale";
+import LanguageSwitch from "../../i18n/Switch";
 import { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/useAuth";
@@ -12,6 +14,7 @@ const navItems = [
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
+  const tr=useCopy();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -29,10 +32,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               to="/admin"
               className="text-black font-futura font-bold tracking-tight"
             >
-              Capistor
-              <span className="text-sexyblue/40 font-normal ml-2">/ admin</span>
+              {tr("Capistor")}
+              <span className="text-sexyblue/40 font-normal ml-2">{tr("/ admin")}</span>
             </Link>
 
+            <LanguageSwitch/>
             <nav className="flex items-center gap-1">
               {navItems.map((item) => (
                 <NavLink
@@ -47,7 +51,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     }`
                   }
                 >
-                  {item.label}
+                  {tr(item.label)}
                 </NavLink>
               ))}
             </nav>
@@ -58,7 +62,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               to="/"
               className="text-sexyblue/50 hover:text-sexyblue font-futura text-sm transition-colors"
             >
-              View site →
+              {tr("View site →")}
             </Link>
             <div className="hidden sm:block w-px h-5 bg-capistor-300/40" />
             <span className="hidden sm:inline text-sexyblue/50 font-fransisco text-sm">
@@ -68,7 +72,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               onClick={handleSignOut}
               className="px-3 py-1.5 rounded-md border border-capistor-300/40 text-sexyblue/70 hover:text-sexyblue hover:border-sexyblue/40 font-futura text-sm transition-colors"
             >
-              Sign out
+              {tr("Sign out")}
             </button>
           </div>
         </div>

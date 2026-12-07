@@ -1,3 +1,4 @@
+import {useCopy,useLocale,localizedPath} from "../i18n/locale";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {forgetSource} from "./attribution";
@@ -16,7 +17,9 @@ const publicPath = (path: string) =>
   !/^\/(portal|admin|login|api|staff|checkout|brief)(\/|$)/.test(path);
 
 export default function Analytics() {
+  const tr=useCopy();
   const location = useLocation();
+  const pagePath=localizedPath(location.pathname,useLocale().lang);
   const [reopened,setReopened]=useState(false);
   const [choice, setChoice] = useState<string | null>(() => {
     try {
@@ -51,7 +54,7 @@ export default function Analytics() {
         send_page_view: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
-        page_location: window.location.origin + location.pathname,
+        page_location: window.location.origin + pagePath,
         page_referrer: "",
       });
       const script = document.createElement("script");
@@ -60,12 +63,12 @@ export default function Analytics() {
       document.head.appendChild(script);
     }
     w.gtag("event", "page_view", {
-      page_location: window.location.origin + location.pathname,
-      page_path: location.pathname,
+      page_location: window.location.origin + pagePath,
+      page_path: pagePath,
       page_title: document.title,
       page_referrer: "",
     });
-  }, [choice, location.pathname]);
+  }, [choice, location.pathname,pagePath]);
   function decide(value: string) {
     try {
       localStorage.setItem("capistor-analytics-consent", value);
@@ -85,13 +88,13 @@ export default function Analytics() {
   }
   if (choice || (!reopened && !publicPath(location.pathname))) return null;
   return (
-    <aside className="consent-banner" aria-label="Analytics preference">
+    <aside className="consent-banner" aria-label={tr("Analytics preference")}>
       <p>
-        Allow optional analytics on Google referrals, browsing and checkout? Your brief, files and payment details stay private.
+        {tr("Allow optional analytics on Google referrals, browsing and checkout? Your brief, files and payment details stay private.")}
       </p>
       <div className="actions">
-        <button onClick={() => decide("granted")}>Allow analytics</button>
-        <button onClick={() => decide("denied")}>No thanks</button>
+        <button onClick={() => decide("granted")}>{tr("Allow analytics")}</button>
+        <button onClick={() => decide("denied")}>{tr("No thanks")}</button>
       </div>
     </aside>
   );
