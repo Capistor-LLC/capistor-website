@@ -15,6 +15,8 @@ import {
   Work,
 } from "./commerce/Public";
 import { Journal, Article } from "./commerce/Journal";
+import { CaseStudy } from "./commerce/CaseStudies";
+import Brief from "./commerce/Brief";
 import Login from "./commerce/Login";
 import { Portal, OrderPage, PrivatePage } from "./commerce/Portal";
 const CVPage = lazy(() => import("./components/pages/cv/page"));
@@ -59,12 +61,14 @@ export default function App({
           >
             <Routes>
               <Route path="/" element={wrap(<Home />)} />
+              <Route path="/brief" element={wrap(<Brief />)} />
               <Route path="/services" element={wrap(<Services />)} />
               <Route path="/services/:slug" element={wrap(<ItemPage />)} />
               <Route path="/shop" element={wrap(<Shop />)} />
               <Route path="/shop/:slug" element={wrap(<ItemPage />)} />
               <Route path="/checkout/:slug" element={wrap(<CheckoutPage />)} />
               <Route path="/work" element={wrap(<Work />)} />
+              <Route path="/work/:slug" element={wrap(<CaseStudy />)} />
               <Route path="/about" element={wrap(<About />)} />
               <Route path="/legal/:kind" element={wrap(<Legal />)} />
               <Route path="/journal" element={wrap(<Journal />)} />

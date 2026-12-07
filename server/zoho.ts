@@ -3,9 +3,13 @@ import {paymentMode} from "./environment.js";
 
 export const mailbox = "shoaib@capistortechnologies.com";
 export const sender = "Shoaib Mustafa <"+mailbox+">";
+function activeCredential() {
+  return process.env.ZOHO_CPAAS_PENDING === "true" ? undefined : process.env.ZOHO_CPAAS_SMTP_PASSWORD;
+}
 export function emailReadiness() {
   return {
-    configured: !!process.env.ZOHO_SMTP_PASSWORD,
+    configured: !!(activeCredential() || process.env.ZOHO_SMTP_PASSWORD),
+    transactional: !!activeCredential(),
     sendingEnabled: paymentMode()==="live" || process.env.ALLOW_SANDBOX_EMAIL==="true",
   };
 }
@@ -25,13 +29,15 @@ export async function sendZoho(id:string, message:{subject:string; text:string; 
   }
 }
 
-export async function connectZoho() {
-  const password = process.env.ZOHO_SMTP_PASSWORD;
+export async function connectZoho(checkCandidate = false) {
+  const transactional = checkCandidate ? process.env.ZOHO_CPAAS_SMTP_PASSWORD : activeCredential();
+  if (checkCandidate && !transactional) throw new ConnectionFailure();
+  const password = transactional || process.env.ZOHO_SMTP_PASSWORD;
   if (!password || !emailReadiness().sendingEnabled) throw new ConnectionFailure();
   const { WorkerMailer,LogLevel } = await import("worker-mailer");
   return WorkerMailer.connect({
-    host:"smtp.zoho.com",port:465,secure:true,name:"capistortechnologies.com",
-    credentials:{username:mailbox,password}, authType:["login","plain"],
+    host:transactional ? "smtp.zeptomail.com" : "smtp.zoho.com",port:465,secure:true,name:"capistortechnologies.com",
+    credentials:{username:transactional ? "emailapikey" : mailbox,password}, authType:["login","plain"],
     socketTimeoutMs:10000,responseTimeoutMs:12000,logLevel:LogLevel.NONE,
   }).catch(()=>{ throw new ConnectionFailure(); });
 }

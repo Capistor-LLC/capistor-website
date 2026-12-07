@@ -30,3 +30,16 @@ describe('Zoho Mail safeguards',()=>{
     }));
   });
 });
+
+it('selects Zoho transactional SMTP over the legacy mailbox without retrying another sender',async()=>{
+  vi.stubEnv('STRIPE_MODE','test');
+  vi.stubEnv('ALLOW_SANDBOX_EMAIL','true');
+  vi.stubEnv('ZOHO_SMTP_PASSWORD','old');
+  vi.stubEnv('ZOHO_CPAAS_SMTP_PASSWORD','candidate');
+  vi.mocked(WorkerMailer.connect).mockRejectedValue(new Error('credential'));
+  await expect(sendZoho(id,message)).rejects.toEqual(new ConnectionFailure());
+  expect(WorkerMailer.connect).toHaveBeenCalledTimes(1);
+  expect(WorkerMailer.connect).toHaveBeenCalledWith(expect.objectContaining({
+    host:'smtp.zeptomail.com',port:465,secure:true,credentials:{username:'emailapikey',password:'candidate'},
+  }));
+});

@@ -141,12 +141,18 @@ export async function projectSummaries(ctx:Context, orders:Order[], staff:boolea
   const active=orders.filter(projectOrder);
   const events=await rowsForIds(active.map(o=>o.id), ids=>allRows((from,to)=>ctx.db.from("order_events")
     .select("id,order_id,actor_id,kind,created_at,title,detail,findings,outcome").in("order_id",ids)
-    .in("kind",staff ? ["project_plan","checkpoint","checkpoint_feedback","message"] : ["message","update","checkpoint","project_meeting"])
+    .in("kind",staff ? ["project_plan","checkpoint","checkpoint_feedback","message"] : ["message","update","checkpoint","project_meeting","project_plan"])
     .order("created_at").order("id").range(from,to)));
+  const reviewMail=staff && ["owner","admin"].includes(ctx.role||"");
+  const drafts=reviewMail ? events.filter(e=>e.kind==="checkpoint").map(e=>e.id) : [];
+  const queued=new Set((await rowsForIds(drafts,ids=>allRows((from,to)=>ctx.db.from("notification_outbox")
+    .select("id").in("id",ids).order("id").range(from,to)))).map(row=>row.id));
   for(const order of active){
     const rows=events.filter(e=>e.order_id===order.id);
-    const incoming=rows.filter(e=>staff ? e.actor_id===order.client_id : e.actor_id!==order.client_id);
+    if(reviewMail) order.drafts=rows.filter(e=>e.kind==="checkpoint" && !queued.has(e.id)).length;
+    const incoming=rows.filter(e=>e.kind!=="project_plan" && (staff ? e.actor_id===order.client_id : e.actor_id!==order.client_id));
     order.lastIncoming=incoming.at(-1)?.id;
+    if(!staff && order.status!=="completed")order.nextStep=readPlan(rows).remaining[0];
     if(staff && order.status!=="completed" && ["owner","admin","engineer"].includes(ctx.role||"")){
       const plan=readPlan(rows);
       order.needsPlan=!plan.revision;

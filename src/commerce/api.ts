@@ -1,3 +1,4 @@
+import {searchSource} from "./attribution";
 import { supabase } from "../lib/supabase";
 export async function api<T>(
   action: string,
@@ -45,13 +46,14 @@ export async function trackJourney(
       anonymous_id = crypto.randomUUID();
       localStorage.setItem("capistor-anonymous-id", anonymous_id);
     }
+    const source = searchSource();
     await api("track", {
       consent: true,
       anonymous_id,
       event_type,
       path: window.location.pathname,
       item_id: item_id || null,
-      metadata,
+      metadata:source ? {...metadata,search_source:source} : metadata,
     });
   } catch {
     /* Optional analytics must never interrupt the customer journey. */

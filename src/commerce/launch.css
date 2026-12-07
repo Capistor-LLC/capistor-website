@@ -1,0 +1,75 @@
+.commerce .mobile-projects,.commerce .service-action{display:none}
+.commerce :focus-visible{outline:3px solid #245bd6;outline-offset:4px}
+.commerce .hero-full-bleed {min-height:clamp(530px,43vw,690px);padding:clamp(36px,4.6vw,72px);gap:0}
+.commerce .hero-full-bleed .hero-copy{width:min(48%,550px);padding:clamp(24px,2.6vw,40px);background:linear-gradient(120deg,#f9fbffca,#f0f5ffc2 54%,#edf3ff86);backdrop-filter:blur(6px) saturate(130%)}
+.commerce .hero-full-bleed h1{font-size:clamp(40px,4vw,58px);line-height:1.06;margin:0 0 18px;letter-spacing:-.052em;text-wrap:pretty}
+.commerce .hero-full-bleed h1 em{color:#183f9b}
+.commerce .hero-full-bleed .hero-description{margin:0;line-height:1.55;color:#14243d}
+.commerce .hero-copy .actions{margin:24px 0 12px;gap:16px;align-items:center}
+.commerce .button{min-height:48px}
+.commerce .quick-finder{border-top:1px solid #14243d33;padding-top:8px}
+.commerce .quick-finder summary{cursor:pointer;font-weight:650;font-size:15px;padding:7px 0}
+.commerce .quick-finder[open]{background:#f6f8fcf0;padding:12px 16px;border-radius:12px}
+.commerce .quick-finder .service-finder{margin:10px 0 0}
+.commerce .proof-band,.commerce .prototype-band{display:flex;gap:clamp(20px,5vw,80px);align-items:center;justify-content:space-between;background:#fff;padding:26px max(5%,calc((100% - 1250px)/2));border-bottom:1px solid var(--line);font-size:15px}
+.commerce .proof-band>a{display:flex;align-items:center;gap:15px;flex-shrink:0}
+.commerce .proof-band img{border-radius:50%;height:60px;width:60px;object-fit:cover}
+.commerce .proof-band blockquote{margin:0;font-size:17px;font-weight:600}
+.commerce .proof-band div a{color:var(--accent);font-size:14px;text-decoration:underline}
+.commerce .section{padding-block:clamp(40px,5vw,76px)}
+.commerce .section-heading h2{font-size:clamp(28px,3vw,38px)}
+.commerce .section-heading{margin-bottom:28px}
+.commerce .service-plan h3,.commerce .prototype-band h3{font-size:22px}
+.commerce .service-plan .eyebrow,.commerce .micro{font-size:14px;line-height:1.55}
+.commerce .prototype-band{gap:18px;margin:20px auto 0;padding:24px;border:1px solid var(--line);border-radius:16px;background:#eaf0fc}
+.commerce .prototype-band p{margin:.3rem 0 0}
+.commerce .slot-preview,.commerce .brief-result{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:16px 20px;margin:12px 0}
+.commerce .slot-preview ul,.commerce .brief-result ol{margin:10px 0;padding-left:22px;list-style:decimal}
+.commerce .slot-preview p,.commerce .brief-result p{font-size:15px;margin:4px 0}
+.commerce .slot-preview a{text-decoration:underline}
+.commerce .consent-banner{border-radius:12px;max-width:355px;padding:15px 18px}
+.commerce .consent-banner p{font-size:14px;line-height:1.4;margin:0}
+.commerce .consent-banner .actions{margin-top:8px;gap:10px}
+.commerce .consent-banner button{border-radius:6px;min-height:42px}
+.commerce .client-review-grid{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:min(87%,365px);overflow-x:auto;scroll-snap-type:x mandatory;gap:18px;padding-bottom:18px}
+.commerce .client-review{scroll-snap-align:start}
+.commerce .client-review-media{max-height:160px}
+.commerce .client-testimonials{scroll-margin-top:80px}
+.commerce .project-story-grid img{max-height:280px;object-fit:contain}
+.commerce .case-photo{width:100%;border-radius:16px;display:block;margin:16px 0 24px}
+.commerce .today-line{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--line)}
+.commerce .today-line strong{color:var(--accent);min-width:140px}
+.commerce .today-line.urgent strong{color:#a13625}
+.commerce .today-line span:last-child{margin-left:auto}
+.commerce .today-line:hover{background:var(--accent-soft)}
+.commerce .today-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 20px}
+.commerce .today-title h2{margin:0}
+.commerce .order-search{width:min(100%,420px);padding:12px 16px;border:1px solid #b8c6db;border-radius:8px;margin-bottom:16px}
+@media(max-width:960px){.commerce .hero-full-bleed .hero-copy{width:min(100%,460px)}}
+@media(max-width:760px){
+ .commerce .mobile-projects{display:inline-flex;margin-left:auto;margin-right:12px;font-weight:700;font-size:14px;align-items:center;min-height:44px}
+ .commerce .site-header{gap:4px;padding-inline:4%}
+ .commerce .hero-full-bleed{display:flex;flex-direction:column;align-items:stretch;padding:0;min-height:0;background:var(--paper)}
+ .commerce .hero-full-bleed .hero-backdrop{position:static;z-index:auto;width:100%;height:clamp(216px,61vw,278px);object-fit:cover;object-position:52% 53%}
+ .commerce .hero-full-bleed .hero-copy{background:var(--paper);width:100%;border-radius:0;box-shadow:none;padding:22px 5% 16px;backdrop-filter:none}
+ .commerce .hero-full-bleed h1{font-size:clamp(32px,8.8vw,38px);margin-bottom:12px}
+ .commerce .hero-copy .actions{margin:16px 0 10px;gap:10px 16px}
+ .commerce .hero-copy .actions .text-link{font-size:14px}
+ .commerce .proof-band,.commerce .prototype-band{flex-direction:column;align-items:flex-start;gap:16px}
+ .commerce .project-story-grid{grid-template-columns:1fr}
+ .commerce .project-story-grid li{display:grid;grid-template-columns:24% 1fr;gap:6px 16px}
+ .commerce .project-story-grid img{grid-row:span 2}
+ .commerce .project-story-grid h3{margin:0;font-size:19px}
+ .commerce .project-story-grid p{font-size:15px}
+ .commerce .service-action{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0 22px}
+ .commerce .service-action .button{flex:1}
+ .commerce .consent-banner{inset:auto 10px 10px;max-width:none;margin:0;padding:12px 14px}
+ .commerce .today-line span:last-child{margin-left:0}
+ .commerce .today-line{display:grid}
+}
+@media(max-width:380px){.commerce .wordmark{font-size:21px}.commerce .mobile-projects{font-size:13px;margin-right:5px}.commerce .menu-toggle{padding:5px 8px}}
+
+
+.commerce .review-controls{display:flex;gap:10px;margin-bottom:14px}
+.commerce .review-controls button{border-radius:50%;background:#fff;border:1px solid var(--line);width:44px;height:44px;cursor:pointer;font-size:22px}
+.commerce .review-controls button:hover{background:#eaf0fc}

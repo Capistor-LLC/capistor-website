@@ -1,3 +1,7 @@
+import { prototypeSlug } from "./prototype";
+import { Availability, BriefInput } from "./Brief";
+import {clearBrief} from "./draft";
+import { CaseLinks } from "./CaseStudies";
 import ServiceFinder from "./ServiceFinder";
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -9,19 +13,19 @@ import { FIVERR_URL } from "./catalog";
 import { api, trackJourney } from "./api";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 
-function ServiceComparison() {
+function ServiceComparison({featured=false}:{featured?:boolean}) {
   const { items, available } = useCatalog();
   return (
     <div className="service-comparison">
-      {items.filter((item) => item.kind === "service").map((item) => (
-        <article className="service-plan" key={item.id}>
+      {items.filter((item) => item.kind === "service" && (!featured || ["custom-pcb-design","hardware-idea-review","pcb-pre-order-review"].includes(item.slug))).map((item) => (
+        <article className="service-plan" key={item.slug}>
           <header>
             <p className="eyebrow">{item.category.replace(/^\d+ \/ /, "")}</p>
             <h3>{item.title}</h3>
           </header>
           <p className="service-plan-price">
-            <small>{item.requires_quote ? "Starting from" : available ? "Fixed price" : "Guide price"}</small>
-            <strong>{money(item.price_minor, item.currency)}</strong>
+            <small>{item.slug===prototypeSlug ? "Project pricing" : item.requires_quote ? "Starting from" : available ? "Fixed price" : "Guide price"}</small>
+            <strong>{item.slug===prototypeSlug ? "By quote" : money(item.price_minor, item.currency)}</strong>
           </p>
           <p>{item.summary}</p>
           <ul aria-label="Deliverables">
@@ -60,13 +64,24 @@ const clientReviews: {
 ];
 
 function ClientTestimonials() {
+  const reviews = useRef<HTMLDivElement>(null);
+  function step(direction:number) {
+    const el=reviews.current;
+    if(!el || el.children.length<2)return;
+    const distance=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left;
+    el.scrollBy({left:distance*direction,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
   return (
     <section className="section client-testimonials" id="testimonials" aria-labelledby="testimonials-title">
       <div className="section-heading">
         <h2 id="testimonials-title">Client testimonials</h2>
         <a className="text-link" href={FIVERR_URL} target="_blank" rel="noreferrer">Read the original reviews <Arrow /></a>
       </div>
-      <div className="client-review-grid">
+      <div className="review-controls">
+        <button aria-label="Previous review" onClick={()=>step(-1)}>←</button>
+        <button aria-label="Next review" onClick={()=>step(1)}>→</button>
+      </div>
+      <div className="client-review-grid" ref={reviews}>
         {clientReviews.map((review) => (
           <article className="client-review" key={review.project}>
             <div className="client-review-media">
@@ -92,23 +107,28 @@ export function Home() {
   return (
     <>
       <Seo
-        title="PCB design, hardware reviews & consultation"
+        title="Custom PCB design & electronics prototypes in Dubai"
         url="/"
         description="Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai."
         image="/redesign/race-timing-board-angle.webp"
       />
       <section className="hero hero-full-bleed">
-        <img className="hero-backdrop" src="/redesign/race-timing-board-angle.webp" alt="" fetchPriority="high" />
+        <img className="hero-backdrop" src="/redesign/race-timing-board-angle.webp" alt="" {...{fetchpriority:"high"}} />
         <div className="hero-copy">
-          <h1>From idea to <em>hardware.</em></h1>
-          <p className="hero-description">PCB design, engineering reviews and prototype development.</p>
-          <ServiceFinder />
+          <h1>Custom PCB design <em>and electronics prototypes</em></h1>
+          <p className="hero-description">Work directly with Shoaib in Dubai, from a first sketch to a working board.</p>
+          <div className="actions"><ButtonLink to="/brief">Describe my project</ButtonLink><a className="text-link" href="#start-here">Compare services ↓</a></div>
+          <details className="quick-finder"><summary>Help me choose a service</summary><ServiceFinder /></details>
         </div>
       </section>
+      <section className="proof-band" aria-label="Engineer and client review">
+        <Link to="/cv"><img src="/cv_assets/my_picture.png" alt="" width="60" height="60" /><span><strong>Shoaib Mustafa</strong><br/>Hardware engineer · Dubai</span></Link>
+        <div><blockquote>“{clientReviews[0].quote}”</blockquote><a href="#testimonials">US client · 5/5 · See more reviews</a></div>
+      </section>
       <section className="section" id="start-here">
-        <div className="section-heading"><h2>Compare services</h2></div>
-        <ServiceComparison />
-        <Link className="text-link starting-shop" to="/shop">Browse digital designs <Arrow /></Link>
+        <div className="section-heading"><h2>Compare services</h2><Link className="text-link" to="/services">All engineering services →</Link></div>
+        <ServiceComparison featured />
+        <div className="prototype-band"><div><h3>Need a complete working prototype?</h3><p>Plan the electronics, firmware, enclosure and testing together.</p></div><ButtonLink to={"/services/"+prototypeSlug}>Explore prototype development</ButtonLink></div>
       </section>
       <section className="section project-story" aria-labelledby="project-story-title">
         <div className="section-heading"><h2 id="project-story-title">How a hardware project unfolds</h2></div>
@@ -137,66 +157,10 @@ export function Home() {
         <Link className="text-link" to="/legal/refunds">Read the guarantee <Arrow /></Link>
       </section>
       <ClientTestimonials />
-      <section className="section founder-strip">
-        <img
-          src="/cv_assets/my_picture.png"
-          alt="Shoaib Mustafa, the engineer behind Capistor"
-          loading="lazy"
-        />
-        <div>
-          <p className="eyebrow">A PERSON BEHIND THE CIRCUITS</p>
-          <h2>Hi, I’m Shoaib.</h2>
-          <p>
-            I’m the engineer behind Capistor. I work with people turning ideas
-            into electronic products—and people who need a careful second look
-            at a design.
-          </p>
-          <div className="text-links">
-            <Link to="/about">
-              Meet your engineer <Arrow />
-            </Link>
-            <a href={FIVERR_URL} target="_blank" rel="noreferrer">
-              Read my Fiverr reviews <Arrow />
-            </a>
-          </div>
-        </div>
-      </section>
-      <section className="shop-teaser">
-        <div>
-          <p className="eyebrow">THE DIGITAL WORKBENCH</p>
-          <h2>
-            Useful files.
-            <br />
-            Yours to build with.
-          </h2>
-          <p>
-            PCB designs, CAD files and printable objects. Each release will
-            spell out exactly what’s included, which tools you need and how you
-            may use it.
-          </p>
-          <ButtonLink to="/shop">Explore the digital shop</ButtonLink>
-        </div>
-        <div className="blueprint" aria-hidden="true">
-          <div className="blueprint-board">
-            <i />
-            <i />
-            <i />
-            <i />
-            <span>
-              DESIGN
-              <br />
-              BUILD
-              <br />
-              REPEAT.
-            </span>
-          </div>
-          <small>DESIGN FILES / CLEAR LICENCES / VERSIONED RELEASES</small>
-        </div>
-      </section>
       <section className="section">
         <div className="section-heading">
           <div>
-            <h2>Get ready for your project</h2>
+            <h2>Ready to discuss your design?</h2><ButtonLink to="/brief">Describe my project</ButtonLink>
             <p>Our guides help you write a useful brief, prepare PCB files for review and know what to expect before fabrication.</p>
           </div>
           <Link className="text-link" to="/journal">Read the project guides <Arrow /></Link>
@@ -281,11 +245,10 @@ export function Shop() {
       />
       <PageIntro
         label="THE DIGITAL WORKBENCH"
-        title="Good files. Clear possibilities."
+        title="Digital design library"
       >
         <p>
-          Downloadable designs with a clear file list, version, compatibility
-          notes and licence. Know what you can build before you buy.
+          {products.some(i=>i.checkout_enabled) ? "Check the file list, version, compatibility and licence for each design." : "Browse project previews. These designs are not yet available for download."}
         </p>
       </PageIntro>
       {products.length ? (
@@ -310,7 +273,7 @@ export function Shop() {
               </p>
               <h2>{i.title}</h2>
               <p>{i.summary}</p>
-              <div className="product-price-row"><strong>{money(i.price_minor, i.currency)}</strong><span>View design</span></div>
+              <div className="product-price-row"><strong>{i.checkout_enabled ? money(i.price_minor, i.currency) : "Preview only"}</strong><span>View design</span></div>
             </Link>
           ))}
         </div>
@@ -337,6 +300,8 @@ export function Shop() {
   );
 }
 const serviceExamples: Record<string, { image?: string; caption: string; outcome?: string }> = {
+  "custom-pcb-design": {image:"/redesign/race-timing-board-angle.webp",caption:"Race timing PCB · design render",outcome:"Agree on the board requirements, layout files and manufacturing handoff before work begins."},
+  [prototypeSlug]:{caption:"Restaurant call pager · exploded assembly render"},
   "hardware-idea-review": {
     image: "/cv_assets/incubator_PCB_Product_pcb_i_made_while_freelancing.png",
     caption: "Example project: incubator controller PCB.",
@@ -373,6 +338,7 @@ export function ItemPage() {
       <Seo
         title={item.title}
         description={item.summary}
+        image={item.image_url || serviceExamples[item.slug]?.image}
         url={`/${item.kind === "service" ? "services" : "shop"}/${item.slug}`}
       />
       <Link
@@ -386,6 +352,11 @@ export function ItemPage() {
           <p className="eyebrow">{item.category}</p>
           <h1>{item.title}</h1>
           <p className="large-copy">{item.summary}</p>
+          {item.kind==="service" && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) &&
+            <div className="service-action"><strong>{item.slug===prototypeSlug?"Priced by proposal":(item.requires_quote?"From ":"")+money(item.price_minor,item.currency)}</strong>
+              <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?"Request a quote":"Continue to checkout"}</ButtonLink>
+            </div>}
+          {item.booking_required && <Availability />}
           {(item.image_url || serviceExamples[item.slug]) && (
             <figure className="service-example">
               <img className="item-image" src={item.image_url || serviceExamples[item.slug]?.image} alt={serviceExamples[item.slug]?.caption || item.title} />
@@ -413,8 +384,7 @@ export function ItemPage() {
               <h2>Book without back-and-forth</h2>
               <p>
                 Create the order, pay securely, then choose an available call
-                time in your workspace. The appointment, joining link and
-                reminders stay with the order record.
+                time in your workspace. Your workspace includes a joining link and a calendar download.
               </p>
             </section>
           ) : (
@@ -431,17 +401,17 @@ export function ItemPage() {
         </article>
         <aside className="order-card">
           <p className="eyebrow">
-            {item.requires_quote
+            {item.kind==="digital" && !item.checkout_enabled ? "DESIGN LIBRARY" : item.slug===prototypeSlug?"CUSTOM PROJECT":item.requires_quote
               ? "STARTING FROM"
               : available
                 ? item.kind === "digital" ? "DIGITAL DOWNLOAD" : "YOUR SERVICE"
                 : "GUIDE PRICE"}
           </p>
           <div className="big-price">
-            {money(item.price_minor, item.currency)}
+            {item.kind==="digital" && !item.checkout_enabled ? "Preview only" : item.slug===prototypeSlug?"By quote":money(item.price_minor, item.currency)}
           </div>
           <p className="price-note">
-            {item.requires_quote ? "Final scope and price are agreed before payment." : item.tax_mode === "automatic"
+            {item.kind==="digital" && !item.checkout_enabled ? "No downloads or payments are available for this preview." : item.requires_quote ? "Final scope and price are agreed before payment." : item.tax_mode === "automatic"
               ? "Includes applicable tax, calculated at checkout."
               : item.tax_bps
                 ? `Plus ${item.tax_bps / 100}% tax · total ${money(item.price_minor + Math.round((item.price_minor * item.tax_bps) / 10000), item.currency)}`
@@ -510,20 +480,20 @@ export function CheckoutPage() {
   const { items, available, business, loading } = useCatalog();
   const item = items.find((entry) => entry.slug === slug);
   return <div className="page-wrap">
-    <PageIntro label={item?.requires_quote ? "QUOTE REQUEST" : "CHECKOUT"} title={item?.requires_quote ? "Tell us about your project" : "Review your order"}><p>Review your order and provide your details. You can review the terms before payment.</p></PageIntro>
+    <PageIntro label={item?.requires_quote ? "QUOTE REQUEST" : "CHECKOUT"} title={item?.requires_quote ? "Tell us about your project" : "Review your order"}><p>{item?.requires_quote?"Describe the work first. You won’t be charged for requesting a quote.":"Check the details and review the terms before payment."}</p></PageIntro>
     <ol className="checkout-steps" aria-label="Checkout progress">
-      <li aria-current="step">Your details</li>
+      <li aria-current="step">{item?.requires_quote?"Project brief":"Your details"}</li>
       <li>{item?.kind === "digital" ? "Licence & policies" : "Agreements"}</li>
       <li>Payment</li><li>{item?.kind === "digital" ? "Downloads" : "Project or booking"}</li>
     </ol>
     {loading ? <p role="status">Loading your order…</p> : item && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) ?
       <div className="checkout-layout">
-        <section className="checkout-form-panel"><h2>Your contact details</h2><p>Your account keeps your purchase, files and updates together.</p><OrderForm item={item} /></section>
+        <section className="checkout-form-panel"><h2>{item.kind==="service"?"Your project":"Your contact details"}</h2><OrderForm key={item.slug} item={item} /></section>
         <aside className="order-card checkout-summary" aria-label="Order summary">
           {item.image_url && <img src={item.image_url} alt={item.title} />}
-          <p className="eyebrow">ORDER SUMMARY</p><h2>{item.title}</h2>
-          <div className="big-price">{money(item.price_minor, item.currency)}</div>
-          <p className="price-note">{item.requires_quote ? "Starting price. Your final quote is agreed before payment." : item.tax_mode === "automatic" ? "Includes applicable tax, calculated at checkout." : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : "No additional tax is added."}</p>
+          <p className="eyebrow">{item.requires_quote?"QUOTE REQUEST":"ORDER SUMMARY"}</p><h2>{item.title}</h2>
+          <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? "Preview only" : item.slug===prototypeSlug?"By quote":money(item.price_minor, item.currency)}</div>
+          <p className="price-note">{item.slug===prototypeSlug ? "Scope, price and timing are agreed in your proposal." : item.requires_quote ? "Starting price. Your final quote is agreed before payment." : item.tax_mode === "automatic" ? "Includes applicable tax, calculated at checkout." : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : "No additional tax is added."}</p>
           <div className="order-trust"><span>{item.kind === "digital" ? "Files unlock after payment verification" : "Scope and terms reviewed before payment"}</span><span>Order history in your account</span></div>
           <Link className="text-link" to={`/${item.kind === "digital" ? "shop" : "services"}/${item.slug}`}>Review full details</Link>
         </aside>
@@ -536,15 +506,12 @@ function OrderForm({ item }: { item: ShopItem }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requestKey] = useState(() => crypto.randomUUID());
-  const completed = useRef(false);
+  const started = useRef(false);
   useEffect(() => {
-    if (user) void trackJourney("checkout_start", item.id, { kind: item.kind });
-    return () => {
-      if (user && !completed.current)
-        void trackJourney("checkout_abandoned", item.id, {
-          stage: "order_details",
-        });
-    };
+    if (!started.current && user) {
+      started.current = true;
+      void trackJourney("checkout_start", item.id, { kind: item.kind });
+    }
   }, [item.id, item.kind, user]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -552,9 +519,9 @@ function OrderForm({ item }: { item: ShopItem }) {
     setError("");
     const f = new FormData(e.currentTarget);
     try {
-      void trackJourney("checkout_details", item.id, { kind: item.kind });
       const r = await api<{ id: string }>("create-order", {
         item_id: item.id,
+        prototype: item.slug===prototypeSlug,
         request_key: requestKey,
         client_name: f.get("name"),
         company: f.get("company") || "",
@@ -566,7 +533,8 @@ function OrderForm({ item }: { item: ShopItem }) {
         accept_license:
           item.kind === "digital" ? f.get("license") === "on" : false,
       });
-      completed.current = true;
+      void trackJourney("checkout_details", item.id, { kind: item.kind, service:item.slug, action:"request_saved", order:r.id });
+      clearBrief(item.slug);
       navigate(`/portal/orders/${r.id}?tab=${item.kind === "digital" || item.agreement_required === false ? "payment" : "agreements"}`);
     } catch (e) {
       setError((e as Error).message);
@@ -577,14 +545,18 @@ function OrderForm({ item }: { item: ShopItem }) {
   if (loading) return <p>Checking your account…</p>;
   if (!user)
     return (
+      <div className="stack-form">
+      {item.kind==="service" && <BriefInput slug={item.slug} />}
+      <p>Sign in to save this request to your private workspace and review the terms.</p>
       <ButtonLink
         to={`/login?next=${encodeURIComponent(`/checkout/${item.slug}`)}`}
       >
-        Sign in to start
-      </ButtonLink>
+        Sign in to continue
+      </ButtonLink></div>
     );
   return (
     <form onSubmit={submit} className="stack-form">
+      {item.kind==="service" && <BriefInput slug={item.slug} />}
       <label>
         Your full name
         <input name="name" required maxLength={150} autoComplete="name" />
@@ -617,12 +589,7 @@ function OrderForm({ item }: { item: ShopItem }) {
           urgent order updates.
         </span>
       </label>
-      <label>
-        {item.kind === "digital"
-          ? "Intended use"
-          : "Non-confidential project brief"}
-        <textarea name="brief" required maxLength={10000} />
-      </label>
+      {item.kind==="digital" && <label>Intended use<textarea name="brief" required maxLength={10000} /></label>}
       <label className="checkbox">
         <input type="checkbox" name="terms" required />
         <span>
@@ -805,6 +772,7 @@ export function Legal() {
     <div className="page-wrap narrow">
       <Seo title={title} url={`/legal/${kind}`} />
       <PageIntro label="CUSTOMER INFORMATION" title={title} />
+      {kind==="privacy" && <p className="panel">The optional AI service selector sends your short idea to Cloudflare Workers AI only when you choose it. Leave out personal and confidential information. You can use the ordinary form instead. Brief drafts stay in this tab for up to an hour before submission.</p>}
       {business.legal_approved && value ? (
         <PolicyText value={value} />
       ) : (
@@ -854,6 +822,7 @@ export function Work() {
           project.
         </p>
       </PageIntro>
+      <CaseLinks />
       <div className="work-grid">
         {[
           [

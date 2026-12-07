@@ -1,3 +1,4 @@
+import { suggest } from "../server/intake.ts";
 import { createServer } from 'node:http';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import handler from '../server/handler.ts';
@@ -25,11 +26,13 @@ export default {
       return Response.redirect(url.toString(), 308);
     }
     let response;
-    if (url.pathname === '/api/commerce') {
+    if (url.pathname === '/api/brief') {
+      response = await suggest(request, env.AI, env.APP_ORIGIN);
+    } else if (url.pathname === '/api/commerce') {
       response = await handleAsNodeRequest(8080, request);
     } else if (url.pathname.startsWith('/api/')) {
       response = new Response('Not found', {status: 404});
-    } else if (redirects[url.pathname]) {
+    } else if (Object.hasOwn(redirects,url.pathname)) {
       response = new Response(null, {status: 308, headers: {Location: redirects[url.pathname] + url.search}});
     } else if (!['GET', 'HEAD'].includes(request.method)) {
       response = new Response('Method not allowed', {status: 405, headers: {Allow: 'GET, HEAD'}});
@@ -37,13 +40,31 @@ export default {
       response = await env.ASSETS.fetch(request);
       // Preserve browser routes, but do not return HTML for missing asset files.
       if (response.status === 404 && !url.pathname.split('/').pop().includes('.')) {
+        const path=url.pathname.replace(/\/$/,"");
+        const dynamic=/^\/(portal|admin)(\/|$)|^\/(login|staff|brief)$|^\/checkout\/[a-z0-9-]+$/.test(path);
+        let valid=dynamic;
+        // Support newly published catalogue and CMS entries between static builds.
+        const match=path.match(/^\/(shop|services|blog)\/([a-z0-9-]{1,120})$/);
+        if (match) {
+          try{
+            const [,section,slug]=match;
+            const query=section==="blog" ? database().from("blog_posts").select("id").eq("is_published",true)
+              : database().from("shop_items").select("id").eq("kind",section==="shop"?"digital":"service").eq("published",true);
+            const {data,error}=await query.eq("slug",slug).maybeSingle();
+            valid=!!data || !!error;
+          }catch{valid=true}
+        }
         url.pathname = '/app';
         response = await env.ASSETS.fetch(new Request(url, request));
+        if (!valid) {
+          response = new Response(response.body,{status:404,headers:response.headers});
+          response.headers.set("X-Robots-Tag","noindex");
+        }
       }
     }
     const result = new Response(response.body, response);
     for (const [key, value] of Object.entries(securityHeaders)) result.headers.set(key, value);
-    if (/^\/(api|portal|admin|staff|login|checkout)(\/|$)/.test(new URL(request.url).pathname)) {
+    if (/^\/(api|portal|admin|staff|login|checkout|brief|app)(\/|$)/.test(new URL(request.url).pathname)) {
       result.headers.set('Cache-Control', 'private, no-store');
       result.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }

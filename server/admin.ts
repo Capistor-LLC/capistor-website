@@ -1,3 +1,4 @@
+import { canManageOrders } from "./access.js";
 import { projectSummaries } from "./checkpoints.js";
 import { z } from "zod";
 import type { Context } from "./auth.js";
@@ -21,11 +22,11 @@ export async function adminData(ctx: Context) {
   administrator(ctx);
   const [items, orders, settings, templates] = await Promise.all([
     ctx.db.from("shop_items").select("*").order("created_at"),
-    ctx.db
+    canManageOrders(ctx) ? ctx.db
       .from("client_orders")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(200) : { data: [], error: null },
     ctx.db.from("business_settings").select("*").eq("id", true).single(),
     ctx.db.from("legal_templates").select("*"),
   ]);

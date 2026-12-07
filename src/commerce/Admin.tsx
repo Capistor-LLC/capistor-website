@@ -1,4 +1,5 @@
 import {useAuth} from "../lib/useAuth";
+import { Today } from "./Today";
 import { ProjectAlert } from "./ProjectTools";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -59,7 +60,10 @@ export default function CommerceAdmin() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = useState("today");
+  const [search,setSearch]=useState("");
+  const [orderFilter,setOrderFilter]=useState("all");
+  const [page,setPage]=useState(0);
   const [selected, setSelected] = useState<ShopItem | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [tax, setTax] = useState<Tax | null>(null);
@@ -67,7 +71,7 @@ export default function CommerceAdmin() {
     const loaded = await api<AdminData>("admin");
     setData(loaded);
     if (loaded.role === "editor") setTab("products");
-    else if (loaded.role === "support") setTab("orders");
+
   }, []);
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -119,6 +123,16 @@ export default function CommerceAdmin() {
         )}
       </div>
     );
+  const filtered = data.orders.filter(o=>{
+    if(orderFilter==="active" && ["completed","cancelled"].includes(o.status))return false;
+    if(orderFilter==="quotes" && !["received","scoping"].includes(o.status))return false;
+    if(orderFilter==="paid" && o.payment_status!=="paid")return false;
+    if(orderFilter==="pending" && o.payment_status!=="pending")return false;
+    if(orderFilter==="closed" && !["completed","cancelled"].includes(o.status))return false;
+    return [o.client_name,o.reference,o.company,o.item_snapshot.title,o.status].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  });
+  const lastPage=Math.max(0,Math.ceil(filtered.length/20)-1);
+  const currentPage=Math.min(page,lastPage);
   const allowedTabs =
     data.role === "editor"
       ? ["products"]
@@ -182,7 +196,7 @@ export default function CommerceAdmin() {
         </div>
       </header>
       <div className="tabs" role="tablist" aria-label="Business sections">
-        {allowedTabs.map(
+        {(data.role==="editor" ? allowedTabs : ["today",...allowedTabs]).map(
           (t) => (
             <button
               key={t}
@@ -197,6 +211,7 @@ export default function CommerceAdmin() {
       </div>
       {error && <Notice error>{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
+      {tab==="today" && data.role!=="editor" && <Today orders={data.orders} user={user?.id} mail={allowedTabs.includes("notifications")} reload={load} show={setTab} />}
       {tab === "notifications" && <NotificationQueue />}
       {tab === "orders" && (
         <>
@@ -204,9 +219,20 @@ export default function CommerceAdmin() {
             Latest 200 orders. Open an order to issue agreements, publish
             updates, review files, and reconcile bank payments.
           </p>
+          <input className="order-search" type="search" aria-label="Search orders" placeholder="Search name, company, project or order ID" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} />
+          <select className="order-search" aria-label="Filter orders" value={orderFilter} onChange={e=>{setOrderFilter(e.target.value);setPage(0)}}>
+            <option value="all">All orders</option><option value="active">Active</option><option value="quotes">Awaiting proposal</option>
+            <option value="pending">Pending payment</option><option value="paid">Paid</option><option value="closed">Closed</option>
+          </select>
+          {lastPage>0 && <div className="actions">
+            <button className="small-button" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>Previous</button>
+            <span>Page {currentPage+1} of {lastPage+1}</span>
+            <button className="small-button" disabled={currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>Next</button>
+          </div>}
+          {data.orders.length>0 && !filtered.length && <p role="status">No matching orders. Try a different search or filter.</p>}
           <div className="orders-list">
             {data.orders.length ? (
-              data.orders.map((o) => (
+              filtered.slice(currentPage*20,currentPage*20+20).map((o) => (
                 <Link
                   className="order-row"
                   to={`/portal/orders/${o.id}`}
@@ -226,7 +252,7 @@ export default function CommerceAdmin() {
                   </div>
                   <span className="badge">{humanStatus(o.status)}</span>
                   <div>
-                    {money(o.total_minor, o.currency)}
+                    {o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)}
                     <p className="micro">{humanStatus(o.payment_status)}</p>
                   </div>
                 </Link>
@@ -912,7 +938,7 @@ function CustomersPanel() {
               <tr key={c.user_id}>
                 <td><strong>{c.full_name || c.email}</strong><br /><span className="micro">{c.company}<br />{c.email}</span></td>
                 <td>{c.phone_e164 || "Not provided"}<br /><span className="micro">{c.phone_verified_at ? "Verified" : "Not SMS-verified"}{c.marketing_phone_consent_at ? " · marketing opted in" : ""}</span></td>
-                <td>{c.visits} visits<br />{c.product_views} product views<br />{c.checkout_starts} checkout starts<br />{c.checkout_abandoned} drop-offs{c.last_dropoff_stage ? ` at ${humanStatus(c.last_dropoff_stage)}` : ""}{c.recent_products.length ? <><br /><span className="micro">Recent: {c.recent_products.join(", ")}</span></> : null}</td>
+                <td>{c.visits} visits<br />{c.product_views} product views<br />{c.checkout_starts} checkout starts{(c.google_ads>0 || c.google_referrals>0) && <><br />Google Ads · {c.google_ads} requests, {c.google_paid} paid<br />Other Google referrals · {c.google_referrals} requests</>}{c.recent_products.length ? <><br /><span className="micro">Recent: {c.recent_products.join(", ")}</span></> : null}</td>
                 <td>{c.orders} total<br />{c.paid_orders} paid<br />{c.refunds} refunds · {c.disputes} disputes</td>
                 <td>Since {date(c.created_at)}<br /><span className="micro">Last seen {c.last_seen_at ? date(c.last_seen_at) : "not recorded"}</span></td>
               </tr>

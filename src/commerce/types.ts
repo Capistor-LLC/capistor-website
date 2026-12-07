@@ -26,6 +26,7 @@ export type ShopItem = {
   booking_required: boolean;
 };
 export type Order = {
+  drafts?: number;
   needsPlan?: boolean;
   lastIncoming?: string;
   nextStep?: ProjectStep;
@@ -189,6 +190,9 @@ export type CustomerSummary = {
   visits: number;
   product_views: number;
   checkout_starts: number;
+  google_ads:number;
+  google_paid:number;
+  google_referrals:number;
   checkout_abandoned: number;
   last_dropoff_stage: string;
   recent_products: string[];

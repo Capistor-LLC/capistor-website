@@ -12,6 +12,8 @@ import {
   renderTemplate,
   sha256,
 } from "./policy.js";
+import { canManageOrders } from "./access.js";
+import { prototypeOffer } from "../src/commerce/prototype.js";
 import { money } from "../src/commerce/types.js";
 export async function getOrder(ctx: Context, orderId: string) {
   const order = check(
@@ -22,7 +24,7 @@ export async function getOrder(ctx: Context, orderId: string) {
       .maybeSingle(),
   );
   if (!order) throw new HttpError(404, "Order not found");
-  assertOwner(order.client_id, ctx.user.id, ctx.isAdmin);
+  assertOwner(order.client_id, ctx.user.id, canManageOrders(ctx));
   return order;
 }
 export async function event(
@@ -102,7 +104,7 @@ export async function createOrder(ctx: Context, body: unknown) {
   );
   if (!allowed)
     throw new HttpError(429, "Order limit reached. Please contact Capistor.");
-  const item = check(
+  let item = check(
     await ctx.db
       .from("shop_items")
       .select("*")
@@ -126,6 +128,11 @@ export async function createOrder(ctx: Context, body: unknown) {
     );
   if (!item.checkout_enabled && !item.requires_quote)
     throw new HttpError(409, "This item is not available to order yet");
+  if (b.prototype) {
+    if (item.slug !== "custom-pcb-design" || !item.requires_quote || item.kind !== "service")
+      throw new HttpError(400,"Invalid prototype request");
+    item = prototypeOffer(item);
+  }
   if (item.kind === "digital" && (!b.accept_license || !item.license_text))
     throw new HttpError(400, "Please review and accept the product licence");
   const templates = check(
@@ -197,7 +204,7 @@ export async function createOrder(ctx: Context, body: unknown) {
     project_title: item.title,
     scope: item.scope,
     exclusions: item.exclusions,
-    total: money(order.total_minor, item.currency),
+    total: item.requires_quote ? "Pending proposal" : money(order.total_minor, item.currency),
     delivery_days: String(item.delivery_days),
     revisions: String(item.revision_limit),
     brief: b.brief,
@@ -310,7 +317,7 @@ export async function detail(ctx: Context, orderId: string) {
         .order("created_at"),
     ]);
   const documents = allDocuments.filter(
-    (d) => ctx.isAdmin || d.status !== "draft",
+    (d) => canManageOrders(ctx) || d.status !== "draft",
   );
   const signatures = await rowsForIds(
     documents.map((d) => d.id),
@@ -368,6 +375,6 @@ export async function detail(ctx: Context, orderId: string) {
     negotiations: check(negotiationsResult),
     appointment: check(appointmentResult),
     supportCases: check(supportResult),
-    isAdmin: ctx.isAdmin,
+    isAdmin: canManageOrders(ctx),
   };
 }

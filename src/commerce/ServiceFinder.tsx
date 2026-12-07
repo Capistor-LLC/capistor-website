@@ -20,11 +20,14 @@ const paths = {
     options: [
       ["I need help deciding what to build", "hardware-idea-review"],
       ["I have requirements and need a PCB", "custom-pcb-design"],
+      ["I need a working prototype", "electronics-prototype-development"],
     ],
   },
 };
 
 const examples: Record<string, { image: string; label: string }> = {
+  "custom-pcb-design": {image:"/redesign/race-timing-board-angle.webp",label:"Race timing electronics"},
+  "electronics-prototype-development": {image:"/product_images/pager/exploded_pager.jpeg",label:"Restaurant call pager"},
   "prototype-enclosure-design": { image: "/product_images/pager/exploded_pager.jpeg", label: "Restaurant pager enclosure" },
   "hardware-idea-review": { image: "/cv_assets/incubator_PCB_Product_pcb_i_made_while_freelancing.png", label: "Incubator controller board" },
 };
@@ -51,7 +54,7 @@ export default function ServiceFinder() {
       {slug ? (
         <>
           {item && <p>{item.summary} {item.requires_quote ? "Final price agreed in your quote." : money(item.price_minor, item.currency)}</p>}
-          {example && <Link className="finder-example" to="/work">
+          {example && <Link className="finder-example" to={slug==="custom-pcb-design"?"/work/race-timing-pcb":"/work"}>
             <img src={example.image} alt="" width={64} height={48} />
             <span>Related work<br /><strong>{example.label}</strong></span>
           </Link>}
@@ -71,7 +74,7 @@ export default function ServiceFinder() {
       <div className="finder-navigation">
         {path && <button type="button" onClick={() => move(slug ? path : null)}>Back</button>}
         {slug && <button type="button" onClick={() => move(null)}>Start over</button>}
-        <a href="#start-here">Browse all services below ↓</a>
+        <Link to="/services">Compare all services →</Link>
       </div>
     </section>
   );

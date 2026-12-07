@@ -41,6 +41,7 @@ export const SIGNING_CONSENT =
   "I have read this complete document and agree to sign it electronically. I am authorised to sign for the named party. I understand that this signature applies only to the document version and SHA-256 fingerprint shown.";
 const getActions = new Set([
   "catalog",
+  "consultation-preview",
   "orders",
   "order",
   "export",
@@ -160,6 +161,11 @@ export default async function handler(
             .eq("user_id", userId),
         );
       return send(200, { ok: true });
+    }
+    if (action === "consultation-preview") {
+      const rows = check(await database().from("availability_slots").select("starts_at,ends_at")
+        .eq("status","open").gt("starts_at",new Date(Date.now()+900000).toISOString()).order("starts_at").limit(20));
+      return send(200,rows.filter(s=>Date.parse(s.ends_at)-Date.parse(s.starts_at)===2700000).slice(0,3).map(s=>s.starts_at));
     }
     if (action === "catalog") {
       const db = database();
@@ -372,15 +378,16 @@ export default async function handler(
       }
       case "rebuild": {
         staffRole(ctx, ["owner", "admin", "editor"]);
-        const hook = process.env.VERCEL_DEPLOY_HOOK;
+        const hook = process.env.CLOUDFLARE_DEPLOY_HOOK || process.env.VERCEL_DEPLOY_HOOK;
         if (!hook) {
           result = { configured: false };
           break;
         }
         const target = new URL(hook);
         if (
-          target.origin !== "https://api.vercel.com" ||
-          !target.pathname.startsWith("/v1/integrations/deploy/")
+          !((target.origin === "https://api.vercel.com" && target.pathname.startsWith("/v1/integrations/deploy/")) ||
+            (target.origin === "https://api.cloudflare.com" && /^\/client\/v4\/pages\/webhooks\/deploy_hooks\//.test(target.pathname)) ||
+            (target.origin === "https://api.cloudflare.com" && /^\/client\/v4\/accounts\/[a-f0-9]+\/builds\/triggers\//.test(target.pathname)))
         )
           throw new HttpError(
             503,

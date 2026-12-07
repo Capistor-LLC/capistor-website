@@ -65,7 +65,7 @@ export function Portal() {
   const load = useCallback(() => {
     setError("");
     api<Order[]>("orders")
-      .then(setOrders)
+      .then(rows=>setOrders([...rows].sort((a,b)=>Number(["completed","cancelled"].includes(a.status))-Number(["completed","cancelled"].includes(b.status)))))
       .catch((e) => setError(e.message));
   }, []);
   useEffect(load, [load]);
@@ -116,12 +116,12 @@ export function Portal() {
                 <h3>{o.item_snapshot.title}</h3>
                 <ProjectAlert order={o} userId={user?.id}/>
                 <p className="micro">
-                  {humanStatus(o.payment_status)} · {humanStatus(o.status)}
+                  {o.nextStep ? "Next · "+o.nextStep.title+" · "+o.nextStep.due : o.status==="scoping" ? "Your proposal is being prepared" : humanStatus(o.payment_status)}
                 </p>
               </div>
               <span className="badge">{humanStatus(o.status)}</span>
               <strong>
-                {money(o.total_minor, o.currency)} <Arrow />
+                {o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)} <Arrow />
               </strong>
             </Link>
           ))}
@@ -130,8 +130,7 @@ export function Portal() {
         <section className="empty-shop">
           <h2>Your next project starts here.</h2>
           <p>
-            No orders yet. Choose a service or explore the digital shop to get
-            started.
+            Describe your project or choose a service to get started.
           </p>
           <ButtonLink to="/services">Find a service</ButtonLink>
         </section>
@@ -620,7 +619,7 @@ export function OrderPage() {
           )}
           {project && tab==="payment" && <div className="panel">
             <h2>Payment confirmed</h2>
-            <p>{money(o.total_minor, o.currency)} · {o.reference}</p>
+            <p>{o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)} · {o.reference}</p>
             {data.events.filter(e=>e.kind==="payment").map(e=><p key={e.id}>{e.detail}</p>)}
             {o.invoice_pdf && <p><a className="text-link" href={o.invoice_pdf}>Download paid invoice</a></p>}
             {o.invoice_url && <p><a className="text-link" href={o.invoice_url}>View Stripe invoice</a></p>}
@@ -629,7 +628,7 @@ export function OrderPage() {
         {!project && <aside id="order-payment">
           <div className="panel">
             <p className="eyebrow">ORDER SUMMARY</p>
-            <div className="big-price">{money(o.total_minor, o.currency)}</div>
+            <div className="big-price">{o.status==="scoping"?"Quote pending":money(o.total_minor, o.currency)}</div>
             <span className="badge">
               Payment: {humanStatus(o.payment_status)}
             </span>

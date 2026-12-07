@@ -49,6 +49,7 @@ export const itemSchema = z.object({
   booking_required: z.boolean(),
 });
 export const orderSchema = z.object({
+  prototype: z.boolean().optional(),
   item_id: id,
   request_key: id,
   client_name: text(150),

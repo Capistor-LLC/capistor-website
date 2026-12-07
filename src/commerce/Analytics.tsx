@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import {forgetSource} from "./attribution";
 import { trackJourney } from "./api";
 
 // Enable only after turning off Enhanced Measurement in the GA4 stream.
@@ -12,10 +13,11 @@ type AnalyticsWindow = Window & {
   gtag?: (...args: unknown[]) => void;
 };
 const publicPath = (path: string) =>
-  !/^\/(portal|admin|login|api)(\/|$)/.test(path);
+  !/^\/(portal|admin|login|api|staff|checkout|brief)(\/|$)/.test(path);
 
 export default function Analytics() {
   const location = useLocation();
+  const [reopened,setReopened]=useState(false);
   const [choice, setChoice] = useState<string | null>(() => {
     try {
       return typeof window === "undefined"
@@ -26,7 +28,7 @@ export default function Analytics() {
     }
   });
   useEffect(() => {
-    const reset = () => setChoice(null);
+    const reset = () => { setChoice(null); setReopened(true); };
     window.addEventListener("analytics:preferences", reset);
     return () => window.removeEventListener("analytics:preferences", reset);
   }, []);
@@ -74,15 +76,18 @@ export default function Analytics() {
       (window as unknown as Record<string, unknown>)[
         `ga-disable-${measurement}`
       ] = value !== "granted";
+    if (value === "denied") {
+      forgetSource();
+      try {localStorage.removeItem("capistor-anonymous-id")} catch { /* Storage is optional. */ }
+    }
     setChoice(value);
+    setReopened(false);
   }
-  if (choice || !publicPath(location.pathname)) return null;
+  if (choice || (!reopened && !publicPath(location.pathname))) return null;
   return (
     <aside className="consent-banner" aria-label="Analytics preference">
       <p>
-        Allow optional analytics to help improve these public pages? Project
-        pages, files and payment details are excluded. Your choice won’t affect
-        ordering.
+        Allow optional analytics on Google referrals, browsing and checkout? Your brief, files and payment details stay private.
       </p>
       <div className="actions">
         <button onClick={() => decide("granted")}>Allow analytics</button>

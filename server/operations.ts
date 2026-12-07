@@ -92,23 +92,25 @@ export async function customerSummaries(ctx: Context) {
   const [profilesResult, eventsResult, ordersResult, supportResult, itemsResult] =
     await Promise.all([
       ctx.db.from("customer_profiles").select("*").order("created_at", { ascending: false }).limit(500),
-      ctx.db.from("customer_events").select("user_id,event_type,item_id,metadata,created_at").not("user_id", "is", null).order("created_at").limit(10000),
-      ctx.db.from("client_orders").select("client_id,payment_status").limit(5000),
+      ctx.db.from("customer_events").select("user_id,event_type,item_id,metadata,created_at").not("user_id", "is", null).order("created_at",{ascending:false}).limit(10000),
+      ctx.db.from("client_orders").select("id,item_id,client_id,payment_status").limit(5000),
       ctx.db.from("support_cases").select("order_id,case_type").in("case_type", ["refund", "dispute"]).limit(5000),
       ctx.db.from("shop_items").select("id,title").limit(1000),
     ]);
   const profiles = check(profilesResult);
-  const events = check(eventsResult);
+  const events = check(eventsResult).reverse();
   const orders = check(ordersResult);
   const support = check(supportResult);
   const itemNames = new Map(check(itemsResult).map((i) => [i.id, i.title]));
-  const orderIds = check(
-    await ctx.db.from("client_orders").select("id,client_id").limit(5000),
-  );
-  const clientByOrder = new Map(orderIds.map((o) => [o.id, o.client_id]));
+  const clientByOrder = new Map(orders.map((o) => [o.id, o.client_id]));
   return profiles.map((p) => {
     const activity = events.filter((e) => e.user_id === p.user_id);
     const purchases = orders.filter((o) => o.client_id === p.user_id);
+    const attributed = purchases.flatMap(o=>{
+      const source=activity.find(e=>e.event_type==="checkout_details" && e.metadata?.action==="request_saved" &&
+        e.item_id===o.item_id && e.metadata?.order===o.id)?.metadata?.search_source;
+      return source==="google_ads" || source==="google_referral" ? [{source,status:o.payment_status}] : [];
+    });
     const cases = support.filter((s) => clientByOrder.get(s.order_id) === p.user_id);
     return {
       ...p,
@@ -129,6 +131,9 @@ export async function customerSummaries(ctx: Context) {
             .filter(Boolean),
         ),
       ].slice(0, 5),
+      google_ads: attributed.filter(a=>a.source==="google_ads").length,
+      google_paid: attributed.filter(a=>a.source==="google_ads" && a.status==="paid").length,
+      google_referrals: attributed.filter(a=>a.source==="google_referral").length,
       orders: purchases.length,
       paid_orders: purchases.filter((o) => o.payment_status === "paid").length,
       refunds: cases.filter((s) => s.case_type === "refund").length,

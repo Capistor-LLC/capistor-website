@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { Business, ShopItem } from "./types";
 import { starterServices, defaultBusiness } from "./catalog";
+import { offers } from "./prototype";
 import { api } from "./api";
 import { useBuildContent } from "./BuildContent";
 type Catalog = {
@@ -28,17 +29,18 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const { items } = useBuildContent();
   const [data, setData] = useState<Catalog>({
     ...initial,
-    items: items?.length ? items : initial.items,
+    items: offers(items?.length ? items : initial.items),
+    available: !!items?.length,
   });
   useEffect(() => {
     let active = true;
     const refresh = () => {
       api<Omit<Catalog, "loading">>("catalog")
         .then((d) => {
-          if (active) setData({ ...d, loading: false });
+          if (active) setData({ ...d, items: offers(d.items), loading: false });
         })
         .catch(() => {
-          if (active) setData({ ...initial, loading: false });
+          if (active) setData(previous => ({ ...previous, available: false, loading: false }));
         });
     };
     refresh();

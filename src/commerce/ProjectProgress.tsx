@@ -66,6 +66,21 @@ function PlanEditor({data, plan, busy, run, close}: Props & {close: () => void})
   }}>
     <h2>{plan.revision ? "Edit upcoming checkpoints" : "Plan this project"}</h2>
     <p>Set a target date for each step. The client will see the schedule as soon as you publish it.</p>
+    {!plan.revision && <label>Start from an editable plan
+      <select defaultValue="" onChange={e=>{
+        if(!e.target.value)return;
+        if(rows.some(r=>r.title||r.due) && !confirm("Replace your unsaved draft steps?"))return;
+        const steps=e.target.value.split("|");
+        setRows(steps.map(title=>({title,due:""})));
+        e.target.value="";
+      }}>
+        <option value="">Choose a template</option>
+        <option value="Confirm requirements|Review schematic|Approve PCB layout|Release fabrication package">Custom PCB design</option>
+        <option value="Agree on test criteria|Review design and parts|Build prototype|Demonstrate and test|Handover">Working prototype</option>
+        <option value="Confirm inputs|Review design|Deliver findings">Design review</option>
+        <option value="Kickoff and parts check|First weekly meeting|Integration and testing|Second weekly meeting and handover">Two-week project</option>
+      </select>
+    </label>}
     {rows.map((row,i) => <div key={i} className="plan-line">
       <label>Checkpoint
         <input required maxLength={100} value={row.title} onChange={e => change(i,{title:e.target.value})}
@@ -195,16 +210,15 @@ export function ProjectProgress(props: Props) {
   const editable = data.canPlan && data.order.status !== "completed";
   const latest = data.events.filter(e=>["message","update","checkpoint_feedback","project_meeting"].includes(e.kind)).reverse().slice(0,5);
   const {userId}=props;
-  useEffect(()=>{
-    if (!userId) return;
-    const incoming=data.events.filter(e=>data.isAdmin ?
+  const [read,setRead]=useState("");
+  const incoming=data.events.filter(e=>data.isAdmin ?
       ["message","checkpoint_feedback"].includes(e.kind) && e.actor_id===data.order.client_id :
       ["message","update","checkpoint","project_meeting"].includes(e.kind) && e.actor_id!==userId);
     const last=incoming[incoming.length-1];
-    if(last && props.visible) {
-      try { localStorage.setItem("project-read/"+userId+"/"+data.order.id,last.id); } catch { /* Storage may be disabled. */ }
-    }
-  },[data,userId,props.visible]);
+  useEffect(()=>{
+    if(!userId)return;
+    try {setRead(localStorage.getItem("project-read/"+userId+"/"+data.order.id)||"")}catch{/* browser storage unavailable */}
+  },[userId,data.order.id]);
   return <>
     {editable && (editing || !total) && <PlanEditor {...props} close={()=>setEditing(false)} />}
     {total > 0 ? <section className="panel plan-overview">
@@ -224,6 +238,10 @@ export function ProjectProgress(props: Props) {
     {editable && next && !editing && <ReachCheckpoint key={plan.revision} {...props}/>}
     <section className="panel">
       <div className="plan-heading"><h2>Updates and messages</h2><button className="text-link" onClick={()=>open("history")}>Full history</button></div>
+      {userId && last && last.id!==read && <button className="small-button" onClick={()=>{
+        try{localStorage.setItem("project-read/"+userId+"/"+data.order.id,last.id)}catch{/* session only */}
+        setRead(last.id);
+      }}>Mark updates as read</button>}
       {latest.map(e=><article key={e.id} className="project-message">
         <strong>{e.title}</strong><time>{stamp(e.created_at)}</time>
         <p className="project-note">{e.detail}</p>

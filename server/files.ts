@@ -8,7 +8,8 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import type { Context } from "./auth.js";
-import { administrator } from "./auth.js";
+import { canManageFiles } from "./access.js";
+import { staffRole } from "./auth.js";
 import { getOrder, agreementsReady, event } from "./orders.js";
 import { storage, env, check } from "./runtime.js";
 import { HttpError, id, sha256, text, validateFile } from "./policy.js";
@@ -27,7 +28,7 @@ export async function prepareUpload(ctx: Context, body: unknown) {
     throw new HttpError(400, "Choose one upload destination");
   validateFile(b.filename, b.size_bytes);
   if (b.item_id) {
-    administrator(ctx);
+    staffRole(ctx, ["owner","admin","engineer","editor"]);
     const item = check(
       await ctx.db
         .from("shop_items")
@@ -39,6 +40,7 @@ export async function prepareUpload(ctx: Context, body: unknown) {
   }
   if (b.order_id) {
     const o = await getOrder(ctx, b.order_id);
+    if (o.client_id !== ctx.user.id && !canManageFiles(ctx,true)) throw new HttpError(403,"Project file access denied");
     if (o.item_snapshot.kind !== "service")
       throw new HttpError(
         409,
@@ -137,7 +139,7 @@ export async function finishUpload(ctx: Context, fileId: string) {
       throw new HttpError(409, "This order is closed");
     if (!(await agreementsReady(ctx, f.order_id, "nda")))
       throw new HttpError(409, "Current NDA signatures are required");
-  } else administrator(ctx);
+  } else staffRole(ctx, ["owner","admin","engineer","editor"]);
   validateFile(f.filename, f.size_bytes);
   const s3 = storage(),
     Bucket = env("R2_BUCKET");
@@ -222,10 +224,12 @@ export async function downloadFile(
       .maybeSingle(),
   );
   if (!f) throw new HttpError(404, "File not found");
+  const privileged = canManageFiles(ctx, !!f.order_id);
   if (f.order_id) {
     const order = await getOrder(ctx, f.order_id);
+    if (!privileged && order.client_id !== ctx.user.id) throw new HttpError(403,"Project file access denied");
     if (
-      !ctx.isAdmin &&
+      !privileged &&
       f.uploaded_by !== ctx.user.id &&
       order.payment_status !== "paid"
     )
@@ -233,7 +237,7 @@ export async function downloadFile(
         403,
         "Confirmed payment is required to download deliverables",
       );
-  } else if (!ctx.isAdmin) {
+  } else if (!privileged) {
     const entries = check(
       await ctx.db
         .from("order_entitlements")
@@ -255,7 +259,7 @@ export async function downloadFile(
   }
   if (
     f.status !== "approved" &&
-    !(ctx.isAdmin && review && f.status === "quarantined")
+    !(privileged && review && f.status === "quarantined")
   )
     throw new HttpError(
       409,

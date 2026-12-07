@@ -38,6 +38,7 @@ const [items, posts] = await Promise.all([
   published("shop_items"),
   published("blog_posts"),
 ]);
+if (env.PUBLIC_INDEXING === "true" && !items.some(i=>i.slug==="custom-pcb-design")) throw Error("Refusing to publish a missing production catalogue");
 const validSlug = (s) =>
   typeof s === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s);
 const routes = new Set([
@@ -45,6 +46,13 @@ const routes = new Set([
   "/services",
   "/shop",
   "/work",
+  "/work/race-timing-pcb",
+  "/work/smart-cube-ble",
+  "/cv",
+  "/legal/privacy",
+  "/legal/refunds",
+  "/legal/terms",
+  "/services/electronics-prototype-development",
   "/about",
   "/journal",
   "/services/hardware-idea-review",
@@ -60,11 +68,13 @@ const routes = new Set([
 ]);
 for (const route of routes) {
   const { html, head } = await render(route, { items, posts });
+  // Never insert raw CMS strings as executable markup. Only include public catalogue rows.
+  const snapshot = '<script id="public-catalog" type="application/json">'+JSON.stringify({items}).replace(/</g,"\\u003c")+'</script>';
   const dir = resolve("dist", "." + route);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   writeFileSync(
     resolve(dir, "index.html"),
-    template.replace("<!--app-head-->", head).replace("<!--app-html-->", html),
+    template.replace("<!--app-head-->", () => head+snapshot).replace("<!--app-html-->", () => html),
   );
 }
 writeFileSync(

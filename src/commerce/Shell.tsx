@@ -2,12 +2,13 @@ import { useEffect, useState, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useCatalog } from "./context";
 import "./commerce.css";
+import "./launch.css";
 import Analytics from "./Analytics";
 export function Arrow() {
   return null;
 }
 export default function Shell({ children }: { children: ReactNode }) {
-  const { business } = useCatalog();
+  const { business, items } = useCatalog();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => {
@@ -47,6 +48,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </svg>
           capistor
         </Link>
+        <Link className="mobile-projects" to="/portal">My projects</Link>
         <button
           className="menu-toggle"
           aria-expanded={open}
@@ -61,7 +63,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           aria-label="Main navigation"
         >
           <NavLink to="/services">Services</NavLink>
-          <NavLink to="/shop">Digital shop</NavLink>
+          {items.some(i=>i.kind==="digital" && i.checkout_enabled) && <NavLink to="/shop">Digital shop</NavLink>}
           <NavLink to="/work">Selected work</NavLink>
           <NavLink to="/journal">Journal</NavLink>
           <NavLink to="/about">About</NavLink>
@@ -95,9 +97,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             <Link to="/legal/privacy">Privacy</Link>
             <Link to="/legal/refunds">Refunds</Link>
             <Link to="/about">Company details</Link>
+            <Link to="/shop">Digital shop</Link>
             <Link to="/staff">Staff portal</Link>
-            {import.meta.env.VITE_GA_MEASUREMENT_ID &&
-              import.meta.env.VITE_GA_MANUAL_ONLY === "true" && (
                 <button
                   onClick={() =>
                     window.dispatchEvent(new Event("analytics:preferences"))
@@ -105,7 +106,6 @@ export default function Shell({ children }: { children: ReactNode }) {
                 >
                   Analytics preferences
                 </button>
-              )}
           </div>
           <span>© {new Date().getFullYear()} Capistor</span>
         </div>

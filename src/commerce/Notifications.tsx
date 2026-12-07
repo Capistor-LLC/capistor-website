@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from './api';
 import { Notice } from './Shell';
 type Queue = {
-  canVerify: boolean; configured: boolean; sendingEnabled: boolean;
+  transactional: boolean; canVerify: boolean; configured: boolean; sendingEnabled: boolean;
   items: {id:string;order_id:string|null;channel:string;template_key:string;status:string;attempts:number;last_error:string;created_at:string;sent_at:string|null}[];
 };
 export default function NotificationQueue() {
@@ -23,14 +23,15 @@ export default function NotificationQueue() {
     finally {setBusy(false);}
   }
   return <section className="panel"><h2>Notification queue</h2>
-    <p>Zoho Mail · shoaib@capistortechnologies.com. Booking and download notices send automatically when connected. Approve checkpoint drafts in each project.</p>
+    {data && !data.transactional && <Notice>Zoho CPaaS is not connected. Verify transactional delivery before launching campaigns.</Notice>}
+    <p>Zoho · shoaib@capistortechnologies.com. Booking and download notices send automatically when connected. Approve checkpoint drafts in each project.</p>
     <button className="small-button" disabled={busy} onClick={()=>void load()}>Refresh status</button>
     {data?.canVerify && data.configured && data.sendingEnabled && <button className="small-button" disabled={busy} onClick={async()=>{
       setBusy(true);setError("");setVerified(false);
       try { await api("verify-mailbox",{});setVerified(true); }
       catch(e){setError((e as Error).message);}
       finally {setBusy(false);}
-    }}>Check Zoho sign-in</button>}
+    }}>Check Zoho connection</button>}
     {verified && <Notice>Zoho accepted the mailbox sign-in. No message was sent.</Notice>}
     {error && <Notice error>{error}</Notice>}
     {!data ? <p>Loading notification status…</p> : <>

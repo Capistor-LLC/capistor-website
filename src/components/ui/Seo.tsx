@@ -14,7 +14,7 @@ const SITE_NAME = "Capistor Technologies";
 const SITE_URL = "https://capistortechnologies.com";
 const DEFAULT_DESCRIPTION =
   "Custom embedded systems, PCB design, and industrial technology solutions — engineered for production.";
-const DEFAULT_IMAGE = `${SITE_URL}/og-default.jpg`;
+const DEFAULT_IMAGE = `${SITE_URL}/redesign/race-timing-board-angle.webp`;
 
 export default function Seo({
   title,
@@ -38,6 +38,18 @@ export default function Seo({
   return (
     <Helmet>
       <title>{fullTitle}</title>
+      {url === "/" && <script type="application/ld+json">{JSON.stringify({
+        "@context":"https://schema.org","@type":"Organization",name:SITE_NAME,
+        legalName:"CAPISTOR TECHNOLOGIES - FZCO",url:SITE_URL,
+        address:{"@type":"PostalAddress",addressLocality:"Dubai",addressCountry:"AE"}
+      })}</script>}
+      {url && /^\/(services|work|journal)\//.test(url) && <script type="application/ld+json">{JSON.stringify({
+        "@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[
+          {"@type":"ListItem",position:1,name:"Capistor",item:SITE_URL},
+          {"@type":"ListItem",position:2,name:url.split("/")[1],item:SITE_URL+"/"+url.split("/")[1]},
+          {"@type":"ListItem",position:3,name:title,item:fullUrl}
+        ]
+      }).replace(/</g,"\\u003c")}</script>}
       <meta name="description" content={description} />
       <link rel="canonical" href={fullUrl} />
 

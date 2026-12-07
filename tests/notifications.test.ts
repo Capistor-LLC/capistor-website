@@ -7,7 +7,7 @@ afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe('transactional notification boundaries',()=>{
   it('keeps sandbox sending disabled even when a provider key exists',()=>{
     vi.stubEnv('STRIPE_MODE','test');vi.stubEnv('ZOHO_SMTP_PASSWORD','test-placeholder');vi.stubEnv('ALLOW_SANDBOX_EMAIL','');
-    expect(emailReadiness()).toEqual({configured:true,sendingEnabled:false});
+    expect(emailReadiness()).toEqual({configured:true,transactional:false,sendingEnabled:false});
   });
   it('does not read or send queued emails when sandbox delivery is disabled',async()=>{
     vi.stubEnv('STRIPE_MODE','test');vi.stubEnv('ALLOW_SANDBOX_EMAIL','');
