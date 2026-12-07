@@ -1,3 +1,4 @@
+import { checkpointEmail, projectOrder, readPlan } from "./checkpoints.js";
 import { allRows, rowsForIds } from "./pagination.js";
 import { randomUUID } from "node:crypto";
 import type { Context } from "./auth.js";
@@ -338,9 +339,21 @@ export async function detail(ctx: Context, orderId: string) {
             ),
         )
       : [];
+  const project = projectOrder(order) ? readPlan(events) : undefined;
+  const canPlan = ctx.isAdmin && ["owner", "admin", "engineer"].includes(ctx.role || "");
+  if (project?.completed.length && ctx.isAdmin && ["owner", "admin"].includes(ctx.role || "")) {
+    const mail = check(await ctx.db.from("notification_outbox").select("id,status")
+      .eq("order_id", orderId).eq("template_key", "checkpoint_reached"));
+    for (const step of project.completed) {
+      step.email = { ...checkpointEmail(order, step.title),
+        status: mail.find(row => row.id === step.eventId)?.status || "draft" };
+    }
+  }
   return {
     order,
-    events,
+    project,
+    canPlan,
+    events: events.map(e => ["project_plan", "checkpoint"].includes(e.kind) ? { ...e, outcome: "" } : e),
     files,
     documents,
     signatures,

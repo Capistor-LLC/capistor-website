@@ -3,6 +3,7 @@ import { z, ZodError } from "zod";
 import { authenticate, staffRole } from "./auth.js";
 import { database, check } from "./runtime.js";
 import { HttpError, id, text, csvCell } from "./policy.js";
+import { checkpointRequest, publishCheckpoint } from "./checkpoints.js";
 import { createOrder, detail, getOrder, event } from "./orders.js";
 import { beginPayment, stripeWebhook, btcWebhook } from "./payments.js";
 import { billingPortal } from "./billing.js";
@@ -18,7 +19,7 @@ import {
   confirmBank,
 } from "./admin.js";
 import { taxReadiness } from "./stripe-checkout.js";
-import { listNotifications, sendNotification } from "./notifications.js";
+import { listNotifications, sendNotification, approveCheckpointEmail } from "./notifications.js";
 import { paymentMode, requestOriginAllowed } from "./environment.js";
 import {
   addAvailability,
@@ -253,9 +254,9 @@ export default async function handler(
         break;
       case "download": {
         const b = z
-          .object({ file_id: id, review: z.boolean().default(false) })
+          .object({ file_id: id, review: z.boolean().default(false), preview: z.boolean().default(false) })
           .parse(body);
-        result = await downloadFile(ctx, b.file_id, b.review);
+        result = await downloadFile(ctx, b.file_id, b.review, b.preview);
         break;
       }
       case "sign": {
@@ -295,6 +296,14 @@ export default async function handler(
         result = { ok: true };
         break;
       }
+      case "checkpoint": {
+        const input = checkpointRequest.parse(body);
+        result = await publishCheckpoint(ctx, await getOrder(ctx, input.order_id), input);
+        break;
+      }
+      case "approve-checkpoint-email":
+        result = await approveCheckpointEmail(ctx, z.object({ order_id: id, event_id: id }).parse(body));
+        break;
       case "message": {
         const b = z.object({ order_id: id, message: text(10000) }).parse(body);
         const o = await getOrder(ctx, b.order_id);

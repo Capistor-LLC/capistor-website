@@ -26,6 +26,7 @@ export type ShopItem = {
   booking_required: boolean;
 };
 export type Order = {
+  needsPlan?: boolean;
   id: string;
   reference: string;
   client_id: string;
@@ -90,7 +91,23 @@ export type OrderDocument = {
   status: string;
   created_at: string;
 };
+export type ProjectStep = {
+  title: string;
+  due: string;
+  eventId?: string;
+  reached?: string;
+  note?: string;
+  files?: string[];
+  email?: { from: string; subject: string; text: string; status: string };
+};
+export type ProjectPlan = {
+  revision: string | null;
+  completed: ProjectStep[];
+  remaining: ProjectStep[];
+};
 export type OrderDetail = {
+  project?: ProjectPlan;
+  canPlan?: boolean;
   order: Order;
   events: OrderEvent[];
   files: ProjectFile[];

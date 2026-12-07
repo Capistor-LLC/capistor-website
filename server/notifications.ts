@@ -1,3 +1,4 @@
+import { checkpointEmail } from "./checkpoints.js";
 import type { Context } from './auth.js';
 import { staffRole } from './auth.js';
 import { check } from './runtime.js';
@@ -38,6 +39,25 @@ export function appointmentEmail(reference: string, orderId: string, origin: str
     text: `Your consultation is booked. Open your order workspace to review the current date, time and joining link, or download the calendar event.\n\n${origin}/portal/orders/${orderId}\n\nPlease sign in with the account used for your order. If you need help, use the conversation or support section in that order.\n\nCapistor Technologies`,
   };
 }
+// The immutable checkpoint is the draft. Only an explicit approval puts it
+// in the delivery outbox, where its event ID also deduplicates repeated clicks.
+export async function approveCheckpointEmail(ctx: Context, input: {order_id: string; event_id: string}) {
+  staffRole(ctx, ["owner", "admin"]);
+  const event = check(await ctx.db.from("order_events").select("id,title")
+    .eq("id",input.event_id).eq("order_id",input.order_id).eq("kind","checkpoint").maybeSingle());
+  if (!event) throw new HttpError(404, "Checkpoint not found");
+  const order = check(await ctx.db.from("client_orders").select("id,reference,client_id,payment_status,status")
+    .eq("id",input.order_id).single());
+  if (order.payment_status !== "paid" || order.status === "cancelled")
+    throw new HttpError(409, "This project is no longer eligible for email.");
+  check(await ctx.db.from("notification_outbox").upsert({
+    id: event.id, order_id: order.id, recipient_user_id: order.client_id,
+    channel: "email", template_key: "checkpoint_reached",
+    payload: { approved_by: ctx.user.id, approved_at: new Date().toISOString(), draft: checkpointEmail(order,event.title) },
+  }, {onConflict:"id",ignoreDuplicates:true}));
+  return deliverNotification(ctx, event.id);
+}
+
 export async function sendNotification(ctx: Context, notificationId: unknown) {
   staffRole(ctx, ['owner', 'admin', 'support']);
   return deliverNotification(ctx, notificationId);
@@ -51,7 +71,7 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (!readiness.sendingEnabled) throw new HttpError(409, 'External email sending is disabled in this sandbox');
   const row = check(await ctx.db.from('notification_outbox').select('*').eq('id', id.parse(notificationId)).single());
   if (row.status === 'sent') return {ok:true};
-  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery'].includes(row.template_key))
+  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached'].includes(row.template_key))
     throw new HttpError(409, 'This notification cannot be sent by this email dispatcher');
   const started = row.payload.email_started_at;
   if (started && Date.now() - Date.parse(started) > 23 * 3600000)
@@ -70,13 +90,20 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   }
   const {data,error} = await ctx.db.auth.admin.getUserById(row.recipient_user_id);
   if (error || !data.user?.email || !data.user.email_confirmed_at) throw new HttpError(409, 'A verified recipient email is required');
-  const message = row.payload.email_message || {
+  const checkpoint = row.template_key === "checkpoint_reached";
+  if (checkpoint && (!row.payload.approved_by || !row.payload.draft))
+    throw new HttpError(409, "Review and approve this checkpoint email first.");
+  if (row.payload.email_message && row.payload.email_message.to[0] !== data.user.email)
+    throw new HttpError(409, "Recipient changed. Review the delivery record.");
+  const message = row.payload.email_message || (checkpoint ? {
+    ...row.payload.draft, to: [data.user.email],
+  } : {
     from: process.env.NOTIFICATION_FROM!, to: [data.user.email],
     ...(row.template_key === 'appointment_rescheduled' ? {
       subject: `Your Capistor consultation time changed · ${order.reference}`,
       text: `The consultation for order ${order.reference} has been rescheduled. Sign in to see the updated time and joining link and download the new calendar event. Replace any copy of the old event you imported.\n\n${appOrigin()}/portal/orders/${order.id}\n\nCapistor Technologies`,
     } : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
-  };
+  });
   // Compare-and-swap plus provider idempotency protects concurrent staff clicks.
   // Freeze the message so a retry uses exactly the same provider request.
   const claimed = check(await ctx.db.from('notification_outbox').update({
@@ -166,7 +193,7 @@ export async function dispatchStaffAppointmentEmail(ctx: Context, orderId: strin
 export async function retryPendingNotifications(db: Context['db']) {
   if (!emailReadiness().configured || !emailReadiness().sendingEnabled) return;
   const rows = check(await db.from('notification_outbox').select('id,payload,template_key')
-    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery'])
+    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery','checkpoint_reached'])
     .in('status',['queued','failed']).lt('attempts',3)
     .gte('created_at',new Date(Date.now()-23*3600000).toISOString()).order('created_at').limit(25));
   for (const row of rows) {

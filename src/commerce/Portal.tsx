@@ -1,3 +1,5 @@
+import { MediaPreview, ProjectProgress } from "./ProjectProgress";
+import "./project-progress.css";
 import { useCallback, useEffect, useState, ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -88,13 +90,6 @@ export function Portal() {
           </button>
         </div>
       </header>
-      <section className="panel" aria-label="Billing and payment methods">
-        <h2>Billing and payment methods</h2>
-        <p>Securely manage saved cards, billing details and invoices with Stripe. Saving a card is optional at checkout; each new order still requires your approval.</p>
-        <button className="small-button" disabled={billingBusy} onClick={()=>void openBilling()}>{billingBusy ? 'Opening Stripe…' : 'Manage billing with Stripe'}</button>
-        <p className="micro">Earlier invoices remain available in their order workspace. Billing changes do not change your Capistor sign-in details or signed agreements.</p>
-        {billingError && <Notice error>{billingError}</Notice>}
-      </section>
       {error ? (
         <Notice error>
           {error}{" "}
@@ -139,6 +134,13 @@ export function Portal() {
           <ButtonLink to="/services">Find a service</ButtonLink>
         </section>
       )}
+      <details className="panel project-billing">
+        <summary>Billing and payment methods</summary>
+        <p>Securely manage saved cards, billing details and invoices with Stripe. Saving a card is optional at checkout; each new order still requires your approval.</p>
+        <button className="small-button" disabled={billingBusy} onClick={()=>void openBilling()}>{billingBusy ? 'Opening Stripe…' : 'Manage billing with Stripe'}</button>
+        <p className="micro">Earlier invoices remain available in their order workspace. Billing changes do not change your Capistor sign-in details or signed agreements.</p>
+        {billingError && <Notice error>{billingError}</Notice>}
+      </details>
     </div>
   );
 }
@@ -148,10 +150,10 @@ export function OrderPage() {
   const [data, setData] = useState<OrderDetail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState(() => {
+  const [selected, setTab] = useState(() => {
     const query = new URLSearchParams(location.search);
     if (query.get("payment") === "processing" || query.get("tab") === "payment") return "payment";
-    return query.get("tab") === "agreements" ? "agreements" : "history";
+    return query.get("tab") === "agreements" ? "agreements" : "";
   });
   const [bank, setBank] = useState<Record<string, string> | null>(null);
   const { business } = useCatalog();
@@ -220,6 +222,10 @@ export function OrderPage() {
       </div>
     );
   const { order: o, documents, signatures } = data;
+  const project = data.project;
+  const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
+  const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
+  const tab = selected || (project ? "progress" : "history");
   const latest = documents.filter(
     (d) => !documents.some((n) => n.kind === d.kind && n.version > d.version),
   );
@@ -237,6 +243,30 @@ export function OrderPage() {
       )
     );
   };
+  const exportsMenu = (
+        <div className="actions">
+          <button
+            className="small-button"
+            disabled={busy}
+            onClick={() =>
+              void action(() => exportRecord(o.id, "json", o.reference))
+            }
+          >
+            Export full record
+          </button>
+          <button
+            className="small-button"
+            disabled={busy}
+            onClick={() =>
+              void action(() =>
+                exportRecord(o.id, "csv", `${o.reference}-history`),
+              )
+            }
+          >
+            History CSV
+          </button>
+        </div>
+  );
   const steps = [
     "Request",
     "Agreements",
@@ -274,29 +304,11 @@ export function OrderPage() {
             {o.reference} · CREATED {date(o.created_at)}
           </p>
           <h1>{o.item_snapshot.title}</h1>
+          {project && o.status !== "completed" && (o.due_at || days > 0) && (
+            <p className="micro">{o.due_at ? "Project due " + date(o.due_at) : deliveryWindow}</p>
+          )}
         </div>
-        <div className="actions">
-          <button
-            className="small-button"
-            disabled={busy}
-            onClick={() =>
-              void action(() => exportRecord(o.id, "json", o.reference))
-            }
-          >
-            Export full record
-          </button>
-          <button
-            className="small-button"
-            disabled={busy}
-            onClick={() =>
-              void action(() =>
-                exportRecord(o.id, "csv", `${o.reference}-history`),
-              )
-            }
-          >
-            History CSV
-          </button>
-        </div>
+        {!project && exportsMenu}
       </header>
       {error && <Notice error>{error}</Notice>}
       {window.location.search.includes("payment=processing") &&
@@ -310,7 +322,7 @@ export function OrderPage() {
             </button>
           </Notice>
         )}
-      {o.status === "cancelled" ? (
+      {project ? null : o.status === "cancelled" ? (
         <Notice>
           This order is cancelled. Contact Capistor if a payment still needs
           reconciliation.
@@ -324,9 +336,18 @@ export function OrderPage() {
           ))}
         </ol>
       )}
-      <div className="portal-layout">
+      <div className={project ? "project-layout" : "portal-layout"}>
+        {project && <nav className="project-nav panel" aria-label="Project menu">
+          {Object.entries({
+            progress: "Progress", files: "Files", history: "History", scope: "Project scope",
+            agreements: "NDA & contract", payment: "Payment", support: "Support",
+            ...(data.isAdmin ? {manage:"Manage order"} : {}),
+          }).map(([key,label]) => <button key={key} aria-current={tab===key?"page":undefined}
+            onClick={()=>setTab(key)}>{label}</button>)}
+          <details><summary>Export</summary>{exportsMenu}</details>
+        </nav>}
         <div>
-          <div className="tabs" role="tablist" aria-label="Order sections">
+          {!project && <div className="tabs" role="tablist" aria-label="Order sections">
             {["payment", "history", "agreements", "files", "scope", "support"].map((t) => (
               <button
                 key={t}
@@ -338,9 +359,12 @@ export function OrderPage() {
                 {humanStatus(t)}
               </button>
             ))}
-          </div>
-          <section id="order-tab" role="tabpanel" aria-label={tab}>
-            {tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? "Payment confirmed" : "Review and pay"}</h2><p>{o.payment_status === "paid" ? "Your payment is recorded. Your next steps and booking options are in this order workspace." : "Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider."}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? "View next steps" : "View payment options"}</a></div>}
+          </div>}
+          <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tab}>
+            {project && <div hidden={tab!=="progress"}>
+              <ProjectProgress key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
+            </div>}
+            {!project && tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? "Payment confirmed" : "Review and pay"}</h2><p>{o.payment_status === "paid" ? "Your payment is recorded. Your next steps and booking options are in this order workspace." : "Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider."}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? "View next steps" : "View payment options"}</a></div>}
             {tab === "history" && (
               <>
                 <div className="panel">
@@ -402,18 +426,18 @@ export function OrderPage() {
             )}
             {tab === "agreements" && (
               <>
-                <Notice>
+                {documents.length > 0 && <Notice>
                   Read the entire document before signing. Each signature
                   records your name, verified email, date, consent and document
                   fingerprint. New versions require new signatures.
-                </Notice>
+                </Notice>}
                 {documents.length === 0 ? (
                   <div className="panel">
                     <p>
                       {o.item_snapshot.kind === "digital"
                         ? "Your purchase is governed by the saved customer terms and product licence under Scope."
                         : o.item_snapshot.agreement_required === false
-                          ? "This consultation is covered by the customer terms accepted at checkout. No separate NDA or contract is required for this service."
+                          ? "This order does not require a separate portal agreement. See Project scope for details."
                         : "Your project-specific agreements are being prepared. Confidential uploads remain closed until the NDA is signed by both parties."}
                     </p>
                   </div>
@@ -490,9 +514,9 @@ export function OrderPage() {
                     reviewed. Approved deliverables require confirmed payment.
                   </p>
                   {o.item_snapshot.kind === "service" &&
-                    o.item_snapshot.agreement_required !== false && (
+                    !["cancelled", "completed"].includes(o.status) && (
                     <>
-                      {signed("nda") ? (
+                      {(o.item_snapshot.agreement_required === false || signed("nda")) ? (
                         <Upload
                           destination={{ order_id: o.id }}
                           onDone={refresh}
@@ -506,6 +530,7 @@ export function OrderPage() {
                     </>
                   )}
                   <Files
+                    projectMedia={!!project}
                     files={[...data.files, ...data.downloads]}
                     admin={data.isAdmin}
                     run={action}
@@ -541,10 +566,7 @@ export function OrderPage() {
                 </p>
                 <p>
                   <strong>Delivery window:</strong>{" "}
-                  {o.item_snapshot.delivery_days}{" "}
-                  {o.item_snapshot.delivery_day_type === "calendar" ? "calendar" : "business"}{" "}
-                  {o.item_snapshot.delivery_days === 1 ? "day" : "days"} after kickoff,
-                  unless your signed agreement states otherwise.
+                  {deliveryWindow}, unless your signed agreement states otherwise.
                 </p>
                 {o.accepted_license && (
                   <details>
@@ -589,11 +611,18 @@ export function OrderPage() {
               </div>
             )}
           </section>
-          {data.isAdmin && (
+          {data.isAdmin && (!project || tab==="manage") && (
             <AdminOrderTools data={data} run={action} busy={busy} />
           )}
+          {project && tab==="payment" && <div className="panel">
+            <h2>Payment confirmed</h2>
+            <p>{money(o.total_minor, o.currency)} · {o.reference}</p>
+            {data.events.filter(e=>e.kind==="payment").map(e=><p key={e.id}>{e.detail}</p>)}
+            {o.invoice_pdf && <p><a className="text-link" href={o.invoice_pdf}>Download paid invoice</a></p>}
+            {o.invoice_url && <p><a className="text-link" href={o.invoice_url}>View Stripe invoice</a></p>}
+          </div>}
         </div>
-        <aside id="order-payment">
+        {!project && <aside id="order-payment">
           <div className="panel">
             <p className="eyebrow">ORDER SUMMARY</p>
             <div className="big-price">{money(o.total_minor, o.currency)}</div>
@@ -724,7 +753,7 @@ export function OrderPage() {
               </p>
             )}
           </div>
-        </aside>
+        </aside>}
       </div>
     </div>
   );
@@ -1016,7 +1045,7 @@ export function Upload({
         setError("");
         setMessage("");
         try {
-          await uploadFile(file, destination, String(f.get("version")));
+          await uploadFile(file, destination, String(f.get("version")).trim() || "1");
           setMessage("Uploaded. The file is awaiting security review.");
           form.reset();
           await onDone();
@@ -1033,20 +1062,20 @@ export function Upload({
           type="file"
           name="file"
           required
-          accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.zip,.step,.stp,.stl,.3mf,.dxf,.dwg,.kicad_pcb,.kicad_sch,.kicad_pro,.gbr,.gerber,.drl,.sch,.brd"
+          accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.txt,.csv,.zip,.step,.stp,.stl,.3mf,.dxf,.dwg,.kicad_pcb,.kicad_sch,.kicad_pro,.gbr,.gerber,.drl,.sch,.brd"
         />
       </label>
       <label>
-        Version / label
+        Version / label{destination.order_id ? " (optional)" : ""}
         <input
           name="version"
-          required
+          required={!destination.order_id}
           maxLength={50}
           placeholder="e.g. Prototype v1.2"
         />
       </label>
       <p className="micro">
-        Engineering files, images, PDF, text or ZIP · up to 25 MB. Do not
+        Photos, MP4, MOV, WebM, engineering files, PDF, text or ZIP · up to 25 MB. Do not
         include passwords or unrelated personal information.
       </p>
       <button className="button secondary" disabled={busy}>
@@ -1058,10 +1087,12 @@ export function Upload({
   );
 }
 export function Files({
+  projectMedia = false,
   files,
   admin,
   run,
 }: {
+  projectMedia?: boolean;
   files: ProjectFile[];
   admin: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
@@ -1109,11 +1140,12 @@ export function Files({
                   className="small-button"
                   onClick={() => setReview(review === f.id ? null : f.id)}
                 >
-                  Review
+                  {f.status === "quarantined" ? "Review for release" : "Review"}
                 </button>
               )}
             </div>
           </div>
+          {projectMedia && <MediaPreview file={f} />}
           {review === f.id && (
             <form
               className="stack-form panel"

@@ -132,7 +132,9 @@ export async function finishUpload(ctx: Context, fileId: string) {
   );
   if (f.status !== "uploading") return { status: f.status };
   if (f.order_id) {
-    await getOrder(ctx, f.order_id);
+    const order = await getOrder(ctx, f.order_id);
+    if (["cancelled", "completed"].includes(order.status))
+      throw new HttpError(409, "This order is closed");
     if (!(await agreementsReady(ctx, f.order_id, "nda")))
       throw new HttpError(409, "Current NDA signatures are required");
   } else administrator(ctx);
@@ -210,6 +212,7 @@ export async function downloadFile(
   ctx: Context,
   fileId: string,
   review = false,
+  preview = false,
 ) {
   const f = check(
     await ctx.db
@@ -258,17 +261,24 @@ export async function downloadFile(
       409,
       "This file is awaiting review or has been rejected",
     );
+  const media: Record<string, string> = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+    mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+  };
+  const mime = media[String(f.filename).split(".").pop()!.toLowerCase()];
+  if (preview && (!mime || f.status !== "approved" || !f.order_id))
+    throw new HttpError(409, "Preview requires an approved project photo or video.");
   const url = await getSignedUrl(
     storage(),
     new GetObjectCommand({
       Bucket: env("R2_BUCKET"),
       Key: f.object_key,
-      ResponseContentType: "application/octet-stream",
-      ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.filename)}`,
+      ResponseContentType: preview ? mime : "application/octet-stream",
+      ResponseContentDisposition: preview ? "inline" : `attachment; filename*=UTF-8''${encodeURIComponent(f.filename)}`,
     }),
-    { expiresIn: 60 },
+    { expiresIn: preview ? 300 : 60 },
   );
-  if (f.order_id)
+  if (f.order_id && !preview)
     await event(
       ctx,
       f.order_id,

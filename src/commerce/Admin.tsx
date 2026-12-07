@@ -215,6 +215,7 @@ export default function CommerceAdmin() {
                   </div>
                   <div>
                     <h3>{o.item_snapshot.title}</h3>
+                    {o.needsPlan && <strong className="plan-prompt">Set up checkpoints →</strong>}
                     <p>
                       {o.client_name} · {o.company}
                     </p>

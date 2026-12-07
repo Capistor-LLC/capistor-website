@@ -1,3 +1,5 @@
+import { projectOrder, revisionId } from "./checkpoints.js";
+import { rowsForIds } from "./pagination.js";
 import { z } from "zod";
 import type { Context } from "./auth.js";
 import { administrator, staffRole } from "./auth.js";
@@ -28,12 +30,22 @@ export async function adminData(ctx: Context) {
     ctx.db.from("business_settings").select("*").eq("id", true).single(),
     ctx.db.from("legal_templates").select("*"),
   ]);
+  const list = check(orders);
+  const active = list.filter(o => projectOrder(o) && o.status !== "completed");
+  if (active.length && ["owner", "admin", "engineer"].includes(ctx.role || "")) {
+    const firstPlans = await rowsForIds(
+      active.map(o => revisionId(o.id, null)),
+      async ids => check(await ctx.db.from("order_events").select("id").in("id", ids)),
+    );
+    const planned = new Set(firstPlans.map(e => e.id));
+    for (const o of active) o.needsPlan = !planned.has(revisionId(o.id, null));
+  }
   return {
     items: check(items),
     orders: ["owner", "admin", "sales", "engineer", "support"].includes(
       ctx.role || "",
     )
-      ? check(orders)
+      ? list
       : [],
     settings: check(settings),
     templates: ["owner", "admin", "sales", "engineer"].includes(

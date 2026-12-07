@@ -105,6 +105,9 @@ const extensions = new Set([
   "jpg",
   "jpeg",
   "webp",
+  "mp4",
+  "mov",
+  "webm",
   "txt",
   "csv",
   "zip",
@@ -136,7 +139,7 @@ export function validateFile(name: string, size: number) {
   )
     throw new HttpError(
       400,
-      "Use a supported engineering, image, PDF, text or ZIP file",
+      "Use a supported engineering, image, video, PDF, text or ZIP file",
     );
   return name;
 }
