@@ -2091,6 +2091,12 @@
   background: #fff;
   box-shadow: 0 8px 25px rgb(19 36 59 / 5%);
 }
+.commerce .service-example figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .4rem 1.25rem;
+}
 .service-plan header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .service-plan header h3 { margin: .35rem 0 0; }
 .service-plan .service-plan-price { display: grid; gap: .15rem; margin: 1rem 0; }

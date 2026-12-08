@@ -1,3 +1,4 @@
+import { serviceVisual } from "./serviceVisuals";
 import {useCopy} from "../i18n/locale";
 import {useLocale} from "../i18n/locale";
 import { prototypeSlug } from "./prototype";
@@ -295,21 +296,10 @@ export function Shop() {
     </div>
   );
 }
-const serviceExamples: Record<string, { image?: string; caption: string; outcome?: string }> = {
-  "custom-pcb-design": {image:"/redesign/race-timing-board-angle.webp",caption:"Race timing PCB · design render",outcome:"Agree on the board requirements, layout files and manufacturing handoff before work begins."},
-  [prototypeSlug]:{caption:"Restaurant call pager · exploded assembly render"},
-  "hardware-idea-review": {
-    image: "/cv_assets/incubator_PCB_Product_pcb_i_made_while_freelancing.png",
-    caption: "Example project: incubator controller PCB.",
-    outcome: "Leave with a written next-step plan covering feasibility, key risks and what to prototype first.",
-  },
-  "pcb-pre-order-review": {
-    image: "/product_images/Heater_Controller/HEATER CONTROLLER REV_A_Checked_prototype_v1.0_front_copper_plane.png",
-    caption: "Example project: heater controller layout and copper view.",
-    outcome: "Get a prioritised list of findings you can act on before submitting your files to a fabricator.",
-  },
-  "pcb-manufacturing-handoff": { caption: "Example project: heater controller board render." },
-  "prototype-enclosure-design": { caption: "Example project: exploded view of the restaurant pager enclosure." },
+const serviceOutcomes: Record<string, string> = {
+  "custom-pcb-design": "Agree on the board requirements, layout files and manufacturing handoff before work begins.",
+  "hardware-idea-review": "Leave with a written next-step plan covering feasibility, key risks and what to prototype first.",
+  "pcb-pre-order-review": "Get a prioritised list of findings you can act on before submitting your files to a fabricator.",
 };
 
 export function ItemPage() {
@@ -330,12 +320,13 @@ export function ItemPage() {
         <ButtonLink to="/services">{tr("See available services")}</ButtonLink>
       </div>
     );
+  const visual = serviceVisual(item);
   return (
     <div className="page-wrap">
       <Seo
         title={tr(item.title)}
         description={tr(item.summary)}
-        image={item.image_url || serviceExamples[item.slug]?.image}
+        image={visual?.image}
         url={`/${item.kind === "service" ? "services" : "shop"}/${item.slug}`}
       />
       <Link
@@ -354,13 +345,17 @@ export function ItemPage() {
               <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?tr("Request a quote"):tr("Continue to checkout")}</ButtonLink>
             </div>}
           {item.booking_required && <Availability />}
-          {(item.image_url || serviceExamples[item.slug]) && (
+          {visual && (
             <figure className="service-example">
-              <img className="item-image" src={item.image_url || serviceExamples[item.slug]?.image} alt={tr(serviceExamples[item.slug]?.caption || item.title)} />
-              {serviceExamples[item.slug] && <figcaption>{tr(serviceExamples[item.slug].caption)}</figcaption>}
+              <img className="item-image" src={visual.image}
+                alt={tr(visual.caption)} />
+              {item.kind === "service" && <figcaption>
+                {tr(visual.caption)}
+                {visual.full && <a className="text-link" href={visual.full} target="_blank" rel="noopener noreferrer">{tr("View original photo")}</a>}
+              </figcaption>}
             </figure>
           )}
-          {serviceExamples[item.slug]?.outcome && <p className="large-copy">{tr(serviceExamples[item.slug].outcome??"")}</p>}
+          {serviceOutcomes[item.slug] && <p className="large-copy">{tr(serviceOutcomes[item.slug])}</p>}
           <div className="prose-text">{tr(item.description)}</div>
           <section>
             <h2>{tr("What’s included")}</h2>
@@ -473,6 +468,7 @@ export function CheckoutPage() {
   const { slug } = useParams();
   const { items, available, business, loading } = useCatalog();
   const item = items.find((entry) => entry.slug === slug);
+  const checkoutVisual = item ? serviceVisual(item) : undefined;
   return <div className="page-wrap">
     <PageIntro label={item?.requires_quote ? tr("QUOTE REQUEST") : tr("CHECKOUT")} title={item?.requires_quote ? tr("Tell us about your project") : tr("Review your order")}><p>{item?.requires_quote?tr("Describe the work first. You won’t be charged for requesting a quote."):tr("Check the details and review the terms before payment.")}</p></PageIntro>
     <ol className="checkout-steps" aria-label={tr("Checkout progress")}>
@@ -484,7 +480,7 @@ export function CheckoutPage() {
       <div className="checkout-layout">
         <section className="checkout-form-panel"><h2>{item.kind==="service"?tr("Your project"):tr("Your contact details")}</h2><OrderForm key={item.slug} item={item} /></section>
         <aside className="order-card checkout-summary" aria-label={tr("Order summary")}>
-          {item.image_url && <img src={item.image_url} alt={tr(item.title)} />}
+          {checkoutVisual && <img src={checkoutVisual.thumbnail} alt={tr(checkoutVisual.caption)} />}
           <p className="eyebrow">{item.requires_quote?tr("QUOTE REQUEST"):tr("ORDER SUMMARY")}</p><h2>{tr(item.title)}</h2>
           <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)}</div>
           <p className="price-note">{item.slug===prototypeSlug ? tr("Scope, price and timing are agreed in your proposal.") : item.requires_quote ? tr("Starting price. Your final quote is agreed before payment.") : item.tax_mode === "automatic" ? tr("Includes applicable tax, calculated at checkout.") : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : tr("No additional tax is added.")}</p>

@@ -1,3 +1,4 @@
+import { serviceVisual } from "./serviceVisuals";
 import {useCopy} from "../i18n/locale";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -26,14 +27,6 @@ const paths = {
   },
 };
 
-const examples: Record<string, { image: string; label: string }> = {
-  "custom-pcb-design": {image:"/redesign/race-timing-board-angle.webp",label:"Race timing electronics"},
-  "electronics-prototype-development": {image:"/product_images/pager/exploded_pager.jpeg",label:"Restaurant call pager"},
-  "prototype-enclosure-design": { image: "/product_images/pager/exploded_pager.jpeg", label: "Restaurant pager enclosure" },
-  "hardware-idea-review": { image: "/cv_assets/incubator_PCB_Product_pcb_i_made_while_freelancing.png", label: "Incubator controller board" },
-};
-const boardExample = { image: "/product_images/Heater_Controller/HEATER CONTROLLER REV_A_Checked_prototype_v1.0_front.png", label: "Heater controller board" };
-
 export default function ServiceFinder() {
   const tr=useCopy();
   const { items } = useCatalog();
@@ -41,7 +34,7 @@ export default function ServiceFinder() {
   const [slug, setSlug] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const item = items.find((entry) => entry.slug === slug);
-  const example = slug ? examples[slug] ?? boardExample : null;
+  const example = item ? serviceVisual(item) : undefined;
   function move(nextPath: typeof path, nextSlug: typeof slug = null) {
     setPath(nextPath);
     setSlug(nextSlug);
@@ -56,9 +49,9 @@ export default function ServiceFinder() {
       {slug ? (
         <>
           {item && <p>{tr(item.summary)} {item.requires_quote ? tr("Final price agreed in your quote.") : money(item.price_minor, item.currency)}</p>}
-          {example && <Link className="finder-example" to={slug==="custom-pcb-design"?"/work/race-timing-pcb":"/work"}>
-            <img src={example.image} alt="" width={64} height={48} />
-            <span>{tr("Related work")}<br /><strong>{tr(example.label)}</strong></span>
+          {example && <Link className="finder-example" to="/work">
+            <img src={example.thumbnail} alt="" width={64} height={48} />
+            <span>{tr("Related work")}<br /><strong>{tr(example.caption)}</strong></span>
           </Link>}
           <Link className="button" to={item ? `/services/${item.slug}` : "/services"}>
             {item?.requires_quote ? tr("View service and request a quote") : item ? tr("View service and order") : tr("Browse services")} <Arrow />
