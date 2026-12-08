@@ -20,6 +20,7 @@ import { CaseStudy } from "./commerce/CaseStudies";
 import Brief from "./commerce/Brief";
 import Login from "./commerce/Login";
 import { Portal, OrderPage, PrivatePage } from "./commerce/Portal";
+const PrivateCheckout = lazy(() => import("./commerce/PrivateCheckout"));
 const DeliveryGuide = lazy(() => import("./commerce/DeliveryGuide"));
 const CVPage = lazy(() => import("./components/pages/cv/page"));
 const BlogPost = lazy(() => import("./components/pages/BlogPost"));
@@ -90,6 +91,7 @@ export default function App({
                 path="/capabilities"
                 element={<Navigate to="/services" replace />}
               />
+              <Route path="/portal/review/:item" element={wrap(<PrivatePage><PrivateCheckout /></PrivatePage>)} />
               <Route path="/portal/guide" element={<DeliveryGuide />} />
               <Route path="/login" element={wrap(<Login />)} />
               <Route

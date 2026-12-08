@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation } from "react-router-dom";
 import type { Guide } from "./guideSchema";
@@ -9,6 +9,8 @@ import "./delivery-guide.css";
 
 
 
+const AssemblyViewer=lazy(()=>import("./AssemblyViewer"));
+type PreviewGuide=Guide & {preview?:{model:string;step:string}};
 export default function DeliveryGuide() {
   const {hash} = useLocation();
   return <GuidePage key={hash} hash={hash}/>;
@@ -18,7 +20,10 @@ function GuidePage({hash}:{hash:string}) {
   const {user} = useAuth();
   const ar = lang === "ar";
   const t = (en: string, arabic: string) => ar ? arabic : en;
-  const [g, setGuide] = useState<Guide>();
+  const [g, setGuide] = useState<PreviewGuide>();
+  const [failed,setFailed]=useState(false);
+  const [three,setThree]=useState(true);
+  const fallback=useCallback(()=>{setThree(false);setFailed(true);},[]);
   const [side,setSide] = useState(0);
   const [portal,setPortal] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -29,11 +34,15 @@ function GuidePage({hash}:{hash:string}) {
   function lock() {
     current.current?.abort();
     setGuide(undefined);
-    setSide(0);
+    setSide(0);setThree(true);setFailed(false);
     setPortal(false);
     setBusy(false);
     setError(0);
     setShow(false);
+  }
+  function closeGuide() {
+    if(g?.release)void fetch("/api/commerce?action=lock-guide&id="+g.release.item,{method:"POST",keepalive:true,referrerPolicy:"no-referrer"}).catch(()=>{});
+    lock();
   }
   useEffect(() => {
     window.addEventListener("pagehide", lock);
@@ -55,7 +64,7 @@ function GuidePage({hash}:{hash:string}) {
       const response = await fetch("/api/commerce?action=delivery-guide", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({token:hash.slice(1),password}), cache:"no-store",
-        credentials:"omit", referrerPolicy:"no-referrer", signal:abort.signal,
+        credentials:"same-origin", referrerPolicy:"no-referrer", signal:abort.signal,
       });
       if (!response.ok) {
         if (!abort.signal.aborted) setError(response.status);
@@ -87,16 +96,16 @@ function GuidePage({hash}:{hash:string}) {
     [t("Keep revisions together","احتفظ بالتعديلات في مكان واحد"),t("For changes, reply in the same order with the revision number, the filename and what you’d like adjusted. That keeps the conversation with the right board.","للتعديلات، أرسل في الطلب نفسه رقم الإصدار واسم الملف والتغيير المطلوب حتى تبقى المحادثة مرتبطة باللوحة الصحيحة.")],
   ]);
   const recipient = g && <bdi dir="ltr">{g.recipient}</bdi>;
-  const account = <Link className="button" target="_blank" rel="noopener noreferrer" to={user ? "/portal" : "/login?next=%2Fportal&mode=signup"}>
-    {user ? t("Open my projects","افتح مشاريعي") : t("Create my Capistor account","أنشئ حسابي في كابيستور")} <span aria-hidden="true">↗</span>
+  const next = g?.release ? "/portal/review/"+g.release.item : "/portal";
+  const login = "/login?next="+encodeURIComponent(next);
+  const account = <Link className="button" to={user ? next : login+"&mode=signup"}>
+    {user ? (g?.release?t("Review my order","مراجعة طلبي"):t("Open my projects","افتح مشاريعي")) : t("Create my Capistor account","أنشئ حسابي في كابيستور")} <span aria-hidden="true">→</span>
   </Link>;
-  const contact = g && "mailto:shoaib@capistortechnologies.com?subject=" +
-    encodeURIComponent([g.title, "Revision " + g.revision, g.recipient].join(" · ").replace(/[\r\n]/g, " "));
   return <div className="commerce dg">
     <Helmet><title>{t("Project guide","دليل المشروع")} — Capistor</title><meta name="robots" content="noindex,nofollow,noarchive"/><meta name="referrer" content="no-referrer"/></Helmet>
     <header className="dg-head">
       <Link to="/" className="wordmark" aria-label="Capistor"><svg width="29" height="29" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 9h8v10H4M24 9h-8v10h8M14 2v5m0 14v5" stroke="currentColor" strokeWidth="2.5"/></svg>capistor</Link>
-      {g && <button className="dg-lock" onClick={lock}>{t("Lock guide","قفل الدليل")}</button>}
+      {g && <button className="dg-lock" onClick={closeGuide}>{t("Lock guide","قفل الدليل")}</button>}
       <LanguageSwitch/>
     </header>
     <main className="dg-page">
@@ -130,9 +139,16 @@ function GuidePage({hash}:{hash:string}) {
           <div><small>{t("Order channel","منصّة الطلب")}</small><strong>{fiverr?"Fiverr":"Capistor"}</strong></div></div>
           <button className="button secondary" onClick={()=>document.getElementById(welcome ? "dg-letter" : "dg-steps")?.focus()}>{welcome ? t("A note from Shoaib","رسالة من شعيب") : t("See the next steps","اطّلع على الخطوات")} <span aria-hidden="true">↓</span></button>
         </div>
-        <figure>
-          <img src={"data:image/jpeg;base64,"+g.renders[side]} width="980" height="800" alt={side===0?t("Underside of the PCB, 3D render","عرض ثلاثي الأبعاد للوجه السفلي للوحة"):t("Top of the PCB, 3D render","عرض ثلاثي الأبعاد للوجه العلوي للوحة")}/>
-          <figcaption>{g.renders.map((_,i)=><button key={i} aria-pressed={side===i} onClick={()=>setSide(i)}>{i===0?t("Underside","الوجه السفلي"):t("Top view","الوجه العلوي")}</button>)}</figcaption>
+        <figure className={g.preview?"cad-box":""}>
+          {g.preview && three ? <Suspense fallback={<p>{t("Loading viewer…","جارٍ التحميل…")}</p>}>
+            <AssemblyViewer url={g.preview.model} ar={ar} fallback={fallback}/>
+          </Suspense> : <div className="cad-image"><img src={"data:image/jpeg;base64,"+g.renders[side]} width="980" height="800" alt={side===0?t("Underside of the PCB","الوجه السفلي للوحة"):t("Top of the PCB","الوجه العلوي للوحة")}/></div>}
+          <figcaption>
+            {g.preview&&<button aria-pressed={three} onClick={()=>{setFailed(false);setThree(true);}}>{t("3D view","ثلاثي الأبعاد")}</button>}
+            {g.renders.map((_,i)=><button key={i} aria-pressed={(!g.preview||!three)&&side===i} onClick={()=>{setThree(false);setSide(i);}}>{i===0?t("Underside","الوجه السفلي"):t("Top view","الوجه العلوي")}</button>)}
+            {g.preview&&<a href={g.preview.step} rel="noreferrer" download>{t("Download STEP ↓","تنزيل STEP ↓")}</a>}
+          </figcaption>
+          {g.preview&&<p className="cad-hint">{failed?t("3D unavailable. Use the images or download STEP.","العرض الثلاثي غير متاح. راجع الصور أو نزّل STEP."):t("Measurements are approximate. Verify exact dimensions in the STEP file.","القياسات تقريبية. تحقّق من الأبعاد الدقيقة في ملف STEP.")}</p>}
         </figure>
       </section>
       {welcome && <section className="dg-letter" id="dg-letter" tabIndex={-1}>
@@ -140,11 +156,11 @@ function GuidePage({hash}:{hash:string}) {
           <h2>{t("Hi","مرحبًا")} {recipient}{t(",","،")}</h2>
           {welcome.paragraphs.map(text=><p key={text}>{text}</p>)}
           <strong>{t("Shoaib Mustafa","شعيب مصطفى")}</strong>
-          <a className="dg-email" dir="ltr" href={contact}>shoaib@capistortechnologies.com</a>
+
         </div>
         <div className="dg-actions">
           {account}
-          {!user && <Link target="_blank" rel="noopener noreferrer" to="/login?next=%2Fportal">{t("Already registered? Sign in","لديك حساب؟ سجّل الدخول")}</Link>}
+          {!user && <Link to={login}>{t("Already registered? Sign in","لديك حساب؟ سجّل الدخول")}</Link>}
         </div>
       </section>}
       <div className="dg-grid">
@@ -159,13 +175,13 @@ function GuidePage({hash}:{hash:string}) {
             t("This guide is a preview. Your order, payment and delivery stay on Fiverr. No second payment or Capistor account is required.","هذا الدليل للمعاينة. يبقى الطلب والدفع والتسليم على Fiverr. لا حاجة إلى دفعة أخرى أو حساب في كابيستور.")) :
             t("Your project files, messages and revisions stay together in one workspace.","ستجد ملفات المشروع ورسائله وإصداراته في مساحة عمل واحدة.")}</p>}
           <ol>{steps.map(([title,body],i)=><li key={title}><span>{i+1}</span><div><h3>{title}</h3><p>{body}</p></div></li>)}</ol>
-          {welcome ? <a className="button" href={contact}>{t("Email Shoaib to link my project","راسل شعيب لربط مشروعي")}</a> : direct ? account :
+          {direct ? account :
           <a className="button" rel="noreferrer" target="_blank" href="https://www.fiverr.com/">{t("Open Fiverr","افتح Fiverr")} ↗</a>}
         </section>
         <aside>
           <div className="dg-list">
             <h2>{t("What’s included","محتويات التسليم")}</h2>
-            <p>{t("File names only. Downloads are private.","أسماء الملفات فقط. التنزيلات خاصة.")}</p>
+            <p>{g.preview?t("STEP is available now. The remaining files unlock after payment.","ملف STEP متاح الآن. تُفتح بقية الملفات بعد الدفع."):t("File names only. Downloads are private.","أسماء الملفات فقط. التنزيلات خاصة.")}</p>
             {g.groups.map(group=><div className="dg-file" key={group.label}>
               <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 2.5h9l5 5V21H5z M14 3v5h5 M8 12h8m-8 4h6"/></svg>
               <div><h3>{ar?group.labelAr:group.label}</h3>

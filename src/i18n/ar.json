@@ -1,4 +1,8 @@
 {
+  "Verifying your payment": "جارٍ التحقق من الدفع",
+  "Your files will appear here automatically once Stripe confirms payment.": "ستظهر ملفاتك هنا تلقائيًا عند تأكيد Stripe للدفع.",
+  "We’re waiting for payment confirmation.": "ننتظر تأكيد الدفع.",
+  "Thank you for your order. Your downloads are ready.": "شكرًا لطلبك. ملفاتك جاهزة للتنزيل.",
   "schematic and layout review": "مراجعة المخطط الكهربائي وتخطيط اللوحة",
   "prioritised findings": "ملاحظات مرتّبة حسب الأولوية",
   "PCB review": "مراجعة اللوحات",

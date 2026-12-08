@@ -1,3 +1,4 @@
+import { prepareRelease, releaseCheckout } from "./private-release.js";
 import { deliveryGuide } from "./delivery-guide.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z, ZodError } from "zod";
@@ -101,7 +102,18 @@ export default async function handler(
         await btcWebhook(database(), raw, req.headers["btcpay-sig"] as string);
       return send(200, { received: true });
     }
-    if (action === "delivery-guide") return send(200, await deliveryGuide(await readBody(req), req.headers["cf-connecting-ip"]?.toString() || req.socket.remoteAddress));
+    if (action === "lock-guide") {
+      const item=id.parse(url.searchParams.get("id"));
+      res.setHeader("Set-Cookie","__Host-release-"+item+"=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+      return send(200,{ok:true});
+    }
+    if (action === "delivery-guide") {
+      const guide=await deliveryGuide(await readBody(req), req.headers["cf-connecting-ip"]?.toString() || req.socket.remoteAddress);
+      if(!guide.release)return send(200,guide);
+      const {cookie,model,step}=await prepareRelease(guide);
+      res.setHeader("Set-Cookie",cookie);
+      return send(200,{...guide,preview:{model,step}});
+    }
     if (action === "track") {
       const raw = await readBody(req);
       let parsed: unknown;
@@ -213,6 +225,10 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "release-review":
+      case "release-order":
+        result=await releaseCheckout(ctx, req.headers.cookie, body, action==="release-order");
+        break;
       case "verify-mailbox":
         result = await verifyMailbox(ctx);
         break;

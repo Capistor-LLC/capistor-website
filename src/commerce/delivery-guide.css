@@ -87,3 +87,22 @@
 .dg .dg-letter + .dg-grid ol{margin-top:28px}
 @media(max-width:880px){.dg .dg-letter{grid-template-columns:minmax(0,1fr)}.dg .dg-actions{justify-self:start}}
 @media(max-width:780px){.dg .dg-actions{justify-self:stretch}}
+.dg .dg-cover .cad-box{display:flex;flex-direction:column;align-items:stretch;background:#e3ecf8;color:#122745}
+.dg .cad-stage{position:relative;flex:1;min-height:360px;background:radial-gradient(ellipse at 45% 36%,#fff,#e2ebf6 75%,#d5e2f0)}
+.dg .cad-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.dg .cad-stage output{pointer-events:none;position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:13px;color:#233954}
+.dg .cad-tools,.dg .cad-box figcaption{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.dg .cad-tools{position:absolute;inset:12px 0 auto}
+.dg .cad-tools button,.dg .cad-box figcaption button{cursor:pointer;border:1px solid #c9d7e9;border-radius:9px;background:#fff;color:#193356;padding:7px 13px;font:inherit;font-weight:650;font-size:14px;min-height:40px;min-width:42px}
+.dg .dg-cover .cad-box button[aria-pressed=true],.dg .dg-cover .cad-box button:hover{background:#1d55c9;color:white;border-color:#1d55c9}
+.dg .dg-cover .cad-box figcaption{position:static;transform:none;width:auto;background:white;border-radius:0;padding:12px 6px}
+.dg .cad-box .cad-image{flex:1;display:grid;align-items:center;background:#dce3ee}
+.dg .cad-box .cad-image img{max-height:450px}
+.dg .cad-box a{font-weight:700;color:#1645ac;font-size:14px;padding:8px}
+.dg .cad-box .cad-hint{padding:0 12px 12px;text-align:center;background:white;font-size:12px;color:#465e80;margin:0}
+.commerce .release-page h1{font-size:clamp(34px,4vw,54px);margin:12px 0 26px}
+.commerce .release-columns{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(22px,5vw,62px);align-items:start}
+.commerce .release-columns .panel{margin:0;overflow-wrap:anywhere}
+.commerce .release-columns ul{padding-inline-start:20px;margin:16px 0 24px;line-height:1.85;font-size:15px}
+.commerce .release-columns .big-price{font-size:30px;font-weight:700;margin-block:14px;color:#2054be}
+@media(max-width:780px){.dg .cad-stage{min-height:clamp(325px,90vw,420px)}.dg .cad-tools button,.dg .cad-box figcaption button{font-size:13px;padding:6px 9px}.dg .cad-box a{font-size:13px}.commerce .release-columns{display:flex;flex-direction:column-reverse}.commerce .release-columns>*{width:100%;min-width:0}}

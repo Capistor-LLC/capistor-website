@@ -82,6 +82,8 @@ describe('digital delivery emails', () => {
   it('links to the protected order rather than exposing a storage URL', () => {
     const message=digitalDeliveryEmail('CAP-DEMO','order-id','https://example.com');
     expect(message.subject).toContain('downloads are ready');
+    expect(message.subject).toContain('Thank you for your order');
+    expect(message.text).toContain('?tab=files');
     expect(message.text).toContain('https://example.com/portal/orders/order-id');
     expect(message.text).toContain('sign in');
     expect(message.text).not.toContain('r2.cloudflarestorage');

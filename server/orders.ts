@@ -84,7 +84,7 @@ export async function agreementsReady(
   }
   return true;
 }
-export async function createOrder(ctx: Context, body: unknown) {
+export async function createOrder(ctx: Context, body: unknown, release?: {ticket:import("./private-release.js").Release;version:string}) {
   const b = orderSchema.parse(body);
   const existing = check(
     await ctx.db
@@ -109,7 +109,7 @@ export async function createOrder(ctx: Context, body: unknown) {
       .from("shop_items")
       .select("*")
       .eq("id", b.item_id)
-      .eq("published", true)
+      .eq("published", !release)
       .maybeSingle(),
   );
   const settings = check(
@@ -126,7 +126,14 @@ export async function createOrder(ctx: Context, body: unknown) {
       409,
       "Online ordering is not open yet. Please contact Capistor for a proposal.",
     );
-  if (!item.checkout_enabled && !item.requires_quote)
+  if (release) {
+    const {ticket,version}=release;
+    if(item.id!==ticket.item || item.slug!=="private-release-"+ticket.item || item.kind!=="digital" ||
+      item.price_minor!==ticket.cents || item.currency!=="USD" || item.tax_bps || item.requires_quote ||
+      item.version!==String(ticket.revision) || !settings.stripe_enabled || ticket.until<=Date.now() ||
+      sha256(JSON.stringify([item.title,item.scope,item.license_text,settings.terms,settings.privacy,settings.refund_policy]))!==version)
+      throw new HttpError(409,"Review the latest project details before ordering.");
+  } else if (item.slug.startsWith("private-release-") || (!item.checkout_enabled && !item.requires_quote))
     throw new HttpError(409, "This item is not available to order yet");
   if (b.prototype) {
     if (item.slug !== "custom-pcb-design" || !item.requires_quote || item.kind !== "service")
@@ -149,15 +156,18 @@ export async function createOrder(ctx: Context, body: unknown) {
       ? check(
           await ctx.db
             .from("project_files")
-            .select("id")
+            .select("id,sha256")
             .eq("item_id", item.id)
             .eq("status", "approved"),
         )
       : [];
   if (item.kind === "digital" && !assets.length)
     throw new HttpError(409, "The downloadable files are not available yet");
+  if (release && sha256(assets.map(f=>f.id+":"+f.sha256).sort().join("|"))!==release.ticket.digest)
+    throw new HttpError(409,"Delivery files changed. Review the latest revision.");
   const order = {
-    id: randomUUID(),
+    // The order PK makes the first verified claim exclusive across accounts, even in a race.
+    id: release?.ticket.item ?? randomUUID(),
     reference: `CAP-${randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}`,
     client_id: ctx.user.id,
     client_email: ctx.user.email || "",

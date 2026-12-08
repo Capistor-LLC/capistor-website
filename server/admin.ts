@@ -78,6 +78,8 @@ function finalized(body: string) {
 export async function saveItem(ctx: Context, body: unknown) {
   staffRole(ctx, ["owner", "admin", "editor"]);
   const b = itemSchema.parse(body);
+  if (b.slug.startsWith("private-release-") || (b.id && check(await ctx.db.from("shop_items").select("slug").eq("id",b.id).maybeSingle())?.slug.startsWith("private-release-")))
+    throw new HttpError(409,"Private deliveries cannot be edited or published in the shop.");
   if (b.tax_mode !== "manual" && b.tax_bps !== 0)
     throw new HttpError(400, "Only manual tax can have a manual rate");
   if (b.tax_mode === "automatic") {

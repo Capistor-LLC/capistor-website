@@ -497,3 +497,28 @@ describe("Postgres transactions and RLS", () => {
     ).toBe(0);
   });
 });
+
+it("binds a private revision once and grants all six files only after exact Stripe settlement",async()=>{
+  const key=randomUUID();
+  await db.query("insert into shop_items(id,slug,title,kind,summary,price_minor,scope,exclusions,license_text)values($1,$2,'Custom R2','digital','Order',6000,'R2','No shipping','Licence')",[key,"private-release-"+key]);
+  const files=Array.from({length:6},()=>randomUUID());
+  for(const f of files)await db.query("insert into project_files(id,item_id,uploaded_by,filename,mime,size_bytes,sha256,object_key,stage_key,status) values($1,$2,$3,'a.zip','application/zip',100,'hash',$4,$5,'approved')",[f,key,owner,"private/"+f,"stage/"+f]);
+  const claim=(who:string)=>row("select create_order_bundle($1,'[]',$2) as id",[JSON.stringify({
+    id:key,reference:who===client?"CAP-CLAIM":"CAP-OTHER",client_id:who,client_email:"claim@example.com",item_id:key,
+    item_snapshot:{kind:"digital",version:"2",price_minor:6000,agreement_required:false},client_name:"Example Client",company:"",
+    phone_e164:"+971501234567",billing_address:"Dubai",brief:"Confirmed revision",request_key:key,total_minor:6000,currency:"USD",
+    status:"awaiting_payment",accepted_terms:"Terms",accepted_license:"Licence",terms_sha256:"t",privacy_sha256:"p",refund_sha256:"r",license_sha256:"l",
+  }),files]);
+  expect((await claim(client)).id).toBe(key);
+  expect((await claim(client)).id).toBe(key);
+  await expect(claim(other)).rejects.toThrow();
+  const allowed=async(who:string)=>(await row("select count(*)::int n from order_entitlements e join client_orders o on e.order_id=o.id join project_files f on f.id=e.file_id where o.client_id=$1 and o.id=$2 and o.payment_status='paid' and f.status='approved'",[who,key])).n;
+  expect(await allowed(client)).toBe(0);
+  const attempt=String((await row("insert into payment_attempts(order_id,provider,total_minor,currency,state) values($1,'stripe',6000,'USD','pending') returning id",[key])).id);
+  await expect(settleStripe(key,attempt,"evt_short",5999)).rejects.toThrow();
+  expect(await allowed(client)).toBe(0);
+  expect(await settleStripe(key,attempt,"evt_verified",6000)).toBe(true);
+  expect(await settleStripe(key,attempt,"evt_duplicate",6000)).toBe(false);
+  expect(await allowed(client)).toBe(6);
+  expect(await allowed(other)).toBe(0);
+});

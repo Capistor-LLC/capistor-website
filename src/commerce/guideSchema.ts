@@ -4,8 +4,7 @@ const introduction = z.object({
   paragraphs: z.array(text(600)).min(1).max(4),
   steps: z.array(z.tuple([text(90), text(500)])).min(1).max(6),
 }).strict();
-// A guide has no authority over orders or files. Only allow display metadata
-// and flattened JPEG renders. Never look up an object key supplied by a visitor.
+// Private releases identify an immutable file set. No visitor-supplied storage paths.
 export const guideSchema = z.object({
   recipient: text(80),
   title: text(120),
@@ -15,6 +14,7 @@ export const guideSchema = z.object({
   descriptionAr: text(450),
   priceUsd: z.number().int().positive().max(1000000),
   channel: z.enum(["fiverr", "direct"]),
+  release: z.object({item:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),
   welcome: z.object({ en: introduction, ar: introduction }).strict().optional(),
   groups: z.array(z.object({
     label: text(80), labelAr: text(80), files: z.array(text(125)).min(1).max(25),

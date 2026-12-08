@@ -38,7 +38,7 @@ export function PrivatePage({
   if (!user || (admin && !isAdmin))
     return (
       <Navigate
-        to={`/login?next=${encodeURIComponent(location.pathname)}`}
+        to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}
         replace
       />
     );
@@ -157,7 +157,8 @@ export function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [selected, setTab] = useState(() => {
     const query = new URLSearchParams(location.search);
-    if (query.get("payment") === "processing" || query.get("tab") === "payment") return "payment";
+    if (query.get("tab") === "files") return "files";
+    if (query.get("tab") === "payment") return "payment";
     return query.get("tab") === "meetings" ? "meetings" : query.get("tab") === "agreements" ? "agreements" : "";
   });
   const [bank, setBank] = useState<Record<string, string> | null>(null);
@@ -230,7 +231,11 @@ export function OrderPage() {
   const project = data.project;
   const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
   const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
-  const tab = !project && ["progress","meetings","manage"].includes(selected) ? "history" : selected || (project ? "progress" : "history");
+  const released=o.item_snapshot.kind==="digital" && o.payment_status==="paid";
+  const privateRelease=o.item_snapshot.slug?.startsWith("private-release-");
+  const processing = location.search.includes("payment=processing") && ["unpaid","pending"].includes(o.payment_status);
+  const defaultTab = released ? "files" : processing ? "payment" : project ? "progress" : "history";
+  const tab = !project && ["progress","meetings","manage"].includes(selected) ? "history" : selected || defaultTab;
   const latest = documents.filter(
     (d) => !documents.some((n) => n.kind === d.kind && n.version > d.version),
   );
@@ -329,7 +334,7 @@ export function OrderPage() {
         <Notice>
           {tr("This order is cancelled. Contact Capistor if a payment still needs reconciliation.")}
         </Notice>
-      ) : (
+      ) : privateRelease ? null : (
         <ol className="steps">
           {steps.map((s, i) => (
             <li key={s} className={i <= step ? "done" : ""}>
@@ -350,7 +355,7 @@ export function OrderPage() {
         </nav>}
         <div>
           {!project && <div className="tabs" role="tablist" aria-label={tr("Order sections")}>
-            {["payment", "history", "agreements", "files", "scope", "support"].map((t) => (
+            {(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -366,7 +371,11 @@ export function OrderPage() {
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}
-            {!project && tab === "payment" && <div className="panel"><h2>{o.payment_status === "paid" ? tr("Payment confirmed") : tr("Review and pay")}</h2><p>{o.payment_status === "paid" ? tr("Your payment is recorded. Your next steps and booking options are in this order workspace.") : tr("Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider.")}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? tr("View next steps") : tr("View payment options")}</a></div>}
+            {!project && tab==="payment" && processing && <div className="panel">
+              <h2>{tr("Verifying your payment")}</h2>
+              <p>{o.item_snapshot.kind==="digital" ? tr("Your files will appear here automatically once Stripe confirms payment.") : tr("We’re waiting for payment confirmation.")}</p>
+            </div>}
+            {!project && tab === "payment" && !processing && <div className="panel"><h2>{o.payment_status === "paid" ? tr("Payment confirmed") : tr("Review and pay")}</h2><p>{o.payment_status === "paid" ? tr("Your payment is recorded. Your next steps and booking options are in this order workspace.") : tr("Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider.")}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? tr("View next steps") : tr("View payment options")}</a></div>}
             {tab === "history" && (
               <>
                 <div className="panel">
@@ -509,7 +518,7 @@ export function OrderPage() {
                 <div className="panel">
                   <h2>{tr("Project files")}</h2>
                   <p className="micro">
-                    {tr("Files are private. New uploads remain quarantined until reviewed. Approved deliverables require confirmed payment.")}
+                    {released ? tr("Thank you for your order. Your downloads are ready.") : tr("Files are private. New uploads remain quarantined until reviewed. Approved deliverables require confirmed payment.")}
                   </p>
                   {o.item_snapshot.kind === "service" &&
                     !["cancelled", "completed"].includes(o.status) && (
@@ -529,7 +538,7 @@ export function OrderPage() {
                   {project && <Gallery files={data.files}/>}
                   <Files
                     projectMedia={!!project}
-                    files={[...data.files, ...data.downloads]}
+                    files={[...data.files, ...data.downloads].sort((a,b)=>a.filename.localeCompare(b.filename))}
                     admin={data.isAdmin}
                     run={action}
                   />
@@ -629,8 +638,8 @@ export function OrderPage() {
             <dl className="details-list">
               <dt>{tr("Status")}</dt>
               <dd>{tr(humanStatus(o.status))}</dd>
-              <dt>{tr("Due")}</dt>
-              <dd>{o.due_at ? date(o.due_at) : tr("Confirmed at kickoff")}</dd>
+              {!privateRelease && <><dt>{tr("Due")}</dt>
+              <dd>{o.due_at ? date(o.due_at) : tr("Confirmed at kickoff")}</dd></>}
             </dl>
             {o.outcome && <p className="prose-text">{o.outcome}</p>}
             {o.invoice_pdf && (
@@ -659,7 +668,7 @@ export function OrderPage() {
           {o.item_snapshot.booking_required && o.payment_status === "paid" && (
             <AppointmentPanel data={data} busy={busy} run={action} />
           )}
-          {o.status === "awaiting_payment" &&
+          {!processing && o.status === "awaiting_payment" &&
             ["unpaid", "pending"].includes(o.payment_status) &&
             user?.id === o.client_id && (
               <div className="panel">
@@ -736,7 +745,7 @@ export function OrderPage() {
             >
               {tr("Contact Capistor")} <Arrow />
             </a>
-            {business.fiverr_enabled && (
+            {!privateRelease && business.fiverr_enabled && (
               <p className="micro">
                 <a href={FIVERR_URL} target="_blank" rel="noreferrer">
                   {tr("Prefer Fiverr?")}

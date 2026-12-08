@@ -146,13 +146,14 @@ export async function dispatchBookedOrderEmail(ctx: Context, orderId: string) {
 
 export function digitalDeliveryEmail(reference: string, orderId: string, origin: string) {
   return {
-    subject: `Your Capistor downloads are ready · ${reference}`,
-    text: `Your payment has been verified and your digital files are ready. Open your purchase below and select Download in the files section.
+    subject: `Thank you for your order · Your Capistor downloads are ready · ${reference}`,
+    text: `Thank you for your order. We’ve confirmed payment for ${reference}. Your files are ready to download.
 
-${origin}/portal/orders/${orderId}
+${origin}/portal/orders/${orderId}?tab=files
 
-Please sign in with the account used for this purchase. Your files remain available in your purchase history. For help, open a support request inside the order.
+Please sign in with the account used for this purchase. Your files remain available in your purchase history. For questions or revision requests, open History in your order.
 
+Shoaib Mustafa
 Capistor Technologies`,
   };
 }
