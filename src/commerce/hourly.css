@@ -5,3 +5,14 @@
 .hourly-panel .work-exceptions form{border-top:1px solid #ead7b7;padding-block:1rem}
 .hourly-panel .work-exceptions p,.hourly-panel .work-exceptions small{color:#634522}
 .hourly-panel .work-exceptions button{white-space:normal}
+
+@media(max-width:750px){
+  .hourly-ledger table,.hourly-ledger tbody{display:block}
+  .hourly-ledger thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .hourly-ledger tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding-block:16px;border-block-start:1px solid #dbe3ee}
+  .hourly-ledger td{padding:0;border:0;min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+  .hourly-ledger td::before{content:attr(data-label);display:block;color:#516481;font-size:12px;font-weight:650;margin-block-end:2px}
+  .hourly-ledger td:nth-child(2){text-align:end;white-space:nowrap;font-weight:700}
+  .hourly-ledger td:nth-child(n+3){grid-column:1/-1}
+  .hourly-ledger .small-button{display:block;margin-block-start:10px}
+}
