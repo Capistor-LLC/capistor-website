@@ -1,9 +1,10 @@
+import StaffCalendar from "./StaffCalendar";
 import SiteAnalytics from "./SiteAnalytics";
 import { StaffCoupons } from "./Coupons";
 import { StaffFeedbackPanel } from "./Feedback";
 import "./customer-feedback.css";
 import {DeliveryChecks} from "./DeliveryChecks";
-import {useCopy,displayLocale} from "../i18n/locale";
+import {useCopy} from "../i18n/locale";
 import {useAuth} from "../lib/useAuth";
 import { Today } from "./Today";
 import { ProjectAlert } from "./ProjectTools";
@@ -11,7 +12,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import type {
-  Appointment,
   Business,
   CustomerSummary,
   Order,
@@ -28,6 +28,7 @@ import NotificationQueue from "./Notifications";
 type Template = { id: string; title: string; body: string; approved: boolean };
 type AdminData = {
   items: ShopItem[];
+  unclaimed?: Pick<ShopItem,"id"|"title">[];
   orders: Order[];
   settings: Business;
   templates: Template[];
@@ -131,8 +132,8 @@ export default function CommerceAdmin() {
       </div>
     );
   const filtered = data.orders.filter(o=>{
-    if(orderFilter==="active" && ["completed","cancelled"].includes(o.status))return false;
-    if(orderFilter==="quotes" && !["received","scoping"].includes(o.status))return false;
+    if(orderFilter==="active" && !o.openChanges && ["completed","cancelled"].includes(o.status))return false;
+    if(orderFilter==="quotes" && !o.openChanges && !["received","scoping"].includes(o.status))return false;
     if(orderFilter==="paid" && o.payment_status!=="paid")return false;
     if(orderFilter==="pending" && o.payment_status!=="pending")return false;
     if(orderFilter==="closed" && !["completed","cancelled"].includes(o.status))return false;
@@ -231,6 +232,12 @@ export default function CommerceAdmin() {
           <p className="micro">
             {tr("Latest 200 orders. Open an order to issue agreements, publish updates, review files, and reconcile bank payments.")}
           </p>
+          {!!data.unclaimed?.length&&<details className="panel">
+            <summary>{tr("Private deliveries awaiting a claim")} · {data.unclaimed.length}</summary>
+            {data.unclaimed.map(item=><section key={item.id}>
+              <h3>{item.title}</h3><DeliveryChecks id={item.id} source="release"/>
+            </section>)}
+          </details>}
           <input className="order-search" type="search" aria-label={tr("Search orders")} placeholder={tr("Search name, company, project or order ID")} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} />
           <select className="order-search" aria-label={tr("Filter orders")} value={orderFilter} onChange={e=>{setOrderFilter(e.target.value);setPage(0)}}>
             <option value="all">{tr("All orders")}</option><option value="active">{tr("Active")}</option><option value="quotes">{tr("Awaiting proposal")}</option>
@@ -291,19 +298,12 @@ export default function CommerceAdmin() {
                 <strong>{i.title}</strong>
                 <br />
                 {money(i.price_minor, i.currency)} ·{" "}
-                {i.slug.startsWith("private-release-") ? tr("Private delivery") : i.published ? tr("Published") : tr("Draft")}
+                {i.published ? tr("Published") : tr("Draft")}
               </button>
             ))}
           </aside>
           <div>
-            {selected?.slug.startsWith("private-release-") ? (
-              <div className="panel">
-                <h2>{selected.title}</h2>
-                <p>{tr("Private delivery")} · {money(selected.price_minor,selected.currency)}</p>
-                {["owner","admin","engineer"].includes(data.role)&&<DeliveryChecks key={selected.id} id={selected.id} source="release"/>}
-                <Files files={files} admin run={run}/>
-              </div>
-            ) : selected ? (
+            {selected ? (
               <>
                 <ItemEditor
                   key={`${selected.id}-${selected.slug}`}
@@ -359,7 +359,7 @@ export default function CommerceAdmin() {
         </div>
       )}
       {tab === "customers" && <CustomersPanel />}
-      {tab === "calendar" && <CalendarPanel />}
+      {tab === "calendar" && <StaffCalendar role={data.role} />}
       {tab === "staff access" && <StaffPanel />}
       {tab === "company & payments" && (
         <>
@@ -946,95 +946,6 @@ function CustomersPanel() {
           </table>
         </div>
       ) : <p>{tr("No customer profiles yet.")}</p>}
-    </div>
-  );
-}
-
-function CalendarPanel() {
-  const tr=useCopy();
-  const [calendar, setCalendar] = useState<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[]; meetings: (Appointment & { client_orders?: { reference: string } })[] } | null>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<{ slots: { id: string; starts_at: string; ends_at: string; status: string }[]; appointments: (Appointment & { client_orders?: { reference: string } })[]; meetings: (Appointment & { client_orders?: { reference: string } })[] }>("calendar").then(setCalendar).catch((e) => setError(e.message)), []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  return (
-    <div className="admin-grid calendar-admin">
-      <div className="panel admin-form">
-        {calendar?.meetings.length ? <>
-          <h2>{tr("Project meetings")}</h2>
-          {calendar.meetings.map(m=><article key={m.id} className="appointment-row">
-            <strong>{date(m.starts_at)} · {(Date.parse(m.ends_at)-Date.parse(m.starts_at))/60000} {tr("minutes")}</strong>
-            <div className="actions">
-              <Link className="text-link" to={`/portal/orders/${m.order_id}?tab=meetings`}>{m.client_orders?.reference} {tr("· Manage meeting")}</Link>
-              <a className="small-button" href={m.meeting_url} target="_blank" rel="noreferrer">{tr("Join")}</a>
-            </div>
-          </article>)}
-        </> : null}
-        <h2>{tr("Upcoming consultations")}</h2>
-        <p>{tr("Paid bookings receive a joining link automatically. For Jitsi calls, open the link a few minutes early and sign in as host. Only admit the expected client.")}</p>
-        {error && <Notice error>{tr(error)}</Notice>}
-        {notice && <Notice>{tr(notice)}</Notice>}
-        {calendar?.appointments.length ? calendar.appointments.map((a) => (
-          <article className="appointment-row" key={a.id + a.starts_at + a.status}>
-            <p className="eyebrow">{date(a.starts_at)} · {tr(humanStatus(a.status))}</p>
-            <p>{tr("Order")} <Link to={`/portal/orders/${a.order_id}`}>{a.client_orders?.reference ?? a.order_id}</Link></p>
-            <form className="stack-form" onSubmit={(e) => {
-              e.preventDefault(); const f = new FormData(e.currentTarget);
-              const slot = f.get("slot_id");
-              if (!slot && f.get("status") === "cancelled" && a.status !== "cancelled" &&
-                !window.confirm(tr("Cancel this consultation? You can choose a new slot for the same order later."))) return;
-              setBusy(true); setError(""); setNotice("");
-              api("update-appointment", { id: a.id, slot_id: slot || null, meeting_url: f.get("meeting_url") || "", status: slot ? "scheduled" : f.get("status"), notes: f.get("notes") || "" })
-                .then(() => { setNotice(slot ? "Consultation rescheduled. Client email queued." : "Appointment updated."); load(); })
-                .catch((e) => setError(e.message)).finally(() => setBusy(false));
-            }}>
-              {a.meeting_url && <a className="small-button" href={a.meeting_url} target="_blank" rel="noreferrer">{tr("Open meeting")}</a>}
-              <label>{tr("Meeting URL")}<input name="meeting_url" type="url" defaultValue={a.meeting_url} placeholder={tr("https://…")} /></label>
-              <label>{tr("Status")}<select name="status" defaultValue={a.status}><option value="scheduled">{tr("scheduled")}</option><option value="completed">{tr("completed")}</option><option value="cancelled">{tr("cancelled")}</option><option value="no_show">{tr("no_show")}</option></select></label>
-              {["scheduled", "cancelled"].includes(a.status) && (
-                <label>{tr("Move to a new time (UAE)")}
-                  <select name="slot_id" defaultValue="">
-                    <option value="">{tr("Keep current time")}</option>
-                    {calendar.slots.filter((slot) => slot.status === "open" && Date.parse(slot.starts_at) > Date.now()).map((slot) => (
-                      <option key={slot.id} value={slot.id}>
-                        {new Intl.DateTimeFormat(displayLocale()??"en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }).format(new Date(slot.starts_at))}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label>{tr("Notes visible to the client")}<textarea name="notes" defaultValue={a.notes} /></label>
-              <button className="small-button" disabled={busy}>{tr("Update appointment")}</button>
-            </form>
-          </article>
-        )) : <p>{tr("No consultations booked.")}</p>}
-      </div>
-      <div className="panel admin-form">
-        <h2>{tr("Publish available times")}</h2>
-        <p>{tr("Daily consultations run 10 am–9 pm UAE time, with 45-minute calls and 15-minute gaps. The next 30 days are replenished automatically. Block any time you cannot attend; blocked slots stay blocked. Dates below use your device timezone.")}</p>
-        <form className="stack-form" onSubmit={(e) => {
-          e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); setBusy(true); setError("");
-          api("add-availability", { starts_at: new Date(String(f.get("starts_at"))).toISOString(), ends_at: new Date(String(f.get("ends_at"))).toISOString() })
-            .then(() => { setNotice("Availability published."); form.reset(); load(); })
-            .catch((e) => setError(e.message)).finally(() => setBusy(false));
-        }}>
-          <label>{tr("Start")}<input name="starts_at" type="datetime-local" required /></label>
-          <label>{tr("End")}<input name="ends_at" type="datetime-local" required /></label>
-          <button className="button" disabled={busy}>{tr("Add available time")}</button>
-        </form>
-        <h3>{tr("Open and booked slots")}</h3>
-        {calendar?.slots.map((s) => <div className="appointment-row" key={s.id}><p><span className="badge">{s.status}</span> {date(s.starts_at)} – {date(s.ends_at)}</p>
-          {["open","blocked"].includes(s.status) && <button className="small-button" disabled={busy} onClick={() => {
-            setBusy(true); setError("");
-            api("set-availability",{id:s.id,status:s.status === "open" ? "blocked" : "open"})
-              .then(() => {setNotice("Availability updated."); return load();})
-              .catch(e=>setError(e.message)).finally(()=>setBusy(false));
-          }}>{s.status === "open" ? tr("Block this time") : tr("Reopen this time")}</button>}
-        </div>)}
-      </div>
     </div>
   );
 }

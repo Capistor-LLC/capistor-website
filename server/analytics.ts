@@ -3,6 +3,7 @@ import { z } from "zod";
 import { staffRole, type Context } from "./auth.js";
 import { check, env, type database } from "./runtime.js";
 import { HttpError, id } from "./policy.js";
+import {sourceCategories} from "../src/commerce/attribution.js";
 import { analyticsPath } from "../src/commerce/analyticsPaths.js";
 import { articles } from "../src/commerce/articles.js";
 import { prototypeSlug } from "../src/commerce/prototype.js";
@@ -16,7 +17,7 @@ const event = z.object({
     "checkout_abandoned", "policy_view", "login", "document_load", "route_transition"]),
   path: z.string().max(155),
   // Old clients may still send identifying metadata. Only the enum values below are retained.
-  metadata: z.object({ search_source: z.enum(["google_ads", "google_referral"]).optional() }).optional(),
+  metadata: z.object({ search_source: z.enum(sourceCategories).optional() }).optional(),
   elapsed_ms: z.number().int().min(1).max(120_000).optional(),
   ttfb_ms: z.number().int().min(1).max(120_000).optional(),
 });

@@ -1,4 +1,9 @@
+import CallCalendar from "./CallCalendar";
+import { useCalendarLanguage } from "./calendarLanguage";
+import { consultationSlug, dubaiDay, type CalendarTime } from "./consultation";
+import CompanyLicence from "./CompanyLicence";
 import OrderMilestonesPreview from "./OrderMilestonesPreview";
+import HardwareReviewJourney from "./HardwareReviewJourney";
 import { serviceVisual } from "./serviceVisuals";
 import {useCopy} from "../i18n/locale";
 import {useLocale} from "../i18n/locale";
@@ -8,7 +13,7 @@ import {clearBrief} from "./draft";
 import { CaseLinks } from "./CaseStudies";
 import ServiceFinder from "./ServiceFinder";
 import { useEffect, useRef, useState, FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Seo from "../components/ui/Seo";
 import { useAuth } from "../lib/useAuth";
 import { useCatalog } from "./context";
@@ -16,6 +21,25 @@ import { money, ShopItem } from "./types";
 import { FIVERR_URL } from "./catalog";
 import { api, trackJourney } from "./api";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
+
+function EngineeringTime(){
+  const {items}=useCatalog();
+  const tr=useCopy();
+  const options=["hourly-engineering",consultationSlug].map(slug=>items.find(i=>i.slug===slug&&i.published));
+  if(!options.some(Boolean))return null;
+  return <div className="time-options">{options.map((item,index)=>item&&<article key={item.slug}>
+    <div className="time-title">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {index===0?<><circle cx="16" cy="18" r="11"/><path d="M16 7V3m-4 0h8m4 7 3-3M16 11v7l5 3"/></>:<><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M3 13h26M10 3v6m12-6v6m-11 12 3 3 7-7"/></>}
+      </svg>
+      <h3>{tr(item.title)}</h3>
+    </div>
+    <p>{index===0?tr("Need a board change or help debugging? Get an estimate, set a time limit and follow the work in your project."):tr("Talk through a design decision with Shoaib. Pick a free slot and send your question before the call.")}</p>
+    <div className="time-action"><strong>{money(item.price_minor,item.currency)}{index===0?tr(" / hour"):tr(" · 60 minutes")}</strong>
+      <ButtonLink to={"/services/"+item.slug+(index===1?"#call-calendar":"")}>{index===0?tr("Get an hourly estimate"):tr("Choose a date")}</ButtonLink>
+    </div>
+  </article>)}</div>;
+}
 
 function ServiceComparison({featured=false}:{featured?:boolean}) {
   const tr=useCopy();
@@ -29,15 +53,15 @@ function ServiceComparison({featured=false}:{featured?:boolean}) {
             <h3>{tr(item.title)}</h3>
           </header>
           <p className="service-plan-price">
-            <small>{item.slug===prototypeSlug ? tr("Project pricing") : item.requires_quote ? tr("Starting from") : available ? tr("Fixed price") : tr("Guide price")}</small>
-            <strong>{item.slug===prototypeSlug ? tr("By quote") : money(item.price_minor, item.currency)}</strong>
+            <small>{item.slug==="hourly-engineering" ? tr("Hourly rate") : item.slug===prototypeSlug ? tr("Project pricing") : item.requires_quote ? tr("Starting from") : available ? tr("Fixed price") : tr("Guide price")}</small>
+            <strong>{item.slug===prototypeSlug ? tr("By quote") : money(item.price_minor, item.currency)}{item.slug==="hourly-engineering"&&tr(" / hour")}</strong>
           </p>
           <p>{tr(item.summary)}</p>
           <ul aria-label={tr("Deliverables")}>
             {item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}>{tr(entry)}</li>)}
           </ul>
           <div className="service-plan-footer">
-            <small>{item.requires_quote ? tr("Final scope and price agreed before payment") : item.delivery_days+" "+tr("business days after kickoff")}</small>
+            <small>{item.slug===consultationSlug ? tr("60-minute live consultation") : item.requires_quote ? tr("Final scope and price agreed before payment") : item.delivery_days+" "+tr("business days after kickoff")}</small>
             <ButtonLink to={`/services/${item.slug}`}>{item.requires_quote ? tr("View quote details") : tr("View service")}</ButtonLink>
           </div>
         </article>
@@ -52,125 +76,6 @@ const projectStages = [
   { title: "Build and test a prototype", text: "For projects that include prototyping, we check the sample against the agreed test plan and document what needs changing." },
   { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
 ];
-
-const reviewWalkthroughSteps = [
-  {
-    title: "Check that a review fits",
-    detail: "This 45-minute session helps you make an early hardware decision. It is for a concept, constraint or technical question—not a detailed design review.",
-  },
-  {
-    title: "Write a short, non-confidential brief",
-    detail: "Describe the intended user, what the device should do, where it will operate and the decision you need to make. Leave out customer names, secret circuit details and credentials.",
-  },
-  {
-    title: "Place the review order",
-    detail: "Add your contact details and project summary, then review the service terms and total before secure checkout. The appointment picker opens only after payment is verified.",
-    screenshot: { src: "/walkthrough/hardware-review-checkout.webp", alt: "Fictional hardware review checkout screenshot" },
-  },
-  {
-    title: "Choose a call time",
-    detail: "After verified payment, choose an available time in your workspace. A booking confirmation email follows; the joining details and calendar download stay with the order.",
-    screenshot: { src: "/walkthrough/hardware-review-booking.webp", alt: "Fictional appointment booking screenshot" },
-  },
-  {
-    title: "Bring the useful context",
-    detail: "Bring rough dimensions, power expectations, interfaces, operating conditions, budget boundaries and the main unknown. Sketches are welcome; finished files are not required.",
-  },
-  {
-    title: "Use the 45-minute session",
-    detail: "We clarify the goal, examine important constraints, identify key feasibility questions and compare practical next steps. We will label assumptions and evidence separately.",
-  },
-  {
-    title: "Read your written next-step plan",
-    detail: "Your order receives a feasibility summary with key risks, what to investigate or prototype first, and a suggested next decision. If a report is already in Files, read it before the call. Files and History retain released files and messages; a completion feedback email follows. This is not a test report.",
-  },
-  {
-    title: "Use the included follow-up",
-    detail: "Use the included follow-up round to send several related questions together in one message in the order conversation. If you need detailed circuit design, physical testing or compliance work, scope that separately.",
-    screenshot: { src: "/walkthrough/hardware-review-summary.webp", alt: "Fictional next-step summary in project history screenshot" },
-  },
-];
-
-function ReviewOrderWalkthrough() {
-  const tr=useCopy();
-  const {lang}=useLocale();
-  const [completed,setCompleted]=useState<number[]>([]);
-  const [loaded,setLoaded]=useState(false);
-  const [storageAvailable,setStorageAvailable]=useState(false);
-  const storageKey="capistor:hardware-review-walkthrough:v1";
-
-  useEffect(()=>{
-    try {
-      const savedSteps=JSON.parse(window.localStorage.getItem(storageKey)??"[]");
-      if(Array.isArray(savedSteps)) setCompleted(savedSteps.filter((value)=>Number.isInteger(value)&&value>=0&&value<reviewWalkthroughSteps.length));
-      setStorageAvailable(true);
-    } catch { setStorageAvailable(false); /* Progress remains available for this visit if storage is disabled. */ }
-    setLoaded(true);
-  },[]);
-
-  function toggleCheckpoint(index:number) {
-    const next=completed.includes(index)?completed.filter((step)=>step!==index):[...completed,index].sort((a,b)=>a-b);
-    setCompleted(next);
-    try { window.localStorage.setItem(storageKey,JSON.stringify(next)); setStorageAvailable(true); }
-    catch { setStorageAvailable(false); /* The walkthrough still works without browser storage. */ }
-  }
-
-  function reset() {
-    setCompleted([]);
-    try { window.localStorage.removeItem(storageKey); setStorageAvailable(true); }
-    catch { setStorageAvailable(false); /* Reset the visible state even if storage is disabled. */ }
-  }
-
-  const progress=completed.length/reviewWalkthroughSteps.length;
-  let pathProgress=0;
-  while(completed.includes(pathProgress)) pathProgress++;
-  return (
-    <section className="review-walkthrough" id="order-walkthrough" aria-labelledby="review-walkthrough-title" dir={lang==="ar"?"rtl":"ltr"}>
-      <div className="review-walkthrough-heading">
-        <div>
-          <p className="eyebrow">{tr("YOUR ORDER, STEP BY STEP")}</p>
-          <h2 id="review-walkthrough-title">{tr("From your first question to a practical next step")}</h2>
-          <p>{tr("Follow the path before you order. Mark checkpoints as you prepare; progress is stored on this device when browser storage is available.")}</p>
-        </div>
-        <button className="small-button walkthrough-reset" type="button" onClick={reset} disabled={!completed.length}>{tr("Reset checkpoints")}</button>
-      </div>
-      <div className="walkthrough-progress" role="status" aria-live="polite">
-        <span>{tr("Preparation checkpoints")}: {completed.length}/{reviewWalkthroughSteps.length}</span>
-        <div className="walkthrough-progress-track" role="progressbar" aria-label={tr("Preparation checkpoints")}
-          aria-valuemin={0} aria-valuemax={reviewWalkthroughSteps.length} aria-valuenow={completed.length}>
-          <span style={{width:`${progress*100}%`}} />
-        </div>
-        {loaded && <span className="micro">{tr(storageAvailable?"Saved on this device":"Progress is for this visit only")}</span>}
-      </div>
-      <ol className="review-walkthrough-map">
-        {reviewWalkthroughSteps.map((step,index)=>{
-          const isDone=completed.includes(index);
-          return <li className={`review-walkthrough-step${isDone?" is-complete":""}${index<pathProgress?" is-path-complete":""}`} key={step.title}>
-            <span className="walkthrough-step-number" aria-hidden="true">{String(index+1).padStart(2,"0")}</span>
-            <h3>{tr(step.title)}</h3>
-            <p>{tr(step.detail)}</p>
-            {step.screenshot && <figure className="walkthrough-step-screenshot">
-              <a href={step.screenshot.src} target="_blank" rel="noreferrer" aria-label={`${tr(step.screenshot.alt)} — ${tr("Fictional example")}`}>
-                <img src={step.screenshot.src} alt={tr(step.screenshot.alt)} loading="lazy" />
-              </a>
-              <figcaption>{tr("Fictional example")}</figcaption>
-            </figure>}
-            <button className="walkthrough-checkpoint" type="button" aria-pressed={isDone} onClick={()=>toggleCheckpoint(index)}>
-              <span aria-hidden="true">{isDone?"✓":"○"}</span>{tr(isDone?"Done":"Mark complete")}
-            </button>
-          </li>;
-        })}
-      </ol>
-      <p className="walkthrough-example"><strong>{tr("Fictional example")}</strong> · {tr("A small greenhouse team wants to know whether one battery-powered soil sensor can report useful moisture readings. The review can help them choose the first experiment; it does not deliver a sensor design or prove field performance.")}</p>
-      <p className="walkthrough-demo-note">{tr("This is a self-guided overview of the public service flow. Bespoke PCB projects use their own agreed scope, deliverables and project checkpoints.")}</p>
-      <div className="walkthrough-boundary">
-        <strong>{tr("What this review gives you")}</strong>
-        <p>{tr("A 45-minute consultation, a written feasibility and next-steps summary, and one follow-up question round. Detailed circuit design, physical testing, certification and market validation are outside this service.")}</p>
-        <Link className="text-link" to="/journal/hardware-idea-review-guide">{tr("Read the detailed preparation guide")} <Arrow /></Link>
-      </div>
-    </section>
-  );
-}
 
 const clientReviews: {
   project: string;
@@ -254,6 +159,7 @@ export function Home() {
       <section className="section" id="start-here">
         <div className="section-heading"><h2>{tr("Compare services")}</h2><Link className="text-link" to="/services">{tr("All engineering services →")}</Link></div>
         <ServiceComparison featured />
+        <EngineeringTime />
         <div className="prototype-band"><div><h3>{tr("Need a complete working prototype?")}</h3><p>{tr("Plan the electronics, firmware, enclosure and testing together.")}</p></div><ButtonLink to={"/services/"+prototypeSlug}>{tr("Explore prototype development")}</ButtonLink></div>
       </section>
       <section className="section review-preview" aria-labelledby="review-preview-title">
@@ -430,6 +336,20 @@ const serviceOutcomes: Record<string, string> = {
   "pcb-pre-order-review": "Get a prioritised list of findings you can act on before submitting your files to a fabricator.",
 };
 
+function ConsultationBookingIntro({ enabled }: { enabled: boolean }) {
+  const [time,setTime] = useState<CalendarTime|null>(null);
+  const { text } = useCalendarLanguage();
+  const query = time ? new URLSearchParams({slot:time.id,date:dubaiDay(time.starts_at)}) : null;
+  return <div className="stack-form">
+    <CallCalendar id="call-calendar" value={time} onSelect={setTime} />
+    {query && enabled && <ButtonLink to={`/checkout/${consultationSlug}?${query}`}>{text("Continue with this time","المتابعة بهذا الموعد")}</ButtonLink>}
+    <p className="micro">{text(
+      "Choose a time, describe your question, then pay securely through Stripe. The time is held when you save the order and confirmed after payment.",
+      "اختر الوقت، ثم اشرح سؤالك وادفع بأمان عبر Stripe. يُحجز الوقت مؤقتًا عند حفظ الطلب ويُؤكّد بعد الدفع.",
+    )}</p>
+  </div>;
+}
+
 export function ItemPage() {
   const tr=useCopy();
   const { slug } = useParams();
@@ -469,10 +389,14 @@ export function ItemPage() {
           <h1>{tr(item.title)}</h1>
           <p className="large-copy">{tr(item.summary)}</p>
           {item.kind==="service" && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) &&
-            <div className="service-action"><strong>{item.slug===prototypeSlug?tr("Priced by proposal"):(item.requires_quote?tr("From "):"")+money(item.price_minor,item.currency)}</strong>
-              <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?tr("Request a quote"):tr("Continue to checkout")}</ButtonLink>
+            <div className="service-action"><strong>{item.slug===prototypeSlug?tr("Priced by proposal"):(item.slug==="hourly-engineering"?"":item.requires_quote?tr("From "):"")+money(item.price_minor,item.currency)+(item.slug==="hourly-engineering"?tr(" / hour"):"")}</strong>
+              {item.slug===consultationSlug
+                ? business.stripe_enabled && <a className="button" href="#call-calendar">{tr("Choose a date")}</a>
+                : <ButtonLink to={"/checkout/"+item.slug}>{item.requires_quote?tr("Request a quote"):tr("Continue to checkout")}</ButtonLink>}
             </div>}
-          {item.booking_required && <Availability />}
+          {item.slug===consultationSlug
+            ? <ConsultationBookingIntro enabled={available && business.legal_approved && business.stripe_enabled && item.checkout_enabled} />
+            : item.booking_required && <Availability />}
           {visual && (
             <figure className="service-example">
               <img className="item-image" src={visual.image}
@@ -485,10 +409,14 @@ export function ItemPage() {
           )}
           {serviceOutcomes[item.slug] && <p className="large-copy">{tr(serviceOutcomes[item.slug])}</p>}
           <div className="prose-text">{tr(item.description)}</div>
-          {item.slug==="hardware-idea-review" && <>
-            <ReviewOrderWalkthrough />
-            <OrderMilestonesPreview />
-          </>}
+          {item.slug==="hourly-engineering"&&<section className="time-example">
+            <h2>{tr("How the time limit works")}</h2>
+            <p>{tr("For example, if we estimate two to four hours at $60 an hour and you choose three, you authorise up to $180 before any discount. The timer stops at three hours. More time requires a new agreement.")}</p>
+            <div dir="ltr" className="time-stops" aria-hidden="true">{[50,80,90,100].map(n=><b key={n}>{n}%</b>)}</div>
+            <p>{tr("At 50%, 80%, 90% and 100% you’ll get an email with the latest findings and a link to any shared files. Your order shows the time log and the unused balance.")}</p>
+          </section>}
+          {item.slug==="hardware-idea-review" && <HardwareReviewJourney />}
+          {item.slug==="custom-pcb-design" && <OrderMilestonesPreview />}
           <section>
             <h2>{tr("What’s included")}</h2>
             <ul className="deliverables-list">{item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}><span aria-hidden="true">✓</span>{tr(entry)}</li>)}</ul>
@@ -502,6 +430,11 @@ export function ItemPage() {
               <h2>{tr("Usage licence · version")} {tr(item.version??"")}</h2>
               <p>{tr("Use and modify the files for your own personal or internal company projects. Ownership stays with Capistor; resale and redistribution are not permitted.")}</p>
               <details><summary>{tr("Read the full product licence")}</summary><p className="prose-text">{tr(item.license_text??"")}</p></details>
+            </section>
+          ) : item.slug===consultationSlug ? (
+            <section>
+              <h2>{tr("Bring a focused question")}</h2>
+              <p>{tr("Tell us the decision you need to make and what you’ve tried. After payment your joining link and calendar download appear in the order workspace.")}</p>
             </section>
           ) : item.booking_required ? (
             <section>
@@ -521,17 +454,17 @@ export function ItemPage() {
         </article>
         <aside className="order-card">
           <p className="eyebrow">
-            {item.kind==="digital" && !item.checkout_enabled ? tr("DESIGN LIBRARY") : item.slug===prototypeSlug?tr("CUSTOM PROJECT"):item.requires_quote
+            {item.kind==="digital" && !item.checkout_enabled ? tr("DESIGN LIBRARY") : item.slug==="hourly-engineering"?tr("Hourly rate"):item.slug===prototypeSlug?tr("CUSTOM PROJECT"):item.requires_quote
               ? tr("STARTING FROM")
               : available
                 ? item.kind === "digital" ? tr("DIGITAL DOWNLOAD") : tr("YOUR SERVICE")
                 : tr("GUIDE PRICE")}
           </p>
           <div className="big-price">
-            {item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)}
+            {item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)+(item.slug==="hourly-engineering"?tr(" / hour"):"")}
           </div>
           <p className="price-note">
-            {item.kind==="digital" && !item.checkout_enabled ? tr("No downloads or payments are available for this preview.") : item.requires_quote ? tr("Final scope and price are agreed before payment.") : item.tax_mode === "automatic"
+            {item.kind==="digital" && !item.checkout_enabled ? tr("No downloads or payments are available for this preview.") : item.slug==="hourly-engineering" ? tr("Agree the estimate, then choose your authorized hours and maximum prepaid amount. Extra time requires separate approval.") : item.requires_quote ? tr("Final scope and price are agreed before payment.") : item.tax_mode === "automatic"
               ? tr("Includes applicable tax, calculated at checkout.")
               : item.tax_bps
                 ? `Plus ${item.tax_bps / 100}% tax · total ${money(item.price_minor + Math.round((item.price_minor * item.tax_bps) / 10000), item.currency)}`
@@ -544,14 +477,17 @@ export function ItemPage() {
                 ? tr("After confirmed payment")
                 : item.requires_quote
                   ? tr("Agreed in your proposal")
+                  : item.slug===consultationSlug ? tr("60-minute live consultation")
                   : item.delivery_days+" "+tr("business days after kickoff")}
             </dd>
-            <dt>{item.kind === "digital" ? tr("Release") : tr("Revisions")}</dt>
-            <dd>
-              {item.kind === "digital"
-                ? tr("Version")+" "+tr(item.version??"")
-                : item.revision_limit+" "+tr("included round(s)")}
-            </dd>
+            {item.slug!==consultationSlug && <>
+              <dt>{item.kind === "digital" ? tr("Release") : tr("Revisions")}</dt>
+              <dd>
+                {item.kind === "digital"
+                  ? tr("Version")+" "+tr(item.version??"")
+                  : item.revision_limit+" "+tr("included round(s)")}
+              </dd>
+            </>}
           </dl>
           <div className="order-trust">
             <strong>{tr("100% engineering-flaw guarantee")}</strong>
@@ -561,8 +497,11 @@ export function ItemPage() {
           </div>
           {available &&
           business.legal_approved &&
+          (item.slug!==consultationSlug || business.stripe_enabled) &&
           (item.checkout_enabled || item.requires_quote) ? (
-            <ButtonLink to={`/checkout/${item.slug}`}>{item.requires_quote ? tr("Request a quote") : tr("Continue to checkout")}</ButtonLink>
+            item.slug===consultationSlug
+              ? <a className="button" href="#call-calendar">{tr("Choose a date")}</a>
+              : <ButtonLink to={`/checkout/${item.slug}`}>{item.requires_quote ? tr("Request a quote") : tr("Continue to checkout")}</ButtonLink>
           ) : (
             <>
               <Notice>
@@ -604,18 +543,26 @@ export function CheckoutPage() {
   return <div className="page-wrap">
     <PageIntro label={item?.requires_quote ? tr("QUOTE REQUEST") : tr("CHECKOUT")} title={item?.requires_quote ? tr("Tell us about your project") : tr("Review your order")}><p>{item?.requires_quote?tr("Describe the work first. You won’t be charged for requesting a quote."):tr("Check the details and review the terms before payment.")}</p></PageIntro>
     <ol className="checkout-steps" aria-label={tr("Checkout progress")}>
-      <li aria-current="step">{item?.requires_quote?tr("Project brief"):tr("Your details")}</li>
-      <li>{item?.kind === "digital" ? tr("Licence & policies") : tr("Agreements")}</li>
-      <li>{tr("Payment")}</li><li>{item?.kind === "digital" ? tr("Downloads") : tr("Project or booking")}</li>
+      {item?.slug===consultationSlug ? <>
+        <li aria-current="step">{tr("Time and question")}</li>
+        <li>{tr("Reservation")}</li>
+        <li>{tr("Payment")}</li>
+        <li>{tr("Confirmed call")}</li>
+      </> : <>
+        <li aria-current="step">{item?.requires_quote?tr("Project brief"):tr("Your details")}</li>
+        <li>{item?.kind === "digital" ? tr("Licence & policies") : tr("Agreements")}</li>
+        <li>{tr("Payment")}</li><li>{item?.kind === "digital" ? tr("Downloads") : tr("Project or booking")}</li>
+      </>}
     </ol>
-    {loading ? <p role="status">{tr("Loading your order…")}</p> : item && available && business.legal_approved && (item.checkout_enabled || item.requires_quote) ?
+    {loading ? <p role="status">{tr("Loading your order…")}</p> : item && available && business.legal_approved &&
+      (item.slug!==consultationSlug || business.stripe_enabled) && (item.checkout_enabled || item.requires_quote) ?
       <div className="checkout-layout">
         <section className="checkout-form-panel"><h2>{item.kind==="service"?tr("Your project"):tr("Your contact details")}</h2><OrderForm key={item.slug} item={item} /></section>
         <aside className="order-card checkout-summary" aria-label={tr("Order summary")}>
           {checkoutVisual && <img src={checkoutVisual.thumbnail} alt={tr(checkoutVisual.caption)} />}
           <p className="eyebrow">{item.requires_quote?tr("QUOTE REQUEST"):tr("ORDER SUMMARY")}</p><h2>{tr(item.title)}</h2>
-          <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)}</div>
-          <p className="price-note">{item.slug===prototypeSlug ? tr("Scope, price and timing are agreed in your proposal.") : item.requires_quote ? tr("Starting price. Your final quote is agreed before payment.") : item.tax_mode === "automatic" ? tr("Includes applicable tax, calculated at checkout.") : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : tr("No additional tax is added.")}</p>
+          <div className="big-price">{item.kind==="digital" && !item.checkout_enabled ? tr("Preview only") : item.slug===prototypeSlug?tr("By quote"):money(item.price_minor, item.currency)+(item.slug==="hourly-engineering"?tr(" / hour"):"")}</div>
+          <p className="price-note">{item.slug===prototypeSlug ? tr("Scope, price and timing are agreed in your proposal.") : item.slug==="hourly-engineering" ? tr("Hourly rate. Choose authorized hours within the staff estimate before any payment.") : item.requires_quote ? tr("Starting price. Your final quote is agreed before payment.") : item.tax_mode === "automatic" ? tr("Includes applicable tax, calculated at checkout.") : item.tax_bps ? `Plus ${item.tax_bps / 100}% tax.` : tr("No additional tax is added.")}</p>
           <div className="order-trust"><span>{item.kind === "digital" ? tr("Files unlock after payment verification") : tr("Scope and terms reviewed before payment")}</span><span>{tr("Order history in your account")}</span></div>
           <Link className="text-link" to={`/${item.kind === "digital" ? "shop" : "services"}/${item.slug}`}>{tr("Review full details")}</Link>
         </aside>
@@ -626,6 +573,10 @@ function OrderForm({ item }: { item: ShopItem }) {
   const tr=useCopy();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const scheduledCall = item.slug === consultationSlug;
+  const [callTime,setCallTime] = useState<CalendarTime|null>(null);
+  const checkoutPath = `/checkout/${item.slug}${scheduledCall && query.size ? "?" + query.toString() : ""}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requestKey] = useState(() => crypto.randomUUID());
@@ -638,12 +589,17 @@ function OrderForm({ item }: { item: ShopItem }) {
   }, [item.id, item.kind, user]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (scheduledCall && !callTime) {
+      setError(tr("Choose an available call time first."));
+      return;
+    }
     setBusy(true);
     setError("");
     const f = new FormData(e.currentTarget);
     try {
       const r = await api<{ id: string }>("create-order", {
         item_id: item.id,
+        ...(scheduledCall && callTime ? {call_slot_id:callTime.id} : {}),
         prototype: item.slug===prototypeSlug,
         request_key: requestKey,
         client_name: f.get("name"),
@@ -672,13 +628,15 @@ function OrderForm({ item }: { item: ShopItem }) {
       {item.kind==="service" && <BriefInput slug={item.slug} />}
       <p>{tr("Sign in to save this request to your private workspace and review the terms.")}</p>
       <ButtonLink
-        to={`/login?next=${encodeURIComponent(`/checkout/${item.slug}`)}`}
+        to={`/login?next=${encodeURIComponent(checkoutPath)}`}
       >
         {tr("Sign in to continue")}
       </ButtonLink></div>
     );
   return (
     <form onSubmit={submit} className="stack-form">
+      {scheduledCall && <CallCalendar value={callTime} onSelect={setCallTime} initialSlot={query.get("slot")}
+        initialDay={query.get("date")} disabled={busy} />}
       {item.kind==="service" && <BriefInput slug={item.slug} />}
       <label>
         {tr("Your full name")}
@@ -743,9 +701,11 @@ function OrderForm({ item }: { item: ShopItem }) {
         </span>
       </label>
       {error && <Notice error>{tr(error)}</Notice>}
-      <button disabled={busy} className="button full">
+      <button disabled={busy || (scheduledCall && !callTime)} className="button full">
         {busy
           ? tr("Creating your workspace…")
+          : scheduledCall
+            ? tr("Reserve time and review payment")
           : item.kind === "digital"
             ? tr("Review order & pay")
             : item.booking_required
@@ -754,7 +714,9 @@ function OrderForm({ item }: { item: ShopItem }) {
         <Arrow />
       </button>
       <p className="micro">
-        {item.kind === "digital"
+        {scheduledCall
+          ? tr("Saving your order holds the selected time for 15 minutes. Start Stripe checkout within that window to keep your reservation while paying.")
+          : item.kind === "digital"
           ? tr("You will see payment options before paying.")
           : item.booking_required
             ? tr("After payment, choose an available call time in your workspace.")
@@ -827,19 +789,7 @@ export function About() {
               {tr("Verify the business registration")} <Arrow />
             </a>
           )}
-          {business.license_url && business.license_redacted_confirmed && (
-            <a
-              className="text-link"
-              href={business.license_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {tr("View the redacted business licence")} <Arrow />
-            </a>
-          )}
-          <p>
-            {tr("Request company documents before committing to a project. Sensitive personal information is withheld from public copies.")}
-          </p>
+          <CompanyLicence />
         </article>
       </div>
       <section className="section two-col">

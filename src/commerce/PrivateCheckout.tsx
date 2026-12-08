@@ -50,13 +50,13 @@ export default function PrivateCheckout(){
         <label>{t("Company (optional)","الشركة (اختياري)")}<input name="company" autoComplete="organization" maxLength={200}/></label>
         <label>{t("Phone with country code","رقم الهاتف مع مفتاح الدولة")}<input type="tel" name="phone" dir="ltr" required autoComplete="tel" placeholder="+971 50 123 4567" maxLength={28}/></label>
         <label>{t("Billing address","عنوان الفوترة")}<input name="address" required autoComplete="street-address" maxLength={500}/></label>
-        <label className="checkbox"><input required type="checkbox" name="confirmed"/><span>{t("I confirm this is the revision I requested and accept the licence, ","أؤكد أن هذا الإصدار هو المطلوب وأوافق على الترخيص و")}<Link target="_blank" to="/legal/terms">{t("terms","الشروط")}</Link> · <Link target="_blank" to="/legal/privacy">{t("privacy policy","الخصوصية")}</Link> · <Link target="_blank" to="/legal/refunds">{t("refund policy","سياسة الاسترداد")}</Link>.</span></label>
+        <label className="checkbox"><input required type="checkbox" name="confirmed"/><span>{t("I confirm this is the revision I requested and accept the project ownership terms, ","أؤكد أن هذا الإصدار هو المطلوب وأوافق على شروط ملكية المشروع و")}<Link target="_blank" to="/legal/terms">{t("terms","الشروط")}</Link> · <Link target="_blank" to="/legal/privacy">{t("privacy policy","الخصوصية")}</Link> · <Link target="_blank" to="/legal/refunds">{t("refund policy","سياسة الاسترداد")}</Link>.</span></label>
         <button className="button" disabled={busy}>{busy?t("Opening checkout…","جارٍ فتح الدفع…"):t("Continue to Stripe","المتابعة إلى Stripe")+" · "+money(review.amount,"USD")}</button>
       </form>
       <aside className="panel"><h2>{review.title}</h2><p className="big-price" dir="ltr">{money(review.amount,"USD")} USD</p>
         <p>{t("Available in Files after payment verification","تظهر في قسم الملفات بعد التحقق من الدفع")}</p>
         <ul dir="ltr">{review.files.map(f=><li key={f}>{f}</li>)}</ul>
-        <p>{t("Licence","الترخيص")}</p><p className="micro" dir="auto">{review.license}</p>
+        <p>{t("Project ownership","ملكية المشروع")}</p><p className="micro" dir="auto">{review.license}</p>
       </aside>
     </div>}
   </main>;

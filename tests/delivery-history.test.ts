@@ -102,6 +102,8 @@ it("keeps product review decisions even before the release is claimed as an orde
     values($1,$2,$3,'board.zip','application/octet-stream',10,'hash',$4,$5,'quarantined')`,
     [file,item,owner,"private/"+file,"staging/"+file]);
   await db.query("select review_project_file($1,$2,'approved','Initial review')",[file,owner]);
+  // PGlite can timestamp both transactions in the same millisecond. Keep the fixture chronological.
+  await new Promise(resolve=>setTimeout(resolve,5));
   await db.query("select review_project_file($1,$2,'rejected','Later issue')",[file,owner]);
   expect((await db.query("select status,note from project_file_reviews where file_id=$1 order by created_at,id",[file])).rows)
     .toEqual([{status:"approved",note:"Initial review"},{status:"rejected",note:"Later issue"}]);

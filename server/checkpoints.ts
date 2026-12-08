@@ -138,6 +138,9 @@ export async function scheduleProjectMeeting(ctx: Context, order: Order, body: u
 }
 
 export async function projectSummaries(ctx:Context, orders:Order[], staff:boolean) {
+  const pending=await rowsForIds(orders.map(o=>o.id),ids=>allRows((from,to)=>ctx.db.from("client_orders")
+    .select("id,parent_project_id").in("parent_project_id",ids).not("status","in","(cancelled,completed)").order("id").range(from,to)));
+  for(const order of orders)order.openChanges=pending.filter(row=>row.parent_project_id===order.id).length;
   const active=orders.filter(projectOrder);
   const events=await rowsForIds(active.map(o=>o.id), ids=>allRows((from,to)=>ctx.db.from("order_events")
     .select("id,order_id,actor_id,kind,created_at,title,detail,findings,outcome").in("order_id",ids)

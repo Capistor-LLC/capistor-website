@@ -1,3 +1,4 @@
+import { consultationSlug } from "./consultation";
 import {useCopy,LocaleContext,useLocale,translate,type Translate,localeTag} from "../i18n/locale";
 import {useEffect, useState} from "react";
 import {useNavigate,Link} from "react-router-dom";
@@ -12,8 +13,10 @@ import {clearBrief,read,save} from "./draft";
 export function BriefInput({slug}:{slug:string}){
   const tr=useCopy();
  const [text,setText]=useState(()=>read(slug));
- return <label>{tr("Non-confidential project brief")}
-   <textarea dir="auto" name="brief" required maxLength={10000} rows={5} value={text} onChange={e=>{setText(e.target.value);save(slug,e.target.value)}} placeholder={tr("What should the device do? What do you already have?")} />
+ const call = slug===consultationSlug;
+ return <label>{tr(call ? "What question should we work through on the call?" : "Non-confidential project brief")}
+   <textarea dir="auto" name="brief" required minLength={call ? 30 : undefined} maxLength={10000} rows={5} value={text} onChange={e=>{setText(e.target.value);save(slug,e.target.value)}}
+     placeholder={tr(call ? "Describe the hardware, the issue you’re facing, what you tried and the decision you want to make." : "What should the device do? What do you already have?")} />
    <span className="micro">{tr("Keep drawings and sensitive details for the private workspace. This tab keeps your draft for up to an hour.")}</span>
    {text && <button className="text-link" type="button" onClick={()=>{clearBrief(slug);setText("")}}>{tr("Clear draft")}</button>}
  </label>

@@ -1,3 +1,8 @@
+import {projectParts} from "./parts.js";
+import {requestVersion} from "./project-versions.js";
+import {companyLicence} from "./company-licence.js";
+import { callCalendar, changeSelectedCall } from "./scheduling.js";
+import { hourlyView, hourlyEstimate, hourlyAuthorize, hourlyTime, hourlyCompanionPair, hourlyCompanionHeartbeat } from "./hourly.js";
 import { recordWebAnalytics, analyticsOverview } from "./analytics.js";
 import { couponAdmin, couponCode, previewCoupon, saveCoupon } from "./coupons.js";
 import { feedbackAdmin, orderFeedback, submitOrderFeedback } from "./feedback.js";
@@ -48,6 +53,7 @@ export const SIGNING_CONSENT =
 const getActions = new Set([
   "catalog",
   "consultation-preview",
+  "call-calendar",
   "orders",
   "order",
   "export",
@@ -124,6 +130,7 @@ export default async function handler(
     }
     if (action === "track")
       return send(200, await recordWebAnalytics(database(), await readBody(req), req.headers["cf-connecting-ip"]));
+    if (action === "call-calendar") return send(200, await callCalendar(database(), url.searchParams.get("month")));
     if (action === "consultation-preview") {
       const rows = check(await database().from("availability_slots").select("starts_at,ends_at")
         .eq("status","open").gt("starts_at",new Date(Date.now()+900000).toISOString()).order("starts_at").limit(20));
@@ -160,6 +167,12 @@ export default async function handler(
         sandbox: paymentMode() === "test",
       });
     }
+    if(action==="hourly-companion-heartbeat"){
+      let companionBody:unknown;
+      try{companionBody=JSON.parse((await readBody(req)).toString());}
+      catch{throw new HttpError(400,"Invalid companion request.");}
+      return send(200,await hourlyCompanionHeartbeat(req.headers.authorization,companionBody));
+    }
     const ctx = await authenticate(req.headers.authorization);
     const queryId = () => id.parse(url.searchParams.get("id"));
     const raw = req.method === "POST" ? await readBody(req) : null;
@@ -173,6 +186,15 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "hourly": result=await hourlyView(ctx,body);break;
+      case "hourly-estimate": result=await hourlyEstimate(ctx,body);break;
+      case "hourly-authorize": result=await hourlyAuthorize(ctx,body);break;
+      case "hourly-time": result=await hourlyTime(ctx,body);break;
+      case "hourly-companion-pair": result=await hourlyCompanionPair(ctx,body);break;
+      case "licence-challenge":
+      case "company-licence":
+        result=await companyLicence(ctx,body,action==="licence-challenge");
+        break;
       case "delivery-checks":
       case "publish-delivery-checks":
         result=await deliveryChecks(ctx,body,action==="publish-delivery-checks");
@@ -196,12 +218,19 @@ export default async function handler(
             .from("client_orders")
             .select("*")
             .eq("client_id", ctx.user.id)
+            .is("parent_project_id",null)
             .order("created_at", { ascending: false })
             .limit(200),
         ), false);
         break;
       case "order":
         result = await detail(ctx, queryId());
+        break;
+      case "project-parts":
+        result=await projectParts(ctx,body);
+        break;
+      case "request-version":
+        result=await requestVersion(ctx,body);
         break;
       case "create-order":
         result = await createOrder(ctx, body);
@@ -426,13 +455,16 @@ export default async function handler(
         result = await recordNegotiation(ctx, body);
         break;
       case "calendar":
-        result = await listCalendar(ctx);
+        result = await listCalendar(ctx, url.searchParams.get("month"));
         break;
       case "add-availability":
         result = await addAvailability(ctx, body);
         break;
       case "set-availability":
         result = await setAvailability(ctx, body);
+        break;
+      case "choose-call-slot":
+        result = await changeSelectedCall(ctx, body);
         break;
       case "available-slots":
         result = await availableSlots(ctx, queryId());

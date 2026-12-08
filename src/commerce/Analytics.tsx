@@ -170,7 +170,7 @@ export default function Analytics() {
   if (choice || (!reopened && !permittedPath)) return null;
   return (
     <aside className="consent-banner" aria-label={tr("Analytics preference")}>
-      <p>{tr("Allow optional analytics on Google referrals, browsing and checkout? Your brief, files and payment details stay private.")}</p>
+      <p>{tr("Allow optional analytics on how you found the site, browsing and checkout? Your brief, files and payment details stay private.")}</p>
       <div className="actions">
         <button onClick={() => decide("granted")}>{tr("Allow analytics")}</button>
         <button onClick={() => decide("denied")}>{tr("No thanks")}</button>

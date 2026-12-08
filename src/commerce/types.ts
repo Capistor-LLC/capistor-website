@@ -1,4 +1,6 @@
+import type { CallReservation } from "./consultation.js";
 export type ShopItem = {
+  project_revision?: import("./versionModel.js").RevisionLink;
   id: string;
   slug: string;
   title: string;
@@ -24,8 +26,13 @@ export type ShopItem = {
   requires_quote: boolean;
   agreement_required: boolean;
   booking_required: boolean;
+  hourly_policy_version?: string;
+  hourly_authorized_minutes?: number;
+  hourly_rate_minor?: number;
 };
 export type Order = {
+  parent_project_id?: string | null;
+  openChanges?: number;
   drafts?: number;
   needsPlan?: boolean;
   lastIncoming?: string;
@@ -111,6 +118,10 @@ export type ProjectPlan = {
   remaining: ProjectStep[];
 };
 export type OrderDetail = {
+  hasParts?:boolean;
+  revisions?: import("./versionModel.js").RevisionSummary[];
+  ownership?: {statement:string;recorded_at:string} | null;
+  callReservation?: CallReservation | null;
   project?: ProjectPlan;
   meetings?: Appointment[];
   mailReady?: boolean;

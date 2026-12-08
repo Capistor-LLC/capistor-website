@@ -1,3 +1,4 @@
+import { calendarRange } from "./scheduling.js";
 import { z } from "zod";
 import type { Context } from "./auth.js";
 import { administrator, staffRole } from "./auth.js";
@@ -182,44 +183,48 @@ export async function recordNegotiation(ctx: Context, body: unknown) {
   return { ok: true };
 }
 
-export async function listCalendar(ctx: Context) {
+export async function listCalendar(ctx: Context, month: string | null = null) {
   staffRole(ctx, ["owner", "admin", "sales", "support", "engineer"]);
-  const [slots, appointments, meetings] = await Promise.all([
-    ctx.db.from("availability_slots").select("*").order("starts_at").gte("ends_at", new Date().toISOString()).limit(500),
-    ctx.db.from("appointments").select("*,client_orders(reference)").order("starts_at").gte("ends_at", new Date(Date.now() - 86400000).toISOString()).limit(500),
-    ctx.db.from("project_meetings").select("*,client_orders(reference)").eq("status","scheduled")
-      .gte("ends_at",new Date().toISOString()).order("starts_at"),
+  const range=calendarRange(month);
+  const now = new Date().toISOString();
+  const appointments = () => ctx.db.from("appointments").select("*,client_orders(reference)");
+  const meetings = () => ctx.db.from("project_meetings").select("*,client_orders(reference)");
+  const [slots, appointmentsInMonth, meetingsInMonth, upcomingCalls, upcomingMeetings, reservations, rescheduleTimes] = await Promise.all([
+    ctx.db.from("availability_slots").select("id,starts_at,ends_at,status").gte("starts_at",range.start).lt("starts_at",range.end).order("starts_at").limit(500),
+    appointments().lt("starts_at",range.end).gt("ends_at",range.start).order("starts_at").limit(500),
+    meetings().lt("starts_at",range.end).gt("ends_at",range.start).order("starts_at").limit(500),
+    appointments().eq("status","scheduled").gt("ends_at",now).order("starts_at").limit(8),
+    meetings().eq("status","scheduled").gt("ends_at",now).order("starts_at").limit(8),
+    ctx.db.from("call_reservations").select("id,order_id,starts_at,ends_at,expires_at,state,client_orders(reference)")
+      .gte("starts_at",range.start).lt("starts_at",range.end).gt("ends_at",now)
+      .in("state",["selected","checkout"]).order("starts_at").limit(500),
+    ctx.db.from("availability_slots").select("id,starts_at,ends_at,status").gte("starts_at",now)
+      .eq("status","open").order("starts_at").limit(500),
   ]);
-  return { slots: check(slots), appointments: check(appointments), meetings: check(meetings) };
+  return {
+    slots: check(slots), rescheduleTimes:check(rescheduleTimes), appointments: check(appointmentsInMonth), meetings: check(meetingsInMonth),
+    upcoming: [
+      ...check(upcomingCalls).map(call => ({...call, kind: "consultation"})),
+      ...check(upcomingMeetings).map(meeting => ({...meeting, kind: "project"})),
+    ].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)).slice(0,8),
+    reservations: check(reservations).filter(hold => hold.state==="checkout" || Date.parse(hold.expires_at)>Date.now()),
+  };
 }
 
 export async function addAvailability(ctx: Context, body: unknown) {
   staffRole(ctx, ["owner", "admin", "sales"]);
-  const b = z
-    .object({ starts_at: z.string().datetime(), ends_at: z.string().datetime() })
-    .parse(body);
-  if (new Date(b.ends_at) <= new Date(b.starts_at) || new Date(b.starts_at) <= new Date())
-    throw new HttpError(400, "Choose a future time with an end after the start");
-  const overlaps=check(await ctx.db.from("availability_slots").select("id")
-    .lt("starts_at",b.ends_at).gt("ends_at",b.starts_at).limit(1));
-  const meetings=check(await ctx.db.from("project_meetings").select("id").eq("status","scheduled")
-    .lt("starts_at",b.ends_at).gt("ends_at",b.starts_at).limit(1));
-  if(overlaps.length || meetings.length) throw new HttpError(409,"This time overlaps an existing slot or project meeting.");
-  return check(
-    await ctx.db
-      .from("availability_slots")
-      .insert({ ...b, created_by: ctx.user.id })
-      .select("*")
-      .single(),
-  );
+  const b = z.object({ starts_at:z.string().datetime(), ends_at:z.string().datetime() }).parse(body);
+  const result = await ctx.db.rpc("add_calendar_slot",{p_actor:ctx.user.id,p_start:b.starts_at,p_end:b.ends_at});
+  if (result.error?.code === "P0001")
+    throw new HttpError(409,"Choose an open future time with an end after the start. This time overlaps the calendar or is already past.");
+  return {id:check(result)};
 }
 
 export async function setAvailability(ctx: Context, body: unknown) {
   staffRole(ctx, ["owner", "admin", "sales"]);
   const b = z.object({id, status:z.enum(["open", "blocked"])}).parse(body);
-  const slot = check(await ctx.db.from("availability_slots").update({status:b.status})
-    .eq("id",b.id).in("status",["open","blocked"]).gt("starts_at",new Date().toISOString()).select("id").maybeSingle());
-  if (!slot) throw new HttpError(409,"This time is booked, held or already past. Manage its appointment instead.");
+  const changed = check(await ctx.db.rpc("set_calendar_slot",{p_id:b.id,p_status:b.status}));
+  if (!changed) throw new HttpError(409,"This time is booked, held or already past. Manage its appointment instead.");
   return {ok:true};
 }
 

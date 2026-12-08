@@ -1,4 +1,10 @@
+import PartsPanel from "./PartsPanel";
+import CallReservationPanel from "./CallReservationPanel";
+import { consultationSlug, dubaiTimezone } from "./consultation";
+import {Ownership,ProjectVersions} from "./ProjectVersions";
+import {supportsVersions,versionLabels} from "./versionModel";
 import { PromotionField, type AppliedPromotion } from "./Coupons";
+import HourlyPanel from "./HourlyPanel";
 import { OrderFeedback } from "./Feedback";
 import "./customer-feedback.css";
 import DownloadAll from "./DownloadAll";
@@ -154,6 +160,11 @@ export function Portal() {
   );
 }
 export function OrderPage() {
+  const {id}=useParams();
+  return <SelectedOrder key={id}/>;
+}
+function SelectedOrder() {
+  const [chosenVersion,chooseVersion]=useState("");
   const tr=useCopy();
   const { id } = useParams();
   const location = useLocation();
@@ -162,12 +173,22 @@ export function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [selected, setTab] = useState(() => {
     const query = new URLSearchParams(location.search);
+    if (query.get("tab")==="parts")return "parts";
+    if (query.get("tab")==="history")return "history";
     if (query.get("tab") === "files") return "files";
+    if (query.get("tab") === "hours") return "hours";
     if (query.get("tab") === "payment") return "payment";
     if (query.get("tab") === "feedback") return "feedback";
     return query.get("tab") === "meetings" ? "meetings" : query.get("tab") === "agreements" ? "agreements" : "";
   });
+  const [partsOpened,setPartsOpened]=useState(false);
+  useEffect(()=>{if(selected==="parts")setPartsOpened(true);},[selected]);
   const [shortcutTarget, setShortcutTarget] = useState("");
+  useEffect(()=>{
+    if(location.hash==="#order-follow-up-message"&&data?.order.id){
+      setTab("history");setShortcutTarget("order-follow-up-message");
+    }
+  },[location.key,location.hash,data?.order.id]);
   useEffect(() => {
     if (!shortcutTarget) return;
     const target = document.getElementById(shortcutTarget);
@@ -176,13 +197,21 @@ export function OrderPage() {
       target.scrollIntoView({ block: "center" });
     }
     setShortcutTarget("");
-  }, [shortcutTarget]);
+  }, [shortcutTarget, selected]);
   const [promotion, setPromotion] = useState<AppliedPromotion | null>(null);
   const [promotionNeedsCheck, setPromotionNeedsCheck] = useState(false);
   useEffect(() => { setPromotion(null); setPromotionNeedsCheck(false); }, [id]);
   const [bank, setBank] = useState<Record<string, string> | null>(null);
   const { business } = useCatalog();
   const { user } = useAuth();
+  const [calendarNow,setCalendarNow] = useState(Date.now);
+  const scheduledCall = data?.order.item_snapshot.slug===consultationSlug;
+  const watchingReservation = scheduledCall && data?.order.status==="awaiting_payment";
+  useEffect(()=>{
+    if (!watchingReservation) return;
+    const timer=window.setInterval(()=>setCalendarNow(Date.now()),3000);
+    return ()=>clearInterval(timer);
+  },[watchingReservation]);
   const refresh = useCallback(async () => {
     try {
       setData(await api<OrderDetail>("order", undefined, { id: id! }));
@@ -247,6 +276,8 @@ export function OrderPage() {
       </div>
     );
   const { order: o, documents, signatures } = data;
+  const callCanPay = !scheduledCall || (data.callReservation &&
+    ["selected","checkout"].includes(data.callReservation.state) && Date.parse(data.callReservation.expires_at)>calendarNow);
   const showReviewFollowUp = o.item_snapshot.slug === "hardware-idea-review" && o.item_snapshot.revision_limit > 0;
   const project = data.project;
   const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
@@ -255,10 +286,16 @@ export function OrderPage() {
   const privateRelease=o.item_snapshot.slug?.startsWith("private-release-");
   const deliveryFiles=[...data.files.filter(f=>f.uploaded_by!==o.client_id),...data.downloads]
     .filter(f=>f.status==="approved").sort((a,b)=>a.filename.localeCompare(b.filename));
+  const labels=versionLabels(deliveryFiles);
+  const hasVersions=supportsVersions(o)||!!o.parent_project_id;
+  const base=labels.includes(chosenVersion)?chosenVersion:labels[0]||"";
+  const shownFiles=hasVersions&&base?deliveryFiles.filter(f=>f.version_label===base):deliveryFiles;
+  const reportVersion=new URLSearchParams(location.search).get("version");
   const processing = location.search.includes("payment=processing") && ["unpaid","pending"].includes(o.payment_status);
   const canLeaveFeedback = o.status === "completed" && o.payment_status === "paid" && user?.id === o.client_id;
-  const defaultTab = released ? "files" : processing ? "payment" : project ? "progress" : "history";
-  const tab = selected === "feedback" && !canLeaveFeedback ? defaultTab
+  const isHourly=o.item_snapshot.hourly_policy_version==="1";
+  const defaultTab = released ? "files" : processing ? "payment" : isHourly ? "hours" : project ? "progress" : "history";
+  const tab = (selected==="parts"&&!data.hasParts)||(selected==="hours"&&!isHourly) ? defaultTab : selected === "feedback" && !canLeaveFeedback ? defaultTab
     : !project && ["progress","meetings","manage"].includes(selected) ? "history"
     : selected || defaultTab;
   const latest = documents.filter(
@@ -345,6 +382,8 @@ export function OrderPage() {
         </div>
         {!project && exportsMenu}
       </header>
+      {hasVersions&&(labels.length>0||!!o.parent_project_id||!!data.revisions?.length)&&<ProjectVersions data={data} customer={o.client_id===user?.id} labels={labels} base={base}
+        select={v=>{chooseVersion(v);setTab("files");}}/>}
       {canLeaveFeedback && (
         <section className="panel order-completion" aria-labelledby="order-completion-title">
           <h2 id="order-completion-title">{tr("Thanks for your completed order")}</h2>
@@ -396,6 +435,8 @@ export function OrderPage() {
         {project && <nav className="project-nav panel" aria-label={tr("Project menu")}>
           {Object.entries({
             progress: "Progress", files: "Files", meetings: "Meetings", history: "History", scope: "Project scope",
+            ...(data.hasParts?{parts:"Plan & parts"}:{}),
+            ...(isHourly?{hours:"Engineering hours"}:{}),
             agreements: "NDA & contract", payment: "Payment", support: "Support",
             ...(canLeaveFeedback ? {feedback:"Feedback"} : {}),
             ...(data.isAdmin ? {manage:"Manage order"} : {}),
@@ -405,7 +446,7 @@ export function OrderPage() {
         </nav>}
         <div>
           {!project && <div className="tabs" role="tablist" aria-label={tr("Order sections")}>
-            {[...(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]),
+            {[...(isHourly?["hours"]:[]),...(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]),
               ...(canLeaveFeedback ? ["feedback"] : [])].map((t) => (
               <button
                 key={t}
@@ -419,6 +460,8 @@ export function OrderPage() {
             ))}
           </div>}
           <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tr(humanStatus(tab))}>
+            {data.hasParts&&(partsOpened||tab==="parts")&&<div hidden={tab!=="parts"}><PartsPanel key={o.id} id={o.id} refresh={refresh}/></div>}
+            {isHourly&&(tab==="hours"||data.isAdmin)&&<HourlyPanel key={o.id} activeTab={tab==="hours"} onShow={()=>setTab("hours")} orderId={o.id} onChanged={refresh}/>}
             {tab === "feedback" && canLeaveFeedback && <OrderFeedback key={o.id} orderId={o.id} />}
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
@@ -472,7 +515,7 @@ export function OrderPage() {
                   <h2>{tr("Add to the conversation")}</h2>
                   <label>
                     {tr("Message")}
-                    <textarea id="order-follow-up-message" name="message" required maxLength={10000} />
+                    <textarea key={reportVersion} defaultValue={reportVersion&&labels.includes(reportVersion)?"["+reportVersion+"] ":""} id="order-follow-up-message" name="message" required maxLength={10000} />
                   </label>
                   <p className="micro">
                     {tr("Messages become part of this order’s permanent record.")}
@@ -572,6 +615,7 @@ export function OrderPage() {
                   <p className="micro">
                     {released ? tr("Thank you for your order. Your downloads are ready.") : tr("Files are private. New uploads remain quarantined until reviewed. Approved deliverables require confirmed payment.")}
                   </p>
+                  {privateRelease&&<Ownership data={data}/>}
                   {o.item_snapshot.kind === "service" &&
                     !["cancelled", "completed"].includes(o.status) && (
                     <>
@@ -588,14 +632,14 @@ export function OrderPage() {
                     </>
                   )}
                   {o.payment_status==="paid" && o.client_id===user?.id &&
-                    <DownloadAll files={deliveryFiles} reference={o.reference}/>}
+                    <DownloadAll key={base} files={shownFiles} reference={o.reference}/>}
                   <DeliveryChecks key={o.id} id={o.id}/>
-                  {project && <Gallery files={data.files.filter(file => data.isAdmin || o.payment_status === "paid" || file.uploaded_by === user?.id)}/>}
+                  {project && <Gallery files={data.files.filter(file => (data.isAdmin || o.payment_status === "paid" || file.uploaded_by === user?.id) && (!hasVersions||!base||file.uploaded_by===o.client_id||file.version_label===base))}/>}
                   <Files
                     projectMedia={!!project}
                     reviewHistory={data.fileReviewHistory}
                     canDownload={file => data.isAdmin || o.payment_status === "paid" || file.uploaded_by === user?.id}
-                    files={[...data.files, ...data.downloads].sort((a,b)=>a.filename.localeCompare(b.filename))}
+                    files={[...data.files, ...data.downloads].filter(f=>!hasVersions||!base||f.uploaded_by===o.client_id||f.status!=="approved"||f.version_label===base).sort((a,b)=>a.filename.localeCompare(b.filename))}
                     admin={data.isAdmin}
                     run={action}
                   />
@@ -632,7 +676,8 @@ export function OrderPage() {
                   <strong>{tr("Delivery window:")}</strong>{" "}
                   {deliveryWindow}{tr(", unless your signed agreement states otherwise.")}
                 </p>
-                {o.accepted_license && (
+                {privateRelease&&<Ownership data={data}/>}
+                {!privateRelease&&o.accepted_license && (
                   <details>
                     <summary>{tr("Saved product licence")}</summary>
                     <pre className="document-text">{o.accepted_license}</pre>
@@ -734,14 +779,18 @@ export function OrderPage() {
               <div className="panel">
                 <h2>{tr("Choose how to pay")}</h2>
                 <p className="micro">
-                  {tr("Pay by card or bank transfer. Choosing bank transfer closes any unpaid Stripe checkout first. If a card payment is already processing, wait for confirmation before sending a transfer.")}
+                  {tr(scheduledCall
+                    ? "Stripe confirms your reservation when it verifies payment. Use the same checkout to resume if you leave before paying."
+                    : "Pay by card or bank transfer. Choosing bank transfer closes any unpaid Stripe checkout first. If a card payment is already processing, wait for confirmation before sending a transfer.")}
                 </p>
-                {business.stripe_enabled && (
+                {scheduledCall && <CallReservationPanel key={o.id} orderId={o.id} hold={data.callReservation}
+                  now={calendarNow} busy={busy} refresh={refresh} />}
+                {business.stripe_enabled && (!scheduledCall || callCanPay) && (
                   <>
                     <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} />
                     <button
                       className="button full"
-                      disabled={busy || promotionNeedsCheck}
+                      disabled={busy || promotionNeedsCheck || !callCanPay}
                       onClick={() => void pay("stripe")}
                     >
                       {tr("Continue to Stripe")} <Arrow />
@@ -753,7 +802,7 @@ export function OrderPage() {
                     </p>
                   </>
                 )}
-                {business.bank_enabled &&
+                {!scheduledCall && business.bank_enabled &&
                   o.item_snapshot.tax_mode !== "automatic" && (
                     <button
                       className="button secondary full"
@@ -763,7 +812,7 @@ export function OrderPage() {
                       {tr("Bank transfer instructions")}
                     </button>
                   )}
-                {business.btc_enabled &&
+                {!scheduledCall && business.btc_enabled &&
                   o.item_snapshot.tax_mode !== "automatic" && (
                     <button
                       className="button secondary full"
@@ -774,8 +823,7 @@ export function OrderPage() {
                     </button>
                   )}
                 {!business.stripe_enabled &&
-                  !business.bank_enabled &&
-                  !business.btc_enabled && (
+                  (scheduledCall || (!business.bank_enabled && !business.btc_enabled)) && (
                     <Notice>
                       {tr("Payment options are being prepared. Please contact Capistor.")}
                     </Notice>
@@ -997,12 +1045,16 @@ function AppointmentPanel({
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, [data.appointment, data.order.id, slotAttempt]);
+  const scheduledCall = data.order.item_snapshot.slug===consultationSlug;
+  const timeZone = scheduledCall ? dubaiTimezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (data.appointment)
     return (
       <div className="panel appointment-card">
         <p className="eyebrow">{tr("YOUR CONSULTATION")}</p>
-        <h2>{date(data.appointment.starts_at)}</h2>
-        <p>{Intl.DateTimeFormat().resolvedOptions().timeZone} · {tr(humanStatus(data.appointment.status))}</p>
+        <h2>{scheduledCall
+          ? new Intl.DateTimeFormat(displayLocale(),{dateStyle:"medium",timeStyle:"short",timeZone}).format(new Date(data.appointment.starts_at))
+          : date(data.appointment.starts_at)}</h2>
+        <p>{timeZone} · {tr(humanStatus(data.appointment.status))}</p>
         {data.appointment.status === "scheduled" && /^https:\/\//i.test(data.appointment.meeting_url) ? (
           <a className="button full" href={data.appointment.meeting_url} target="_blank" rel="noreferrer">{tr("Join call")} <Arrow /></a>
         ) : (

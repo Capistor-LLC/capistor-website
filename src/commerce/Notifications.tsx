@@ -1,52 +1,41 @@
-import {useCopy,displayLocale} from "../i18n/locale";
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api } from './api';
-import { Notice } from './Shell';
-type Queue = {
-  transactional: boolean; canVerify: boolean; configured: boolean; sendingEnabled: boolean;
-  items: {id:string;order_id:string|null;channel:string;template_key:string;status:string;attempts:number;last_error:string;created_at:string;sent_at:string|null}[];
+import {useCallback,useEffect,useState} from "react";
+import {Link} from "react-router-dom";
+import {useLocale,displayLocale} from "../i18n/locale";
+import {api} from "./api";
+import {Notice} from "./Shell";
+type Row={id:string;order_id:string|null;channel:string;template_key:string;status:string;attempts:number;last_error:string;created_at:string;sent_at:string|null;not_before:string};
+type Queue={configured:boolean;sendingEnabled:boolean;items:Row[]};
+const labels:Record<string,[string,string]>={
+  appointment_booked:["Booking confirmation","تأكيد الحجز"], staff_appointment_booked:["Staff booking alert","تنبيه حجز للفريق"],
+  appointment_rescheduled:["Time changed","تغيير الموعد"], digital_delivery:["Files ready","الملفات جاهزة"],
+  checkpoint_reached:["Checkpoint update","تحديث المرحلة"],order_completed_feedback:["Feedback invitation","دعوة للتقييم"],
+  hourly_usage_summary:["Hours used","الساعات المستخدمة"],
 };
-export default function NotificationQueue() {
-  const tr=useCopy();
-  const [data,setData]=useState<Queue|null>(null);
-  const [error,setError]=useState('');
-  const [verified,setVerified]=useState(false);
-  const [busy,setBusy]=useState(false);
-  const load=useCallback(async () => {
-    setError('');
-    try {setData(await api<Queue>('notifications'));} catch(e){setError((e as Error).message);}
-  },[]);
+export default function NotificationQueue(){
+  const ar=useLocale().lang==="ar", t=(en:string,arabic:string)=>ar?arabic:en;
+  const [data,setData]=useState<Queue>(),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const [view,setView]=useState("all");
+  const load=useCallback(async()=>{setError("");try{setData(await api<Queue>("notifications"));}catch(e){setError((e as Error).message);}},[]);
   useEffect(()=>{void load();},[load]);
-  async function send(id:string) {
-    setBusy(true);setError('');
-    try {await api('send-notification',{id});await load();}
-    catch(e){setError((e as Error).message);}
-    finally {setBusy(false);}
-  }
-  return <section className="panel"><h2>{tr("Notification queue")}</h2>
-    {data && !data.transactional && <Notice>{tr("Zoho CPaaS is not connected. Verify transactional delivery before launching campaigns.")}</Notice>}
-    <p>{tr("Zoho · shoaib@capistortechnologies.com. Booking, download and completion feedback emails send automatically when connected. Approve checkpoint drafts in each project.")}</p>
-    <button className="small-button" disabled={busy} onClick={()=>void load()}>{tr("Refresh status")}</button>
-    {data?.canVerify && data.configured && data.sendingEnabled && <button className="small-button" disabled={busy} onClick={async()=>{
-      setBusy(true);setError("");setVerified(false);
-      try { await api("verify-mailbox",{});setVerified(true); }
-      catch(e){setError((e as Error).message);}
-      finally {setBusy(false);}
-    }}>{tr("Check Zoho connection")}</button>}
-    {verified && <Notice>{tr("Zoho accepted the mailbox sign-in. No message was sent.")}</Notice>}
-    {error && <Notice error>{tr(error)}</Notice>}
-    {!data ? <p>{tr("Loading notification status…")}</p> : <>
-      {!data.configured && <Notice>{tr("Delivery is paused. Connect shoaib@capistortechnologies.com using the Zoho setup helper.")}</Notice>}
-      {!data.sendingEnabled && <Notice>{tr("External email is disabled in this sandbox. No QA customer messages will be sent unless ALLOW_SANDBOX_EMAIL is explicitly enabled.")}</Notice>}
-      {!data.items.length ? <p>{tr("No notifications queued yet.")}</p> : <div className="orders-list">{data.items.map(item=><article className="panel" key={item.id}>
-        <p className="eyebrow">{tr(item.channel)} · {tr(item.template_key.replace(/_/g,' '))}</p>
-        <h3>{item.channel==='workspace' ? tr('Recorded in order workspace') : item.status==='sent' ? tr('Accepted by email provider') : tr(item.status)}</h3>
-        <p>{new Date(item.created_at).toLocaleString(displayLocale())} · {item.attempts} {tr("send attempts")}</p>
-        {item.last_error && <p role="status">{item.last_error}</p>}
-        <div className="actions">{item.order_id && <Link className="small-button" to={`/portal/orders/${item.order_id}`}>{tr("Open order")}</Link>}
-        {item.channel==='email' && ['appointment_booked','digital_delivery','appointment_rescheduled','staff_appointment_booked','checkpoint_reached','order_completed_feedback'].includes(item.template_key) && ['queued','failed'].includes(item.status) && <button className="small-button" disabled={busy || !data.configured || !data.sendingEnabled || item.attempts>=3} onClick={()=>void send(item.id)}>{item.attempts ? tr('Retry same email') : tr('Send queued email')}</button>}</div>
-      </article>)}</div>}
-    </>}
+  const pending=(r:Row)=>["failed","queued"].includes(r.status);
+  const future=(r:Row)=>Date.parse(r.not_before)>Date.now();
+  const needsHelp=(r:Row)=>pending(r)&&!future(r)&&(r.status==="failed"||r.attempts>0||Date.parse(r.not_before)<Date.now()-30*60000);
+  const email=data?.items.filter(r=>r.channel==="email")??[];
+  async function retry(id:string){setBusy(true);try{await api("send-notification",{id});await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+  return <section className="panel">
+    <h2>{t("Email delivery","تسليم البريد الإلكتروني")}</h2>
+    <p>{t("Booking and file notices go out automatically. Feedback is requested once, three days after completion. Review checkpoint drafts inside each project.","تُرسل تأكيدات الحجز والملفات تلقائيًا. نطلب التقييم مرة واحدة بعد ثلاثة أيام. راجع مسودات المراحل داخل المشروع.")}</p>
+    <p className="micro" dir="auto">Zoho · shoaib@capistortechnologies.com · {data?(data.configured&&data.sendingEnabled?t("Enabled","مفعّل"):t("Paused","متوقف")):"…"}</p>
+    {error&&<Notice error>{error}</Notice>}
+    <div className="actions">{[["all",t("All emails","كل الرسائل"),email.length],["issues",t("Needs attention","يتطلب المراجعة"),email.filter(needsHelp).length],["scheduled",t("Scheduled","مجدول"),email.filter(r=>pending(r)&&future(r)).length]].map(([v,label,n])=><button key={v} className={view===v?"button":"small-button"} aria-pressed={view===v} onClick={()=>setView(String(v))}>{label} · {n}</button>)}
+      <button className="text-link" onClick={()=>void load()}>{t("Reload log","إعادة تحميل السجل")}</button></div>
+    {!data?<p>{t("Loading…","جارٍ التحميل…")}</p>:<div className="orders-list">{email.filter(r=>view==="all"||(view==="issues"?needsHelp(r):pending(r)&&future(r))).map(r=><article key={r.id} className="panel">
+      <h3>{labels[r.template_key]?.[ar?1:0]??r.template_key.replace(/_/g," ")}</h3>
+      <p>{r.status==="sent"?t("Accepted by Zoho","قبله زوهو"):r.status==="cancelled"?t("Cancelled","ملغى"):future(r)?t("Scheduled","مجدول"):needsHelp(r)?t("Review delivery","راجع التسليم"):t("Queued automatically","في قائمة الإرسال")} · {new Date(r.sent_at||r.not_before||r.created_at).toLocaleString(displayLocale())}</p>
+      {r.last_error&&<p className="micro">{r.last_error}</p>}
+      <div className="actions">{r.order_id&&<Link className="small-button" to={"/portal/orders/"+r.order_id}>{t("Open order","فتح الطلب")}</Link>}
+      {r.status==="failed"&&r.last_error.includes("before submission")&&r.attempts<3&&!future(r)&&<button className="small-button" disabled={busy||!data.configured||!data.sendingEnabled} onClick={()=>void retry(r.id)}>{t("Retry failed delivery","إعادة محاولة التسليم")}</button>}</div>
+    </article>)}</div>}
+    {data&&!email.some(r=>view==="all"||(view==="issues"?needsHelp(r):pending(r)&&future(r)))&&<p>{t("No emails in this view.","لا رسائل هنا.")}</p>}
   </section>;
 }

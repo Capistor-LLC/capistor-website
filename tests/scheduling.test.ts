@@ -35,8 +35,8 @@ describe('consultation scheduling',()=>{
   vi.stubEnv('CONSULTATION_SCHEDULE','daily-10-21-dubai');
   const chain:Record<string,unknown>={};for(const m of ['select','eq','order','limit'])chain[m]=()=>chain;
   chain.maybeSingle=async()=>({data:{user_id:'owner'},error:null});
-  const upsert=vi.fn().mockResolvedValue({data:null,error:null});
-  await replenishConsultationSlots({from:(table:string)=>table==='staff_members'?chain:{upsert}} as unknown as Context['db']);
-  expect(upsert).toHaveBeenCalledWith(expect.any(Array),{onConflict:'starts_at,ends_at',ignoreDuplicates:true});
+  const rpc=vi.fn().mockResolvedValue({data:0,error:null});
+  await replenishConsultationSlots({from:()=>chain,rpc} as unknown as Context['db']);
+  expect(rpc).toHaveBeenCalledWith("publish_calendar_slots",{p_actor:"owner",p_entries:expect.any(Array)});
  });
 });

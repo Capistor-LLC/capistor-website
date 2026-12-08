@@ -36,7 +36,13 @@ const bilingual: Record<string, [string, string]> = {
   policy_view: ["Policy viewed", "مشاهدة السياسة"],
   google_ads: ["Google Ads", "إعلانات Google"],
   google_referral: ["Google referrals", "الزيارات من Google"],
-  other: ["Other or unknown", "مصدر آخر أو غير معروف"],
+  direct: ["Direct / no referrer supplied", "مباشر أو بدون مصدر إحالة"],
+  referral: ["External link", "رابط خارجي"], shared_link:["Shared link","رابط مشارك"],
+  bing:["Bing","بينغ"], search:["Other search engines","محركات بحث أخرى"], email:["Email","البريد الإلكتروني"],
+  linkedin:["LinkedIn","لينكدإن"], whatsapp:["WhatsApp","واتساب"], social:["Social media","التواصل الاجتماعي"],
+  ai_referral:["AI assistants","مساعدات الذكاء الاصطناعي"], github:["GitHub","غيت هب"], fiverr:["Fiverr","فايفر"],
+  qr:["QR code","رمز الاستجابة السريعة"], campaign:["Tagged campaign","حملة تسويقية"],
+  other: ["Source not recorded at the time", "لم يُسجل المصدر حينها"],
 };
 
 export default function SiteAnalytics() {
@@ -120,6 +126,7 @@ export default function SiteAnalytics() {
         </section>
         <section className="panel">
           <h2>{t("Traffic sources", "مصادر الزيارات")}</h2>
+          <p className="micro">{t("These are page views by arrival source. For links in messages, use ?utm_source=whatsapp or ?utm_source=email. Browsers can hide the referrer.", "المشاهدات حسب مصدر الوصول. أضف ?utm_source=whatsapp أو ?utm_source=email للروابط. قد يخفي المتصفح مصدر الإحالة.")}</p>
           {summary.sources.length ? <dl className="site-analytics-counts">{summary.sources.map(source => <div key={source.source}>
             <dt>{label(source.source)}</dt><dd>{number.format(source.views)}</dd>
           </div>)}</dl> : <p>{t("No consented traffic recorded yet.", "لم تُسجّل زيارات بموافقة بعد.")}</p>}

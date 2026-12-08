@@ -21,18 +21,24 @@ import { assertPaymentEnvironment } from "./environment.js";
 export async function adminData(ctx: Context) {
   administrator(ctx);
   const [items, orders, settings, templates] = await Promise.all([
-    ctx.db.from("shop_items").select("*").order("created_at"),
+    ctx.db.from("shop_items").select("*").not("slug","like","private-%").order("created_at"),
     canManageOrders(ctx) ? ctx.db
       .from("client_orders")
       .select("*")
+      .is("parent_project_id",null)
       .order("created_at", { ascending: false })
       .limit(200) : { data: [], error: null },
     ctx.db.from("business_settings").select("*").eq("id", true).single(),
     ctx.db.from("legal_templates").select("*"),
   ]);
   const list = await projectSummaries(ctx, check(orders), true);
+  // Only unclaimed packages need a separate checklist. The claim keeps the same UUID.
+  const unclaimed = ["owner","admin","engineer"].includes(ctx.role||"")
+    ? check(await ctx.db.from("shop_items").select("id,title,client_orders()")
+      .like("slug","private-release-%").is("client_orders",null).eq("published",false).order("created_at",{ascending:false}))
+    : [];
   return {
-    items: check(items),
+    items: check(items), unclaimed,
     orders: ["owner", "admin", "sales", "engineer", "support"].includes(
       ctx.role || "",
     )
@@ -78,7 +84,7 @@ function finalized(body: string) {
 export async function saveItem(ctx: Context, body: unknown) {
   staffRole(ctx, ["owner", "admin", "editor"]);
   const b = itemSchema.parse(body);
-  if (b.slug.startsWith("private-release-") || (b.id && check(await ctx.db.from("shop_items").select("slug").eq("id",b.id).maybeSingle())?.slug.startsWith("private-release-")))
+  if (b.slug.startsWith("private-") || (b.id && check(await ctx.db.from("shop_items").select("slug").eq("id",b.id).maybeSingle())?.slug.startsWith("private-")))
     throw new HttpError(409,"Private deliveries cannot be edited or published in the shop.");
   if (b.tax_mode !== "manual" && b.tax_bps !== 0)
     throw new HttpError(400, "Only manual tax can have a manual rate");

@@ -1,4 +1,9 @@
+import {projectVersions} from "./project-versions.js";
+import {isPrivateDelivery,type RevisionLink} from "../src/commerce/versionModel.js";
+import { callBookingConflict, selectedCall } from "./scheduling.js";
+import { consultationSlug } from "../src/commerce/consultation.js";
 import {emailReadiness} from "./zoho.js";
+import { HOURLY_SLUG, hourlyOrder, hourlyView } from "./hourly.js";
 import { checklistHistory } from "./delivery-checks.js";
 import { checkpointEmail, projectOrder, readPlan } from "./checkpoints.js";
 import { allRows, rowsForIds } from "./pagination.js";
@@ -13,7 +18,7 @@ import {
   renderTemplate,
   sha256,
 } from "./policy.js";
-import { canManageOrders } from "./access.js";
+import { canManageOrders, canManageFiles } from "./access.js";
 import { prototypeOffer } from "../src/commerce/prototype.js";
 import { money } from "../src/commerce/types.js";
 export async function getOrder(ctx: Context, orderId: string) {
@@ -85,7 +90,7 @@ export async function agreementsReady(
   }
   return true;
 }
-export async function createOrder(ctx: Context, body: unknown, release?: {ticket:import("./private-release.js").Release;version:string}) {
+export async function createOrder(ctx: Context, body: unknown, release?: {ticket:import("./private-release.js").Release;version:string}, revision?:RevisionLink) {
   const b = orderSchema.parse(body);
   const existing = check(
     await ctx.db
@@ -141,6 +146,13 @@ export async function createOrder(ctx: Context, body: unknown, release?: {ticket
       throw new HttpError(400,"Invalid prototype request");
     item = prototypeOffer(item);
   }
+  const scheduledCall = item.slug === consultationSlug;
+  if (scheduledCall && (!b.call_slot_id || b.brief.length < 30))
+    throw new HttpError(400, "Select a time and describe the question you want to discuss in at least 30 characters.");
+  if (scheduledCall && (!settings.stripe_enabled || item.price_minor !== 6000 || item.currency !== "USD" || item.tax_bps !== 0 || (item.tax_mode && item.tax_mode !== "none")))
+    throw new HttpError(409, "Online payment is unavailable for this consultation.");
+  if (!scheduledCall && b.call_slot_id)
+    throw new HttpError(400, "This service does not use prepayment reservations.");
   if (item.kind === "digital" && (!b.accept_license || !item.license_text))
     throw new HttpError(400, "Please review and accept the product licence");
   const templates = check(
@@ -164,6 +176,11 @@ export async function createOrder(ctx: Context, body: unknown, release?: {ticket
     throw new HttpError(409, "The downloadable files are not available yet");
   if (release && sha256(assets.map(f=>f.id+":"+f.sha256).sort().join("|"))!==release.ticket.digest)
     throw new HttpError(409,"Delivery files changed. Review the latest revision.");
+  if(item.slug===HOURLY_SLUG){
+    if(item.currency!=="USD"||item.kind!=="service"||!item.requires_quote||item.booking_required||!item.agreement_required||item.tax_bps||item.tax_mode!=="none")
+      throw new HttpError(409,"Hourly engineering setup needs review before ordering.");
+    item={...item,hourly_policy_version:"1",...(revision?{project_revision:revision,title:revision.target+" · "+revision.parent_reference}:{})};
+  }
   const order = {
     // The order PK makes the first verified claim exclusive across accounts, even in a race.
     id: release?.ticket.item ?? randomUUID(),
@@ -230,13 +247,12 @@ export async function createOrder(ctx: Context, body: unknown, release?: {ticket
           };
         })
       : [];
-  const orderId = check(
-    await ctx.db.rpc("create_order_bundle", {
-      p_order: order,
-      p_documents: documents,
-      p_files: assets.map((a) => a.id),
-    }),
-  );
+  const bundle = { p_order: order, p_documents: documents, p_files: assets.map((a) => a.id) };
+  const saved = scheduledCall
+    ? await ctx.db.rpc("create_call_order_bundle", { ...bundle, p_slot: b.call_slot_id })
+    : await ctx.db.rpc("create_order_bundle", bundle);
+  if (scheduledCall) callBookingConflict(saved.error);
+  const orderId = check(saved);
   await issueInitialAgreements(ctx, orderId);
   return { id: orderId };
 }
@@ -377,11 +393,18 @@ export async function detail(ctx: Context, orderId: string) {
   }
   return {
     order,
+    hourly:hourlyOrder(order)?await hourlyView(ctx,{order_id:order.id}):undefined,
+    callReservation: order.item_snapshot.slug===consultationSlug ? await selectedCall(ctx,orderId) : undefined,
     project,
     meetings,
     mailReady:ctx.isAdmin && emailReadiness().configured && emailReadiness().sendingEnabled,
     canPlan,
-    events: events.map(e => ["project_plan", "checkpoint", "checkpoint_feedback"].includes(e.kind) ? { ...e, outcome: "" } : e),
+    events: events.map(e => e.kind==="hourly_work"&&order.client_id!==ctx.user.id&&!canManageFiles(ctx,true)
+      ?{...e,detail:"Engineering time record updated.",findings:"",outcome:""}
+      :["project_plan", "checkpoint", "checkpoint_feedback"].includes(e.kind) ? { ...e, outcome: "" } : e),
+    hasParts: !!project&&(canPlan||!!check(await ctx.db.from("project_parts").select("order_id").eq("order_id",order.id).not("published_revision","is",null).maybeSingle())),
+    revisions: await projectVersions(ctx,order),
+    ownership:isPrivateDelivery(order) ? check(await ctx.db.from("commissioned_rights").select("statement,recorded_at").eq("order_id",order.id).maybeSingle()) : null,
     deliveryCheckHistory: await checklistHistory(ctx.db,orderId),
     fileReviewHistory,
     files,

@@ -1,3 +1,4 @@
+import { consultationSlug } from "./consultation";
 import type { Business, ShopItem } from "./types";
 import {
   CUSTOMER_TERMS,
@@ -44,6 +45,14 @@ const base = {
 };
 export const starterServices: ShopItem[] = [
   {
+    ...base,id:"00000000-0000-4000-8000-000000000014",slug:"hourly-engineering",title:"Hourly engineering",
+    category:"SCOPED ENGINEERING TIME",summary:"Authorize a prepaid engineering block with a visible time cap.",
+    description:"Agree the scope and minimum/maximum estimate, then choose the hours you authorize before payment. Recorded work, pauses, findings and unused time remain visible in your order.",
+    price_minor:6000,requires_quote:true,
+    scope:"Scoped engineering support; minimum and maximum time estimate; client-authorized prepaid hours; durable time ledger and findings updates.",
+    exclusions:"Components, manufacturing, third-party costs, certification and extra hours require separate approval.",
+  },
+  {
     ...base,
     id: "00000000-0000-4000-8000-000000000001",
     slug: "hardware-idea-review",
@@ -58,6 +67,23 @@ export const starterServices: ShopItem[] = [
       "45-minute consultation; a written feasibility and next-steps summary; one follow-up question round.",
     exclusions:
       "Detailed circuit design, market validation, patent advice, physical testing and certification.",
+  },
+  {
+    ...base,
+    id: "00000000-0000-4000-8000-000000000009",
+    slug: consultationSlug,
+    title: "One-hour engineering consultation",
+    category: "ENGINEERING CONSULTATION",
+    summary: "Bring one focused hardware question to a 60-minute call with an engineer.",
+    description: "Tell us what you are building, what is blocking you and the decision you want to make. Choose a UAE time before paying. Your confirmed time and joining link appear in your order workspace.",
+    price_minor: 6000,
+    delivery_days: 0,
+    revision_limit: 0,
+    checkout_enabled: true,
+    agreement_required: false,
+    booking_required: true,
+    scope: "One 60-minute video call; discussion of the question you submit when ordering; practical next steps discussed on the call.",
+    exclusions: "Written engineering reports, design work, testing and follow-up sessions are separate services.",
   },
   {
     ...base,

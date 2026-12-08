@@ -93,7 +93,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
         </form>
       </details>
       <hr />
-      <details>
+      {o.item_snapshot.hourly_policy_version==="1"?<p>{tr("Set the hourly estimate and authorized budget in Engineering hours. Each block requires the client’s explicit authorization.")}</p>:<details>
         <summary>{tr("Set the client’s quote")}</summary>
         <p className="micro">
           {tr("Only before a contract is signed or payment starts. Repricing supersedes unsigned contracts. Issue a new contract showing the revised price and scope afterwards.")}
@@ -180,7 +180,7 @@ export function AdminOrderTools({ data, run, busy }: Props) {
             {tr("Save final quote")}
           </button>
         </form>
-      </details>
+      </details>}
       <hr />
       <details>
         <summary>{tr("Prepare & issue project agreements")}</summary>

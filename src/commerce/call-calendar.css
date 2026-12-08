@@ -1,0 +1,109 @@
+.commerce .call-calendar {
+  min-inline-size: 0;
+  padding: clamp(.9rem, 2vw, 1.45rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fff;
+  scroll-margin-block-start: 100px;
+}
+
+.commerce .call-calendar-layout,
+.commerce .staff-calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: clamp(.85rem, 2vw, 1.3rem);
+  align-items: start;
+}
+
+.commerce .call-month { min-inline-size: 0; }
+
+.commerce .call-month-toolbar,
+.commerce .call-month-selects {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.commerce .call-month-toolbar {
+  margin-block: .65rem;
+  min-height: 44px;
+}
+
+.commerce .call-month-toolbar .call-month-arrow {
+  min-width: 38px;
+  min-height: 38px;
+  padding: .2rem .4rem;
+  font-size: 1.25rem;
+}
+
+.commerce .call-month-selects { justify-content: center; }
+.commerce .call-month-selects label { display: grid; min-width: 0; font-size: .84rem; }
+.commerce .call-month-selects select { width: 100%; min-width: 0; padding: .45rem; }
+
+.commerce .call-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .25rem;
+}
+
+.commerce .call-weekday {
+  font-size: .72rem;
+  padding-block: .25rem;
+  text-align: center;
+  color: #546278;
+}
+
+.commerce .call-month-grid button,
+.commerce .call-time {
+  display: grid;
+  place-items: center;
+  gap: .15rem;
+  background: #f8fafc;
+  color: #253551;
+  border: 1px solid #d9e2ef;
+  border-radius: .5rem;
+  min-height: 42px;
+  padding: .3rem .16rem;
+  line-height: 1.13;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.commerce .call-month-grid button[data-calendar-state="open"] {
+  color: #14438d;
+  background: #edf5ff;
+  border-color: #bdcff0;
+}
+
+.commerce .call-month-grid button[aria-current="date"] > span:first-child { text-decoration: underline; }
+.commerce .call-month-grid button[aria-pressed="true"],
+.commerce .call-time[aria-pressed="true"] {
+  background: #214cac;
+  border-color: #214cac;
+  color: white;
+}
+
+.commerce .call-month-grid small { font-size: .65rem; }
+.commerce .call-day-empty { font-size: .65rem; }
+
+.commerce .call-times { min-inline-size: 0; padding-block: .6rem; }
+.commerce .call-times h3 { font-size: 1rem; margin-block-end: .5rem; }
+.commerce .call-times ul { list-style: none; padding: 0; margin-block: .5rem; display: grid; gap: .4rem; max-height: 330px; overflow: auto; }
+.commerce .call-time { display: flex; justify-content: space-between; width: 100%; min-height: 44px; padding: .58rem; text-align: start; }
+.commerce .call-time:disabled { opacity: 1; color: #5c6370; background: #f1f4f8; border-style: dashed; cursor: default; }
+.commerce .call-time small { font-size: .71rem; flex-shrink: 0; }
+.commerce .call-selection { margin-block: .7rem 0; padding: .6rem .8rem; border-radius: .5rem; background: #edf5ff; }
+.commerce .call-pay-reselect { margin-block: .7rem; }
+.commerce .call-pay-reselect .call-calendar-layout { grid-template-columns: 1fr; }
+.commerce .staff-calendar { display: grid; gap: 1rem; }
+.commerce .staff-calendar-upcoming { list-style: none; padding: 0; margin: 0; }
+.commerce .staff-calendar-upcoming > li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .55rem 0; border-block-start: 1px solid var(--line); }
+.commerce .staff-calendar-upcoming > li > div { min-width: 0; }
+.commerce .staff-calendar details { margin-block: .45rem; }
+.commerce .staff-calendar summary { cursor: pointer; }
+.commerce .staff-calendar .appointment-row { margin-block-end: .55rem; }
+
+@media (max-width: 800px) {
+  .commerce .call-calendar-layout, .commerce .staff-calendar-layout { grid-template-columns: minmax(0, 1fr); }
+}

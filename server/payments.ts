@@ -1,5 +1,8 @@
+import { callBookingConflict, callPaymentOptions, prepareConfirmedCall } from "./scheduling.js";
+import { consultationSlug } from "../src/commerce/consultation.js";
 import { dispatchDigitalDeliveryEmail } from "./notifications.js";
 import type { Context } from "./auth.js";
+import { hourlyPaymentReady } from "./hourly.js";
 import type Stripe from "stripe";
 import { getOrder, agreementsReady, event } from "./orders.js";
 import { check, env, stripe, btcRequest } from "./runtime.js";
@@ -32,7 +35,11 @@ export async function beginPayment(
   if (ctx.user.id !== order.client_id)
     throw new HttpError(403, "Only the client can start payment");
   readyForPayment(order, await agreementsReady(ctx, orderId));
-  if (order.item_snapshot.booking_required) {
+  await hourlyPaymentReady(ctx,order);
+  const scheduledCall = order.item_snapshot.slug === consultationSlug;
+  if (scheduledCall && provider !== "stripe")
+    throw new HttpError(409, "Pay through Stripe to confirm the reserved consultation time.");
+  if (order.item_snapshot.booking_required && !scheduledCall) {
     const slots = check(await ctx.db.from("availability_slots").select("id")
       .eq("status", "open").gte("starts_at", new Date().toISOString()).limit(1));
     if (!slots.length) throw new HttpError(409,
@@ -97,6 +104,7 @@ export async function beginPayment(
       p_order: orderId, p_client: ctx.user.id, p_email: ctx.user.email, p_code: coupon,
     })
     : await ctx.db.rpc("reserve_payment", { p_order: orderId, p_provider: provider });
+  if (scheduledCall) callBookingConflict(reservation.error);
   if (coupon && reservation.error) couponFailure(reservation.error);
   const attempt = check(reservation);
   if (attempt.checkout_url) {
@@ -136,16 +144,19 @@ export async function beginPayment(
   let externalId: string, url: string;
   if (provider === "stripe") {
     const subtotal = attempt.coupon_subtotal_minor as number | null | undefined;
-    const expiresAt = Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
-    if (subtotal && expiresAt < Date.now() / 1000 + 1800)
-      throw new HttpError(409, "This promotion checkout needs review. Contact Capistor with your order reference.");
+    const callOptions = scheduledCall ? await callPaymentOptions(ctx.db, attempt.id) : null;
+    const expiresAt = callOptions?.expiresAt ?? Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
+    if ((subtotal || callOptions) && expiresAt < Date.now() / 1000 + 1800)
+      throw new HttpError(409, scheduledCall
+        ? "The existing consultation checkout is awaiting reconciliation. Check your order again shortly or use Support."
+        : "This promotion checkout needs review. Contact Capistor with your order reference.");
     const session = await createCheckout(
       order,
       ctx.user.email!,
       appOrigin(),
       attempt.id,
       await billingCustomer(ctx),
-      subtotal ? { subtotal, expiresAt } : undefined,
+      subtotal || callOptions ? { subtotal: subtotal ?? undefined, expiresAt } : undefined,
     );
     if (!session.url) throw new HttpError(502, "Checkout could not be created");
     externalId = session.id;
@@ -226,6 +237,25 @@ export async function reconcileCouponCheckouts(db: Context["db"]) {
   }
 }
 
+export async function reconcileCallCheckouts(db: Context["db"]) {
+  if (paymentMode() !== "live") return;
+  const reservations = check(await db.from("call_reservations").select("payment_attempt_id,order_id")
+    .eq("state","checkout").lte("expires_at",new Date().toISOString()).gt("ends_at",new Date().toISOString())
+    .order("expires_at").limit(50));
+  if (!reservations.length) return;
+  const attempts = check(await db.from("payment_attempts").select("id,external_id,state")
+    .in("id",reservations.map(reservation => reservation.payment_attempt_id))
+    .eq("provider","stripe").eq("state","pending").not("external_id","is",null).limit(20));
+  for (const attempt of attempts) {
+    try {
+      const session = await stripe().checkout.sessions.retrieve(attempt.external_id,{expand:["invoice"]});
+      if (session.status === "expired") await expireAttempt(db,attempt.id,session.id);
+      else if (session.payment_status === "paid")
+        await settleStripeSession(db,session,"call-reconciled:" + session.id);
+    } catch { console.warn("Consultation checkout requires reconciliation"); }
+  }
+}
+
 async function settleStripeSession(
   db: Context["db"],
   session: Stripe.Checkout.Session,
@@ -263,6 +293,10 @@ async function settleStripeSession(
     }),
   );
   await dispatchDigitalDeliveryEmail(db, orderId);
+  // Settlement has already secured the calendar in the database. Meeting room
+  // provisioning is idempotent and can be retried without changing payment.
+  try { await prepareConfirmedCall(db,orderId); }
+  catch { console.warn("Booked consultation room needs provisioning"); }
 }
 
 export async function stripeWebhook(

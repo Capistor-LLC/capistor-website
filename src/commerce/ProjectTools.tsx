@@ -16,6 +16,7 @@ export function ProjectAlert({order,userId}:{order:Order;userId?:string}) {
   const today=new Date(Date.now()+4*3600000).toISOString().slice(0,10);
   const tomorrow=new Date(Date.now()+28*3600000).toISOString().slice(0,10);
   return <>
+    {!!order.openChanges && <p className="plan-prompt">{tr("Open changes")} · {order.openChanges}</p>}
     {unread && <p className="plan-prompt"><strong>{tr("New project update")}</strong></p>}
     {deadline && deadline.due<=tomorrow && <p><strong>
       {deadline.due<today?tr("Overdue"):deadline.due===today?tr("Due today"):tr("Due tomorrow")} · {deadline.title}

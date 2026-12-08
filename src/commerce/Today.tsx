@@ -18,8 +18,8 @@ export function Today({orders,user,mail,show,reload}:{orders:Order[];user?:strin
    let active=true;
    const timer=setInterval(()=>setNow(Date.now()),60000);
    setLoading(true);setError("");
-   Promise.all([api<{appointments:Call[],meetings:Call[]}>("calendar").then(c=>{
-     if(active)setCalls([...c.meetings,...c.appointments].filter(a=>a.status==="scheduled").sort((a,b)=>a.starts_at.localeCompare(b.starts_at)));
+   Promise.all([api<{appointments:Call[],meetings:Call[],upcoming?:Call[]}>("calendar").then(c=>{
+     if(active)setCalls((c.upcoming ?? [...c.meetings,...c.appointments]).filter(a=>a.status==="scheduled").sort((a,b)=>a.starts_at.localeCompare(b.starts_at)));
    }),mail && api<Queue>("notifications").then(q=>{if(active)setAlerts(q.items.filter(n=>n.channel==="email" && ["queued","failed"].includes(n.status)).length)})])
     .catch(()=>{if(active)setError("Calendar or email data could not be refreshed. Open its tab to check.")})
     .finally(()=>{if(active)setLoading(false)});

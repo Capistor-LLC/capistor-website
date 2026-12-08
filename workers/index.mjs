@@ -3,9 +3,10 @@ import { createServer } from 'node:http';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import handler from '../server/handler.ts';
 import { database } from '../server/runtime.ts';
-import { reconcileCouponCheckouts } from '../server/payments.ts';
+import { reconcileCallCheckouts, reconcileCouponCheckouts } from '../server/payments.ts';
 import { retryPendingNotifications } from '../server/notifications.ts';
-import { replenishConsultationSlots } from '../server/scheduling.ts';
+import { refreshCallCalendar, replenishConsultationSlots } from '../server/scheduling.ts';
+import { reconcileHourlyTimers } from '../server/hourly.ts';
 import { purgeWebsiteObservations } from '../server/analytics.ts';
 import vercelConfig from '../vercel.json';
 
@@ -19,7 +20,7 @@ export default {
     ctx.waitUntil((async () => {
       const db = database();
       if (controller.cron === '0 0 * * *') await replenishConsultationSlots(db);
-      await Promise.allSettled([retryPendingNotifications(db), reconcileCouponCheckouts(db)])
+      await Promise.allSettled([retryPendingNotifications(db), reconcileCouponCheckouts(db), reconcileCallCheckouts(db), refreshCallCalendar(db), reconcileHourlyTimers(db)])
         .then(results => {
           if (results.some(result => result.status === "rejected")) console.warn("Scheduled commerce task requires review");
         });

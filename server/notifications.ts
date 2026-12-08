@@ -30,7 +30,7 @@ export async function listNotifications(ctx: Context) {
     ...emailReadiness(),
     canVerify:ctx.role==="owner" || ctx.role==="admin",
     items: check(await ctx.db.from('notification_outbox')
-      .select('id,order_id,channel,template_key,status,attempts,last_error,created_at,sent_at')
+      .select('id,order_id,channel,template_key,status,attempts,last_error,created_at,sent_at,not_before')
       .order('created_at', {ascending:false}).limit(200)),
   };
 }
@@ -66,6 +66,12 @@ export async function sendNotification(ctx: Context, notificationId: unknown) {
   return deliverNotification(ctx, notificationId);
 }
 
+type SharedFile = {id:string;filename:string;sha256:string;version_label:string|null};
+export function confirmedFileNames(queued:SharedFile[],current:SharedFile[]){
+  return queued.filter(f=>f.sha256&&current.some(c=>c.id===f.id&&c.sha256===f.sha256&&c.filename===f.filename&&c.version_label===f.version_label))
+    .map(f=>f.filename.replace(/[\r\n]/g," "));
+}
+
 // Internal dispatcher: public endpoints still require staff permission. Booking
 // invokes it only after ownership and payment have been checked transactionally.
 async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unknown) {
@@ -74,8 +80,9 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (!readiness.sendingEnabled) throw new HttpError(409, 'External email sending is disabled in this sandbox');
   const row = check(await ctx.db.from('notification_outbox').select('*').eq('id', id.parse(notificationId)).single());
   if (row.status === 'sent') return {ok:true};
-  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached', 'order_completed_feedback'].includes(row.template_key))
+  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached', 'hourly_usage_summary', 'order_completed_feedback'].includes(row.template_key))
     throw new HttpError(409, 'This notification cannot be sent by this email dispatcher');
+  if (row.payload.delivery_hold || Date.parse(row.not_before)>Date.now()) throw new HttpError(409, "This email is on hold or scheduled for later.");
   const started = row.payload.email_started_at;
   if (started && !row.payload.safe_retry)
     throw new HttpError(409, 'Check Zoho Sent before any further action. This delivery may have succeeded.');
@@ -84,6 +91,26 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (order.payment_status !== 'paid' || order.status === 'cancelled') throw new HttpError(409, 'Notification paid order is no longer valid');
   if (row.template_key === "order_completed_feedback" && order.status !== "completed")
     throw new HttpError(409, "The order is no longer complete");
+  if (row.template_key === "order_completed_feedback" && check(await ctx.db.from("order_feedback").select("order_id").eq("order_id",order.id).maybeSingle()))
+    throw new HttpError(409, "Feedback was already received.");
+  if (row.template_key === "order_completed_feedback" && Date.parse(row.not_before) < Date.parse(row.created_at)+72*3600000)
+    throw new HttpError(409, "Legacy feedback requests require review.");
+  let fileNames:string[]=[];
+  const hourly = row.template_key === "hourly_usage_summary";
+  if (hourly) {
+    const block=check(await ctx.db.from("hourly_blocks").select("authorized_at,authorized_by,authorized_minutes,used_seconds,file_ids").eq("order_id",order.id).maybeSingle());
+    const milestone=check(await ctx.db.from("hourly_thresholds").select("threshold")
+      .eq("notification_id",row.id).eq("order_id",order.id).maybeSingle());
+    if (milestone?.threshold!==row.payload.threshold || !block?.authorized_at || block.authorized_by!==order.client_id || row.payload.delivery_hold!==false || row.payload.hourly_version!==1 ||
+      ![50,80,90,100].includes(row.payload.threshold) || block.authorized_minutes*60!==row.payload.authorized_seconds ||
+      block.used_seconds*100 < row.payload.threshold*row.payload.authorized_seconds)
+      throw new HttpError(409, "This hourly update has no matching client authorization.");
+    if(row.payload.approved_files?.length && block.file_ids?.length){
+      const current=check(await ctx.db.from("project_files").select("id,filename,sha256,version_label")
+        .eq("order_id",order.id).eq("status","approved").neq("uploaded_by",order.client_id).in("id",block.file_ids));
+      fileNames=confirmedFileNames(row.payload.approved_files,current);
+    }
+  }
   const staffNotice = row.template_key === 'staff_appointment_booked';
   if (staffNotice) {
     const recipient = check(await ctx.db.from('staff_members').select('user_id').eq('user_id',row.recipient_user_id).eq('active',true).eq('role','owner').maybeSingle());
@@ -100,11 +127,14 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
     throw new HttpError(409, "Review and approve this checkpoint email first.");
   if (row.payload.email_message && row.payload.email_message.to[0] !== data.user.email)
     throw new HttpError(409, "Recipient changed. Review the delivery record.");
-  const message = row.payload.email_message || (checkpoint ? {
+  const message = (!hourly && row.payload.email_message) || (checkpoint ? {
     ...row.payload.draft, to: [data.user.email],
   } : {
     from: sender, to: [data.user.email],
-    ...(row.template_key === 'appointment_rescheduled' ? {
+    ...(hourly ? {
+      subject: "Project hours · "+order.reference+" · "+row.payload.threshold+"% used",
+      text: "Your project has reached "+row.payload.threshold+"% of its authorised time. "+(row.payload.threshold===100?"The timer has stopped at the agreed limit.":"")+"\n\n"+(row.payload.findings||"Open your workspace for the time report.")+"\n\n"+(fileNames.length ? "Files available in your private workspace: "+fileNames.join(", ")+"\n\n":"")+appOrigin()+"/portal/orders/"+order.id+"?tab=hours\n\nShoaib Mustafa\nCapistor Technologies",
+    } : row.template_key === 'appointment_rescheduled' ? {
       subject: `Your Capistor consultation time changed · ${order.reference}`,
       text: `The consultation for order ${order.reference} has been rescheduled. Sign in to see the updated time and joining link and download the new calendar event. Replace any copy of the old event you imported.\n\n${appOrigin()}/portal/orders/${order.id}\n\nCapistor Technologies`,
     } : row.template_key === "order_completed_feedback" ? completionFeedbackEmail(order.reference, order.id, appOrigin()) : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
@@ -136,9 +166,9 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
 export function completionFeedbackEmail(reference: string, orderId: string, origin: string) {
   return {
     subject: `How was your Capistor order? · ${reference}`,
-    text: `Thank you for working with Capistor. Order ${reference} is complete. Your files, updates and conversation are available in the order workspace.
+    text: `Thank you for trusting me with your project. I hope you’ve had time to look through the work for ${reference}.
 
-If you have a moment, please rate your experience from 1 to 5 stars and tell us what went well or what could improve. Feedback is optional and shared privately with Capistor unless you give us permission to quote it.
+If you have a minute, I’d appreciate a rating from 1 to 5 stars or a note about what would make the experience better. Feedback is optional and stays private unless you choose to let us share it on the website.
 
 ${origin}/portal/orders/${orderId}?tab=feedback#order-feedback
 
@@ -213,12 +243,12 @@ export async function dispatchStaffAppointmentEmail(ctx: Context, orderId: strin
 export async function retryPendingNotifications(db: Context['db']) {
   if (!emailReadiness().configured || !emailReadiness().sendingEnabled) return;
   const rows = check(await db.from('notification_outbox').select('id,payload,template_key')
-    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery','checkpoint_reached','order_completed_feedback'])
+    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery','checkpoint_reached','hourly_usage_summary','order_completed_feedback'])
     .in('status',['queued','failed']).lt('attempts',3)
-    .gte('created_at',new Date(Date.now()-23*3600000).toISOString()).order('created_at').limit(25));
+    .lte('not_before',new Date().toISOString()).gte('not_before',new Date(Date.now()-23*3600000).toISOString()).order('not_before').limit(25));
   for (const row of rows) {
     const started = row.payload.email_started_at;
-    if (started && !row.payload.safe_retry) continue;
+    if (row.payload.delivery_hold || (started && !row.payload.safe_retry)) continue;
     try {
       if (row.payload.appointment_id) await prepareAppointmentMeeting(db,row.payload.appointment_id);
       await deliverNotification({db},row.id);
