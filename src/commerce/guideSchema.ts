@@ -1,0 +1,19 @@
+import { z } from "zod";
+const text = (size: number) => z.string().trim().min(1).max(size);
+// A guide has no authority over orders or files. Only allow display metadata
+// and flattened JPEG renders. Never look up an object key supplied by a visitor.
+export const guideSchema = z.object({
+  recipient: text(80),
+  title: text(120),
+  titleAr: text(120),
+  revision: z.number().int().positive(),
+  description: text(450),
+  descriptionAr: text(450),
+  priceUsd: z.number().int().positive().max(1000000),
+  channel: z.enum(["fiverr", "direct"]),
+  groups: z.array(z.object({
+    label: text(80), labelAr: text(80), files: z.array(text(125)).min(1).max(25),
+  }).strict()).min(1).max(12),
+  renders: z.array(z.string().max(600000).regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/)).min(1).max(2),
+}).strict();
+export type Guide = z.infer<typeof guideSchema>;

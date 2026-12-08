@@ -1,0 +1,64 @@
+.commerce.dg{background:#f6f8fc;min-height:100vh}
+.dg :is(.dg-head,.dg-page,footer){width:min(1120px,91%);margin-inline:auto}
+.dg .dg-head{display:flex;align-items:center;justify-content:space-between;padding:19px 0}
+.dg .wordmark{display:inline-flex;align-items:center;gap:8px;font-size:27px;font-weight:750;letter-spacing:-1.4px}
+.dg .wordmark svg,.dg .language-switch{color:#245bd6}
+.dg .dg-cover{display:grid;grid-template-columns:1fr 1.12fr;background:#10233f;border-radius:25px;overflow:hidden;color:white}
+.dg .dg-copy{padding:clamp(26px,4.2vw,58px);align-self:center}
+.dg .dg-copy p{color:#d8e3f4;font-size:16px;max-width:47ch;line-height:1.65}
+.dg .dg-copy .dg-tag{font-weight:700;font-size:12px;letter-spacing:.13em;color:#aacbff}
+.dg .dg-tag bdi{letter-spacing:normal;font-size:14px;color:white}
+.dg .dg-copy h1,.dg .dg-empty h1{font-size:clamp(38px,4.35vw,60px);font-weight:700;line-height:1.08;margin:20px 0}
+.dg .dg-copy h1 span{color:#9cbfff}
+.dg .dg-cost{display:flex;gap:28px;margin:27px 0}
+.dg .dg-cost div+div{border-inline-start:1px solid #52627a;padding-inline-start:28px}
+.dg .dg-cost small,.dg .dg-cost strong{display:block;text-align:start}
+.dg .dg-cost small{color:#bdd0ea;font-size:13px}
+.dg .dg-cost strong{font-size:20px}
+.dg .dg-copy .button{background:white;color:#132643;gap:25px;border:none}
+.dg .dg-copy .button:hover{background:#deebff}
+.dg .dg-cover figure{margin:0;position:relative;display:grid;align-items:center;min-width:0;background:linear-gradient(#cccde8,#696982)}
+.dg figure img{display:block;width:100%;height:auto;object-fit:contain}
+.dg figcaption,.dg-toggle{display:flex;gap:4px;width:fit-content;padding:4px;background:#e7edf7;border-radius:12px}
+.dg figcaption{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#13243ee6}
+.dg :is(figcaption,.dg-toggle) button{border:0;background:none;color:#263c61;border-radius:9px;min-height:39px;padding:7px 15px;font-size:14px;font-weight:700}
+.dg .dg-cover figcaption button{color:white;white-space:nowrap}
+.dg :is(figcaption,.dg-toggle) button[aria-pressed=true]{background:white;color:#154aaf;box-shadow:0 2px 5px #10234417}
+.dg .dg-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(32px,7vw,100px);margin:clamp(42px,6vw,78px) 0}
+.dg #dg-steps{scroll-margin-top:30px;outline:none}
+.dg .dg-grid h2{font-size:clamp(28px,3vw,37px);font-weight:700;margin-bottom:18px}
+.dg .dg-grid h3{font-size:18px;font-weight:750;margin-bottom:5px}
+.dg .dg-grid p{font-size:15px;line-height:1.7}
+.dg .dg-note{margin:18px 0 28px}
+.dg .dg-grid ol{list-style:none;margin:0;padding:0}
+.dg .dg-grid li{display:flex;gap:18px;position:relative;padding-bottom:27px}
+.dg .dg-grid li:not(:last-child):before{content:"";position:absolute;inset-inline-start:17px;top:32px;bottom:0;border-inline-start:2px solid #c2d5f3}
+.dg .dg-grid li>span{flex:none;z-index:1;display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:50%;background:#dfebff;color:#174db2;font-weight:750}
+.dg .dg-list,.dg .dg-empty{background:white;border:1px solid #dce3ee;border-radius:20px;padding:clamp(21px,3vw,37px)}
+.dg .dg-list h2{font-size:26px;margin-bottom:7px}
+.dg .dg-file{display:flex;gap:14px;border-top:1px solid #e5eaf3;padding-top:19px;margin-top:19px}
+.dg .dg-file svg{color:#245bd6;flex:none}
+.dg .dg-file h3{font-size:16px}
+.dg .dg-file code{font-size:13px;color:#506582;display:block;overflow-wrap:anywhere}
+.dg .dg-file summary{color:#1d53bd;font-weight:650;cursor:pointer;font-size:14px;padding-block:6px}
+.dg .dg-empty p{margin:20px 0}
+.dg footer{border-top:1px solid #dce3ee;padding-block:28px;color:#52627a;font-size:14px}
+@media(max-width:780px){
+ .dg .dg-cover,.dg .dg-grid{grid-template-columns:minmax(0,1fr)}
+ .dg .dg-head{padding:10px 0}
+ .dg .dg-cover figure{grid-row:1}
+ .dg figure img{max-height:330px}
+ .dg .dg-copy{padding:24px}
+ .dg .dg-copy h1{font-size:37px;margin:12px 0}
+ .dg .dg-copy p{font-size:15px}
+ .dg .dg-cost{margin:18px 0;gap:18px}
+ .dg .dg-cost div+div{padding-inline-start:18px}
+ .dg .dg-cost strong{font-size:17px}
+ .dg .dg-toggle button{font-size:13px;padding-inline:10px}
+ .dg .button{width:100%}
+}
+.dg .dg-cover figcaption button[aria-pressed=true]{color:#154aaf}
+@media(max-width:780px){
+ .dg .dg-cover figure{padding-bottom:52px}
+ .dg .dg-cover figcaption{bottom:14px}
+}

@@ -1,3 +1,4 @@
+import { deliveryGuide } from "./delivery-guide.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z, ZodError } from "zod";
 import { authenticate, staffRole } from "./auth.js";
@@ -100,6 +101,7 @@ export default async function handler(
         await btcWebhook(database(), raw, req.headers["btcpay-sig"] as string);
       return send(200, { received: true });
     }
+    if (action === "delivery-guide") return send(200, await deliveryGuide(await readBody(req)));
     if (action === "track") {
       const raw = await readBody(req);
       let parsed: unknown;
