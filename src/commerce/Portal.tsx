@@ -247,10 +247,7 @@ export function OrderPage() {
       </div>
     );
   const { order: o, documents, signatures } = data;
-  const showFalconFollowUp =
-    o.reference === "CAP-DD94DBA999" &&
-    o.status === "completed" &&
-    o.client_id === user?.id;
+  const showReviewFollowUp = o.item_snapshot.slug === "hardware-idea-review" && o.item_snapshot.revision_limit > 0;
   const project = data.project;
   const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
   const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
@@ -351,11 +348,11 @@ export function OrderPage() {
       {canLeaveFeedback && (
         <section className="panel order-completion" aria-labelledby="order-completion-title">
           <h2 id="order-completion-title">{tr("Thanks for your completed order")}</h2>
-          <p>{tr(showFalconFollowUp
-            ? "Your Falcon Ring review is complete. You have one round of written follow-up included. Please send your remaining questions together in a single message."
+          <p>{tr(showReviewFollowUp
+            ? "Your Hardware Idea Review is complete. You have one round of written follow-up included. Please send your remaining questions together in a single message."
             : "Your order is complete. You can return here for your files, history and conversation.")}</p>
           <div className="actions">
-            {showFalconFollowUp && <button className="button" onClick={() => {
+            {showReviewFollowUp && <button className="button" onClick={() => {
               setTab("history");
               setShortcutTarget("order-follow-up-message");
             }}>{tr("Send follow-up questions")}</button>}
@@ -363,7 +360,7 @@ export function OrderPage() {
               <button className="button secondary" onClick={() => {
                 setTab("files");
                 setShortcutTarget("order-file-heading");
-              }}>{tr(showFalconFollowUp ? "View report" : "View files")}</button>
+              }}>{tr(showReviewFollowUp ? "View report" : "View files")}</button>
             )}
             {tab !== "feedback" && <button className="small-button" onClick={() => {
               setTab("feedback");
