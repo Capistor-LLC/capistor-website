@@ -1,3 +1,5 @@
+import {PublishedChecks} from "./DeliveryChecks";
+import type {CheckReport} from "./checklistModel";
 import { useCallback, lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation } from "react-router-dom";
@@ -10,7 +12,7 @@ import "./delivery-guide.css";
 
 
 const AssemblyViewer=lazy(()=>import("./AssemblyViewer"));
-type PreviewGuide=Guide & {preview?:{model:string;step:string}};
+type PreviewGuide=Guide & {checks?:CheckReport;preview?:{model:string;step:string}};
 export default function DeliveryGuide() {
   const {hash} = useLocation();
   return <GuidePage key={hash} hash={hash}/>;
@@ -179,6 +181,7 @@ function GuidePage({hash}:{hash:string}) {
           <a className="button" rel="noreferrer" target="_blank" href="https://www.fiverr.com/">{t("Open Fiverr","افتح Fiverr")} ↗</a>}
         </section>
         <aside>
+          <PublishedChecks report={g.checks}/>
           <div className="dg-list">
             <h2>{t("What’s included","محتويات التسليم")}</h2>
             <p>{g.preview?t("STEP is available now. The remaining files unlock after payment.","ملف STEP متاح الآن. تُفتح بقية الملفات بعد الدفع."):t("File names only. Downloads are private.","أسماء الملفات فقط. التنزيلات خاصة.")}</p>

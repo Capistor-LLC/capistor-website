@@ -31,9 +31,9 @@
 .dg .dg-grid p{font-size:15px;line-height:1.7}
 .dg .dg-note{margin:18px 0 28px}
 .dg .dg-grid ol{list-style:none;margin:0;padding:0}
-.dg .dg-grid li{display:flex;gap:18px;position:relative;padding-bottom:27px}
-.dg .dg-grid li:not(:last-child):before{content:"";position:absolute;inset-inline-start:17px;top:32px;bottom:0;border-inline-start:2px solid #c2d5f3}
-.dg .dg-grid li>span{flex:none;z-index:1;display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:50%;background:#dfebff;color:#174db2;font-weight:750}
+.dg .dg-grid ol > li{display:flex;gap:18px;position:relative;padding-bottom:27px}
+.dg .dg-grid ol > li:not(:last-child):before{content:"";position:absolute;inset-inline-start:17px;top:32px;bottom:0;border-inline-start:2px solid #c2d5f3}
+.dg .dg-grid ol > li>span{flex:none;z-index:1;display:grid;place-items:center;align-self:start;width:36px;height:36px;border-radius:50%;background:#dfebff;color:#174db2;font-weight:750}
 .dg .dg-list,.dg .dg-empty{background:white;border:1px solid #dce3ee;border-radius:20px;padding:clamp(21px,3vw,37px)}
 .dg .dg-list h2{font-size:26px;margin-bottom:7px}
 .dg .dg-file{display:flex;gap:14px;border-top:1px solid #e5eaf3;padding-top:19px;margin-top:19px}

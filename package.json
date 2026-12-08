@@ -25,6 +25,7 @@
     "@formspree/react": "^3.0.0",
     "@supabase/supabase-js": "^2.105.4",
     "@uiw/react-md-editor": "^4.1.0",
+    "fflate": "^0.8.4",
     "framer-motion": "^12.23.11",
     "gsap": "^3.13.0",
     "katex": "^0.19.1",

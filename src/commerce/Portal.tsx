@@ -1,3 +1,5 @@
+import DownloadAll from "./DownloadAll";
+import {DeliveryChecks} from "./DeliveryChecks";
 import {useCopy,displayLocale} from "../i18n/locale";
 import { ProjectAlert, ProjectMeetings, Gallery } from "./ProjectTools";
 import { MediaPreview, ProjectProgress } from "./ProjectProgress";
@@ -233,6 +235,8 @@ export function OrderPage() {
   const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
   const released=o.item_snapshot.kind==="digital" && o.payment_status==="paid";
   const privateRelease=o.item_snapshot.slug?.startsWith("private-release-");
+  const deliveryFiles=[...data.files.filter(f=>f.uploaded_by!==o.client_id),...data.downloads]
+    .filter(f=>f.status==="approved").sort((a,b)=>a.filename.localeCompare(b.filename));
   const processing = location.search.includes("payment=processing") && ["unpaid","pending"].includes(o.payment_status);
   const defaultTab = released ? "files" : processing ? "payment" : project ? "progress" : "history";
   const tab = !project && ["progress","meetings","manage"].includes(selected) ? "history" : selected || defaultTab;
@@ -535,6 +539,9 @@ export function OrderPage() {
                       )}
                     </>
                   )}
+                  {o.payment_status==="paid" && o.client_id===user?.id &&
+                    <DownloadAll files={deliveryFiles} reference={o.reference}/>}
+                  <DeliveryChecks key={o.id} id={o.id}/>
                   {project && <Gallery files={data.files}/>}
                   <Files
                     projectMedia={!!project}

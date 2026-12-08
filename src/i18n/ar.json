@@ -1,4 +1,5 @@
 {
+  "Private delivery": "تسليم خاص",
   "Verifying your payment": "جارٍ التحقق من الدفع",
   "Your files will appear here automatically once Stripe confirms payment.": "ستظهر ملفاتك هنا تلقائيًا عند تأكيد Stripe للدفع.",
   "We’re waiting for payment confirmation.": "ننتظر تأكيد الدفع.",

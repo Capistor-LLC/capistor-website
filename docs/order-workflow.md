@@ -40,3 +40,23 @@ flowchart TD
 ## Current limitations to resolve
 
 Digital showcase items cannot be purchased until approved bundles exist and checkout is enabled. NDA and contract drafts are automatic, but issuing them still requires staff review. Calls are booked after payment; production generates Jitsi links and queues email with scheduled retries. A live two-person call still needs checking. Google sign-in requires provider activation; see `google-login-activation.md`. Apple is not part of the current requested addition. Phone collection does not yet verify the phone number. Sandbox bank settlement is intentionally rejected; use Stripe test checkout to exercise verified-payment workflows.
+
+## PCB delivery checks and downloads
+
+Open **Staff portal → Orders → the project → Files → Add delivery checks**. For a private delivery before the customer has claimed it, open **Products** and choose the private delivery instead. Its checklist stays with the order when claimed. Owners, admins and engineers with two-factor authentication can edit it.
+
+1. Select **Add PCB checklist** for the standard checks. They start pending. Adding the template again preserves existing results.
+2. Add custom checks, rename rows or remove irrelevant ones. Use **Not applicable** to show exclusions without counting them toward completion. Only mark checks you have verified.
+3. Select **Publish checks to client**. The saved version appears on the unlocked guide and in Files on the next load. The checklist is informational. Publication does not release files, charge the client or send email. If another staff member edits first, reload and reconcile the newer version.
+4. Approve the actual delivery files separately. Once payment is confirmed the customer can download the approved delivery individually or in one ZIP. The browser requests each private file and verifies its length and SHA-256. Large deliveries may require individual downloads on low-memory devices.
+
+### Prepare the populated assembly
+
+Mark DNP parts on the KiCad PCB, save it and make sure its model libraries are available. Run from the website repository, using a private folder outside the public site for the outputs.
+
+```sh
+node scripts/export-populated-step.mjs "/path/to/board.kicad_pcb" "/private/path/assembly.step"
+node scripts/step-preview.cjs "/private/path/assembly.step" "/private/path/preview.gz"
+```
+
+Use this same STEP for still renders, the verification download and the paid STEP. Verify it against the BOM and placement file before publication. A standalone STEP may have lost the original KiCad population flags, so regenerate from the board when possible. Preserve the original footprints and pads in the source and manufacturing files.

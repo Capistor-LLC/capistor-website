@@ -1,3 +1,4 @@
+import {DeliveryChecks} from "./DeliveryChecks";
 import {useCopy,displayLocale} from "../i18n/locale";
 import {useAuth} from "../lib/useAuth";
 import { Today } from "./Today";
@@ -280,12 +281,19 @@ export default function CommerceAdmin() {
                 <strong>{i.title}</strong>
                 <br />
                 {money(i.price_minor, i.currency)} ·{" "}
-                {i.published ? tr("Published") : tr("Draft")}
+                {i.slug.startsWith("private-release-") ? tr("Private delivery") : i.published ? tr("Published") : tr("Draft")}
               </button>
             ))}
           </aside>
           <div>
-            {selected ? (
+            {selected?.slug.startsWith("private-release-") ? (
+              <div className="panel">
+                <h2>{selected.title}</h2>
+                <p>{tr("Private delivery")} · {money(selected.price_minor,selected.currency)}</p>
+                {["owner","admin","engineer"].includes(data.role)&&<DeliveryChecks key={selected.id} id={selected.id} source="release"/>}
+                <Files files={files} admin run={run}/>
+              </div>
+            ) : selected ? (
               <>
                 <ItemEditor
                   key={`${selected.id}-${selected.slug}`}

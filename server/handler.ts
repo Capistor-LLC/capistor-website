@@ -1,3 +1,4 @@
+import { deliveryChecks, guideReport } from "./delivery-checks.js";
 import { prepareRelease, releaseCheckout } from "./private-release.js";
 import { deliveryGuide } from "./delivery-guide.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -110,9 +111,9 @@ export default async function handler(
     if (action === "delivery-guide") {
       const guide=await deliveryGuide(await readBody(req), req.headers["cf-connecting-ip"]?.toString() || req.socket.remoteAddress);
       if(!guide.release)return send(200,guide);
-      const {cookie,model,step}=await prepareRelease(guide);
+      const [{cookie,model,step},checks]=await Promise.all([prepareRelease(guide),guideReport(guide.release.item)]);
       res.setHeader("Set-Cookie",cookie);
-      return send(200,{...guide,preview:{model,step}});
+      return send(200,{...guide,checks,preview:{model,step}});
     }
     if (action === "track") {
       const raw = await readBody(req);
@@ -225,6 +226,10 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "delivery-checks":
+      case "publish-delivery-checks":
+        result=await deliveryChecks(ctx,body,action==="publish-delivery-checks");
+        break;
       case "release-review":
       case "release-order":
         result=await releaseCheckout(ctx, req.headers.cookie, body, action==="release-order");
