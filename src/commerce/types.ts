@@ -117,6 +117,8 @@ export type OrderDetail = {
   canPlan?: boolean;
   order: Order;
   events: OrderEvent[];
+  deliveryCheckHistory?: import("./checklistModel.js").CheckRevision[];
+  fileReviewHistory?: {id:string;file_id:string;status:"approved"|"rejected";note:string;created_at:string}[];
   files: ProjectFile[];
   documents: OrderDocument[];
   signatures: Signature[];

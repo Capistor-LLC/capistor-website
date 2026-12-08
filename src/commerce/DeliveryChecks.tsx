@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useLocale } from "../i18n/locale";
 import { api } from "./api";
-import { addPCBChecks, outcomes, pcbChecks, type CheckReport, type DeliveryCheck } from "./checklistModel";
+import { addPCBChecks, outcomes, pcbChecks, type CheckReport, type CheckRevision, type DeliveryCheck } from "./checklistModel";
 import "./delivery-checks.css";
 
 const states={
   pending:["Pending","قيد الانتظار"],passed:["Passed","اجتاز الفحص"],completed:["Completed","مكتمل"],
   attention:["Needs attention","يحتاج إلى مراجعة"],na:["Not applicable","لا ينطبق"],
 };
-type Loaded=CheckReport & {editable:boolean};
+type Loaded=CheckReport & {editable:boolean;history:CheckRevision[]};
 export function PublishedChecks({report}:{report?:CheckReport}) {
   const {lang}=useLocale(), ar=lang==="ar";
   if(!report?.rows?.length)return null;
@@ -55,6 +55,13 @@ export function DeliveryChecks({id,source="order"}:{id:string;source?:"order"|"r
   }
   return <>
     <PublishedChecks report={report}/>
+    {!!report?.history?.length&&<details className="qc-history">
+      <summary>{t("Delivery check revision history","سجل إصدارات فحوصات التسليم")} · {report.history.length}</summary>
+      {report.history.map(previous=><details key={previous.version}>
+        <summary>{t("Revision","الإصدار")} {previous.revision} · {new Date(previous.updatedAt).toLocaleString(ar?"ar-AE":"en-GB",{timeZone:"Asia/Dubai"})}</summary>
+        {previous.rows.length?<PublishedChecks report={previous}/>:<p>{t("Published checklist removed","تمت إزالة القائمة المنشورة")}</p>}
+      </details>)}
+    </details>}
     {error&&<p role="alert">{error} <button className="small-button" onClick={()=>refresh(x=>x+1)}>{t("Reload saved checks","إعادة تحميل الفحوصات")}</button></p>}
     {report?.editable && (draft?<form className="qc-edit" onSubmit={e=>{e.preventDefault();void publish();}}>
       <h3>{t("Edit delivery checks","تعديل فحوصات التسليم")}</h3>

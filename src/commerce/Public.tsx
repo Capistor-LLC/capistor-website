@@ -1,3 +1,4 @@
+import OrderMilestonesPreview from "./OrderMilestonesPreview";
 import { serviceVisual } from "./serviceVisuals";
 import {useCopy} from "../i18n/locale";
 import {useLocale} from "../i18n/locale";
@@ -51,6 +52,125 @@ const projectStages = [
   { title: "Build and test a prototype", text: "For projects that include prototyping, we check the sample against the agreed test plan and document what needs changing." },
   { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
 ];
+
+const reviewWalkthroughSteps = [
+  {
+    title: "Check that a review fits",
+    detail: "This 45-minute session helps you make an early hardware decision. It is for a concept, constraint or technical question—not a detailed design review.",
+  },
+  {
+    title: "Write a short, non-confidential brief",
+    detail: "Describe the intended user, what the device should do, where it will operate and the decision you need to make. Leave out customer names, secret circuit details and credentials.",
+  },
+  {
+    title: "Place the review order",
+    detail: "Add your contact details and project summary, then review the service terms and total before secure checkout. The appointment picker opens only after payment is verified.",
+    screenshot: { src: "/walkthrough/hardware-review-checkout.webp", alt: "Fictional hardware review checkout screenshot" },
+  },
+  {
+    title: "Choose a call time",
+    detail: "After verified payment, choose an available time in your workspace. A booking confirmation email follows; the joining details and calendar download stay with the order.",
+    screenshot: { src: "/walkthrough/hardware-review-booking.webp", alt: "Fictional appointment booking screenshot" },
+  },
+  {
+    title: "Bring the useful context",
+    detail: "Bring rough dimensions, power expectations, interfaces, operating conditions, budget boundaries and the main unknown. Sketches are welcome; finished files are not required.",
+  },
+  {
+    title: "Use the 45-minute session",
+    detail: "We clarify the goal, examine important constraints, identify key feasibility questions and compare practical next steps. We will label assumptions and evidence separately.",
+  },
+  {
+    title: "Read your written next-step plan",
+    detail: "Your order receives a feasibility summary with key risks, what to investigate or prototype first, and a suggested next decision. If a report is already in Files, read it before the call. Files and History retain released files and messages; a completion feedback email follows. This is not a test report.",
+  },
+  {
+    title: "Use the included follow-up",
+    detail: "Use the included follow-up round to send several related questions together in one message in the order conversation. If you need detailed circuit design, physical testing or compliance work, scope that separately.",
+    screenshot: { src: "/walkthrough/hardware-review-summary.webp", alt: "Fictional next-step summary in project history screenshot" },
+  },
+];
+
+function ReviewOrderWalkthrough() {
+  const tr=useCopy();
+  const {lang}=useLocale();
+  const [completed,setCompleted]=useState<number[]>([]);
+  const [loaded,setLoaded]=useState(false);
+  const [storageAvailable,setStorageAvailable]=useState(false);
+  const storageKey="capistor:hardware-review-walkthrough:v1";
+
+  useEffect(()=>{
+    try {
+      const savedSteps=JSON.parse(window.localStorage.getItem(storageKey)??"[]");
+      if(Array.isArray(savedSteps)) setCompleted(savedSteps.filter((value)=>Number.isInteger(value)&&value>=0&&value<reviewWalkthroughSteps.length));
+      setStorageAvailable(true);
+    } catch { setStorageAvailable(false); /* Progress remains available for this visit if storage is disabled. */ }
+    setLoaded(true);
+  },[]);
+
+  function toggleCheckpoint(index:number) {
+    const next=completed.includes(index)?completed.filter((step)=>step!==index):[...completed,index].sort((a,b)=>a-b);
+    setCompleted(next);
+    try { window.localStorage.setItem(storageKey,JSON.stringify(next)); setStorageAvailable(true); }
+    catch { setStorageAvailable(false); /* The walkthrough still works without browser storage. */ }
+  }
+
+  function reset() {
+    setCompleted([]);
+    try { window.localStorage.removeItem(storageKey); setStorageAvailable(true); }
+    catch { setStorageAvailable(false); /* Reset the visible state even if storage is disabled. */ }
+  }
+
+  const progress=completed.length/reviewWalkthroughSteps.length;
+  let pathProgress=0;
+  while(completed.includes(pathProgress)) pathProgress++;
+  return (
+    <section className="review-walkthrough" id="order-walkthrough" aria-labelledby="review-walkthrough-title" dir={lang==="ar"?"rtl":"ltr"}>
+      <div className="review-walkthrough-heading">
+        <div>
+          <p className="eyebrow">{tr("YOUR ORDER, STEP BY STEP")}</p>
+          <h2 id="review-walkthrough-title">{tr("From your first question to a practical next step")}</h2>
+          <p>{tr("Follow the path before you order. Mark checkpoints as you prepare; progress is stored on this device when browser storage is available.")}</p>
+        </div>
+        <button className="small-button walkthrough-reset" type="button" onClick={reset} disabled={!completed.length}>{tr("Reset checkpoints")}</button>
+      </div>
+      <div className="walkthrough-progress" role="status" aria-live="polite">
+        <span>{tr("Preparation checkpoints")}: {completed.length}/{reviewWalkthroughSteps.length}</span>
+        <div className="walkthrough-progress-track" role="progressbar" aria-label={tr("Preparation checkpoints")}
+          aria-valuemin={0} aria-valuemax={reviewWalkthroughSteps.length} aria-valuenow={completed.length}>
+          <span style={{width:`${progress*100}%`}} />
+        </div>
+        {loaded && <span className="micro">{tr(storageAvailable?"Saved on this device":"Progress is for this visit only")}</span>}
+      </div>
+      <ol className="review-walkthrough-map">
+        {reviewWalkthroughSteps.map((step,index)=>{
+          const isDone=completed.includes(index);
+          return <li className={`review-walkthrough-step${isDone?" is-complete":""}${index<pathProgress?" is-path-complete":""}`} key={step.title}>
+            <span className="walkthrough-step-number" aria-hidden="true">{String(index+1).padStart(2,"0")}</span>
+            <h3>{tr(step.title)}</h3>
+            <p>{tr(step.detail)}</p>
+            {step.screenshot && <figure className="walkthrough-step-screenshot">
+              <a href={step.screenshot.src} target="_blank" rel="noreferrer" aria-label={`${tr(step.screenshot.alt)} — ${tr("Fictional example")}`}>
+                <img src={step.screenshot.src} alt={tr(step.screenshot.alt)} loading="lazy" />
+              </a>
+              <figcaption>{tr("Fictional example")}</figcaption>
+            </figure>}
+            <button className="walkthrough-checkpoint" type="button" aria-pressed={isDone} onClick={()=>toggleCheckpoint(index)}>
+              <span aria-hidden="true">{isDone?"✓":"○"}</span>{tr(isDone?"Done":"Mark complete")}
+            </button>
+          </li>;
+        })}
+      </ol>
+      <p className="walkthrough-example"><strong>{tr("Fictional example")}</strong> · {tr("A small greenhouse team wants to know whether one battery-powered soil sensor can report useful moisture readings. The review can help them choose the first experiment; it does not deliver a sensor design or prove field performance.")}</p>
+      <p className="walkthrough-demo-note">{tr("This is a self-guided overview of the public service flow. Bespoke PCB projects use their own agreed scope, deliverables and project checkpoints.")}</p>
+      <div className="walkthrough-boundary">
+        <strong>{tr("What this review gives you")}</strong>
+        <p>{tr("A 45-minute consultation, a written feasibility and next-steps summary, and one follow-up question round. Detailed circuit design, physical testing, certification and market validation are outside this service.")}</p>
+        <Link className="text-link" to="/journal/hardware-idea-review-guide">{tr("Read the detailed preparation guide")} <Arrow /></Link>
+      </div>
+    </section>
+  );
+}
 
 const clientReviews: {
   project: string;
@@ -135,6 +255,14 @@ export function Home() {
         <div className="section-heading"><h2>{tr("Compare services")}</h2><Link className="text-link" to="/services">{tr("All engineering services →")}</Link></div>
         <ServiceComparison featured />
         <div className="prototype-band"><div><h3>{tr("Need a complete working prototype?")}</h3><p>{tr("Plan the electronics, firmware, enclosure and testing together.")}</p></div><ButtonLink to={"/services/"+prototypeSlug}>{tr("Explore prototype development")}</ButtonLink></div>
+      </section>
+      <section className="section review-preview" aria-labelledby="review-preview-title">
+        <div>
+          <p className="eyebrow">{tr("NOT SURE WHAT TO BUILD FIRST?")}</p>
+          <h2 id="review-preview-title">{tr("Start with a structured hardware conversation.")}</h2>
+          <p>{tr("See how a 45-minute idea review moves from a short brief to a written next-step plan, with time to prepare before you book.")}</p>
+        </div>
+        <ButtonLink to="/services/hardware-idea-review#order-walkthrough">{tr("Preview the review journey")} <Arrow /></ButtonLink>
       </section>
       <section className="section project-story" aria-labelledby="project-story-title">
         <div className="section-heading"><h2 id="project-story-title">{tr("How a hardware project unfolds")}</h2></div>
@@ -256,7 +384,7 @@ export function Shop() {
               to={`/shop/${i.slug}`}
               className="product-tile"
               key={i.id}
-              onClick={() => void trackJourney("product_click", i.id, { source: "shop_grid" })}
+              onClick={() => void trackJourney("product_click")}
             >
               {i.image_url ? (
                 <img src={i.image_url} alt={tr(i.title)} loading="lazy" decoding="async" />
@@ -308,7 +436,7 @@ export function ItemPage() {
   const { items, available, business, loading } = useCatalog();
   const item = items.find((i) => i.slug === slug);
   useEffect(() => {
-    if (item) void trackJourney("product_view", item.id, { kind: item.kind });
+    if (item) void trackJourney("product_view");
   }, [item]);
   if (!item)
     return (
@@ -357,6 +485,10 @@ export function ItemPage() {
           )}
           {serviceOutcomes[item.slug] && <p className="large-copy">{tr(serviceOutcomes[item.slug])}</p>}
           <div className="prose-text">{tr(item.description)}</div>
+          {item.slug==="hardware-idea-review" && <>
+            <ReviewOrderWalkthrough />
+            <OrderMilestonesPreview />
+          </>}
           <section>
             <h2>{tr("What’s included")}</h2>
             <ul className="deliverables-list">{item.scope.split(/\n|;/).map((entry) => entry.trim()).filter(Boolean).map((entry) => <li key={entry}><span aria-hidden="true">✓</span>{tr(entry)}</li>)}</ul>
@@ -501,7 +633,7 @@ function OrderForm({ item }: { item: ShopItem }) {
   useEffect(() => {
     if (!started.current && user) {
       started.current = true;
-      void trackJourney("checkout_start", item.id, { kind: item.kind });
+      void trackJourney("checkout_start");
     }
   }, [item.id, item.kind, user]);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -524,7 +656,7 @@ function OrderForm({ item }: { item: ShopItem }) {
         accept_license:
           item.kind === "digital" ? f.get("license") === "on" : false,
       });
-      void trackJourney("checkout_details", item.id, { kind: item.kind, service:item.slug, action:"request_saved", order:r.id });
+      void trackJourney("checkout_details");
       clearBrief(item.slug);
       navigate(`/portal/orders/${r.id}?tab=${item.kind === "digital" || item.agreement_required === false ? "payment" : "agreements"}`);
     } catch (e) {
@@ -736,7 +868,7 @@ export function Legal() {
   const { kind } = useParams();
   const { business } = useCatalog();
   useEffect(() => {
-    if (kind) void trackJourney("policy_view", undefined, { kind });
+    if (kind) void trackJourney("policy_view");
   }, [kind]);
   const value =
     kind === "privacy"

@@ -13,6 +13,7 @@ import { staffRole } from "./auth.js";
 import { getOrder, agreementsReady, event } from "./orders.js";
 import { storage, env, check } from "./runtime.js";
 import { HttpError, id, sha256, text, validateFile } from "./policy.js";
+import { allRows, rowsForIds } from "./pagination.js";
 export async function prepareUpload(ctx: Context, body: unknown) {
   const b = z
     .object({
@@ -238,22 +239,18 @@ export async function downloadFile(
         "Confirmed payment is required to download deliverables",
       );
   } else if (!privileged) {
-    const entries = check(
-      await ctx.db
+    const entries = await allRows((from,to)=>ctx.db
         .from("order_entitlements")
         .select("order_id")
-        .eq("file_id", fileId),
-    );
+        .eq("file_id", fileId).order("order_id").range(from,to));
     const ids = entries.map((e) => e.order_id);
     const orders = ids.length
-      ? check(
-          await ctx.db
+      ? await rowsForIds(ids,async batch=>check(await ctx.db
             .from("client_orders")
             .select("id")
-            .in("id", ids)
+            .in("id", batch)
             .eq("client_id", ctx.user.id)
-            .eq("payment_status", "paid"),
-        )
+            .eq("payment_status", "paid").limit(1)))
       : [];
     if (!orders.length) throw new HttpError(404, "File not found");
   }
@@ -277,6 +274,7 @@ export async function downloadFile(
     new GetObjectCommand({
       Bucket: env("R2_BUCKET"),
       Key: f.object_key,
+      ResponseCacheControl: "private, no-store",
       ResponseContentType: preview ? mime : "application/octet-stream",
       ResponseContentDisposition: preview ? "inline" : `attachment; filename*=UTF-8''${encodeURIComponent(f.filename)}`,
     }),
@@ -291,4 +289,15 @@ export async function downloadFile(
       f.filename,
     );
   return { url };
+}
+
+export async function reviewFile(ctx:Context,body:unknown) {
+  staffRole(ctx,["owner","admin","engineer"]);
+  const b=z.object({
+    file_id:id,status:z.enum(["approved","rejected"]),review_note:text(2000),scanned:z.literal(true),
+  }).parse(body);
+  check(await ctx.db.rpc("review_project_file",{
+    p_file:b.file_id,p_actor:ctx.user.id,p_status:b.status,p_note:b.review_note,
+  }));
+  return {ok:true};
 }

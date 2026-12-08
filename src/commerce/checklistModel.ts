@@ -1,6 +1,7 @@
 export const outcomes = ["pending","passed","completed","attention","na"] as const;
 export type DeliveryCheck = {label:string; status:typeof outcomes[number]};
 export type CheckReport = {rows:DeliveryCheck[]; updatedAt:string; version:string};
+export type CheckRevision = CheckReport & {revision:number};
 export const pcbChecks = [
   ["JLCPCB Gerber upload","رفع ملفات جربر إلى JLCPCB"],
   ["JLCPCB BOM upload","رفع قائمة المكوّنات إلى JLCPCB"],

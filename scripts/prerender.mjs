@@ -58,6 +58,7 @@ const routes = new Set([
   "/services/hardware-idea-review",
   "/services/pcb-pre-order-review",
   "/services/custom-pcb-design",
+  "/journal/hardware-idea-review-guide",
   "/journal/better-hardware-project-brief",
   "/journal/pcb-review-before-manufacturing",
   "/journal/buying-digital-engineering-files",

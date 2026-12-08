@@ -15,6 +15,9 @@
 .commerce .qc-row :is(input,select){min-width:0;width:100%;margin:0;padding:10px 8px;border-radius:8px;border:1px solid #b8c5d8;background:#fff;color:#172d4b;font:inherit;font-size:14px}
 .commerce .qc-submit{justify-content:flex-start;margin-top:18px}
 .commerce .qc-open,.commerce .qc-zip{margin:10px 0 17px}
+.commerce .qc-history{margin:18px 0;overflow-wrap:anywhere}
+.commerce .qc-history details{margin:12px 0 12px 16px}
+.commerce .qc-history summary{cursor:pointer;padding:8px 0}
 .commerce .qc-row button{font-size:21px;line-height:1;padding:8px 13px}
 .dg .dg-grid aside .qc-report{margin-top:0}
 @media(max-width:620px){.commerce .qc-row{grid-template-columns:1fr auto}.commerce .qc-row input{grid-column:1/-1}.commerce .qc-report li{font-size:14px}.commerce .qc-state{font-size:12px;padding:4px 7px}}

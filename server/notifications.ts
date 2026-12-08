@@ -74,7 +74,7 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (!readiness.sendingEnabled) throw new HttpError(409, 'External email sending is disabled in this sandbox');
   const row = check(await ctx.db.from('notification_outbox').select('*').eq('id', id.parse(notificationId)).single());
   if (row.status === 'sent') return {ok:true};
-  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached'].includes(row.template_key))
+  if (!['queued','failed'].includes(row.status) || row.channel !== 'email' || !['appointment_booked', 'appointment_rescheduled', 'staff_appointment_booked', 'digital_delivery', 'checkpoint_reached', 'order_completed_feedback'].includes(row.template_key))
     throw new HttpError(409, 'This notification cannot be sent by this email dispatcher');
   const started = row.payload.email_started_at;
   if (started && !row.payload.safe_retry)
@@ -82,6 +82,8 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
   if (row.attempts >= 3) throw new HttpError(409, 'Three attempts reached. Review the email provider record before taking further action');
   const order = check(await ctx.db.from('client_orders').select('id,reference,client_id,payment_status,status').eq('id', row.order_id).single());
   if (order.payment_status !== 'paid' || order.status === 'cancelled') throw new HttpError(409, 'Notification paid order is no longer valid');
+  if (row.template_key === "order_completed_feedback" && order.status !== "completed")
+    throw new HttpError(409, "The order is no longer complete");
   const staffNotice = row.template_key === 'staff_appointment_booked';
   if (staffNotice) {
     const recipient = check(await ctx.db.from('staff_members').select('user_id').eq('user_id',row.recipient_user_id).eq('active',true).eq('role','owner').maybeSingle());
@@ -105,7 +107,7 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
     ...(row.template_key === 'appointment_rescheduled' ? {
       subject: `Your Capistor consultation time changed · ${order.reference}`,
       text: `The consultation for order ${order.reference} has been rescheduled. Sign in to see the updated time and joining link and download the new calendar event. Replace any copy of the old event you imported.\n\n${appOrigin()}/portal/orders/${order.id}\n\nCapistor Technologies`,
-    } : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
+    } : row.template_key === "order_completed_feedback" ? completionFeedbackEmail(order.reference, order.id, appOrigin()) : (staffNotice ? staffAppointmentEmail : row.template_key === 'digital_delivery' ? digitalDeliveryEmail : appointmentEmail)(order.reference, order.id, appOrigin())),
   });
   // SMTP has no idempotency key. Claim once and retry only when connection
   // or authentication failed before any message could be submitted.
@@ -129,6 +131,21 @@ async function deliverNotification(ctx: Pick<Context, 'db'>, notificationId: unk
       payload:{...payload,safe_retry:safe}}).eq('id',row.id).neq('status','sent'));
     throw new HttpError(502,reason);
   }
+}
+
+export function completionFeedbackEmail(reference: string, orderId: string, origin: string) {
+  return {
+    subject: `How was your Capistor order? · ${reference}`,
+    text: `Thank you for working with Capistor. Order ${reference} is complete. Your files, updates and conversation are available in the order workspace.
+
+If you have a moment, please rate your experience from 1 to 5 stars and tell us what went well or what could improve. Feedback is optional and shared privately with Capistor unless you give us permission to quote it.
+
+${origin}/portal/orders/${orderId}?tab=feedback#order-feedback
+
+Thank you,
+Shoaib Mustafa
+Capistor Technologies`,
+  };
 }
 
 export async function dispatchBookedOrderEmail(ctx: Context, orderId: string) {
@@ -196,7 +213,7 @@ export async function dispatchStaffAppointmentEmail(ctx: Context, orderId: strin
 export async function retryPendingNotifications(db: Context['db']) {
   if (!emailReadiness().configured || !emailReadiness().sendingEnabled) return;
   const rows = check(await db.from('notification_outbox').select('id,payload,template_key')
-    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery','checkpoint_reached'])
+    .eq('channel','email').in('template_key',['appointment_booked','appointment_rescheduled','staff_appointment_booked','digital_delivery','checkpoint_reached','order_completed_feedback'])
     .in('status',['queued','failed']).lt('attempts',3)
     .gte('created_at',new Date(Date.now()-23*3600000).toISOString()).order('created_at').limit(25));
   for (const row of rows) {

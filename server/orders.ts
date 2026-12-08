@@ -1,4 +1,5 @@
 import {emailReadiness} from "./zoho.js";
+import { checklistHistory } from "./delivery-checks.js";
 import { checkpointEmail, projectOrder, readPlan } from "./checkpoints.js";
 import { allRows, rowsForIds } from "./pagination.js";
 import { randomUUID } from "node:crypto";
@@ -153,13 +154,11 @@ export async function createOrder(ctx: Context, body: unknown, release?: {ticket
     throw new HttpError(409, "Service agreements are not available yet");
   const assets =
     item.kind === "digital"
-      ? check(
-          await ctx.db
+      ? await allRows((from,to)=>ctx.db
             .from("project_files")
             .select("id,sha256")
             .eq("item_id", item.id)
-            .eq("status", "approved"),
-        )
+            .eq("status", "approved").order("id").range(from,to))
       : [];
   if (item.kind === "digital" && !assets.length)
     throw new HttpError(409, "The downloadable files are not available yet");
@@ -358,6 +357,12 @@ export async function detail(ctx: Context, orderId: string) {
         )
       : [];
   const project = projectOrder(order) ? readPlan(events) : undefined;
+  const fileReviewIds=[...new Set([...files.map(f=>f.id),
+    ...(order.payment_status==="paid"?entitlements.map(e=>e.file_id):[])])];
+  const fileReviewHistory=await rowsForIds(fileReviewIds,
+    ids=>allRows((from,to)=>ctx.db.from("project_file_reviews")
+      .select("id,file_id,status,note,created_at").in("file_id",ids)
+      .order("created_at").order("id").range(from,to)));
   const meetings = project ? check(await ctx.db.from("project_meetings")
     .select("id,order_id,starts_at,ends_at,meeting_url,status,created_at").eq("order_id",orderId)
     .eq("status","scheduled").gte("ends_at",new Date().toISOString()).order("starts_at")) : [];
@@ -377,6 +382,8 @@ export async function detail(ctx: Context, orderId: string) {
     mailReady:ctx.isAdmin && emailReadiness().configured && emailReadiness().sendingEnabled,
     canPlan,
     events: events.map(e => ["project_plan", "checkpoint", "checkpoint_feedback"].includes(e.kind) ? { ...e, outcome: "" } : e),
+    deliveryCheckHistory: await checklistHistory(ctx.db,orderId),
+    fileReviewHistory,
     files,
     documents,
     signatures,

@@ -1,3 +1,6 @@
+import { recordWebAnalytics, analyticsOverview } from "./analytics.js";
+import { couponAdmin, couponCode, previewCoupon, saveCoupon } from "./coupons.js";
+import { feedbackAdmin, orderFeedback, submitOrderFeedback } from "./feedback.js";
 import { deliveryChecks, guideReport } from "./delivery-checks.js";
 import { prepareRelease, releaseCheckout } from "./private-release.js";
 import { deliveryGuide } from "./delivery-guide.js";
@@ -10,7 +13,7 @@ import { checkpointRequest, publishCheckpoint, respondToCheckpoint, scheduleProj
 import { createOrder, detail, getOrder, event } from "./orders.js";
 import { beginPayment, stripeWebhook, btcWebhook } from "./payments.js";
 import { billingPortal } from "./billing.js";
-import { prepareUpload, finishUpload, downloadFile } from "./files.js";
+import { prepareUpload, finishUpload, downloadFile, reviewFile } from "./files.js";
 import {
   adminData,
   saveItem,
@@ -56,6 +59,10 @@ const getActions = new Set([
   "calendar",
   "available-slots",
   "notifications",
+  "order-feedback",
+  "staff-feedback",
+  "staff-coupons",
+  "site-analytics",
 ]);
 async function readBody(req: IncomingMessage) {
   let size = 0;
@@ -115,68 +122,8 @@ export default async function handler(
       res.setHeader("Set-Cookie",cookie);
       return send(200,{...guide,checks,preview:{model,step}});
     }
-    if (action === "track") {
-      const raw = await readBody(req);
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw.toString());
-      } catch {
-        throw new HttpError(400, "Invalid JSON");
-      }
-      const b = z
-        .object({
-          consent: z.literal(true),
-          anonymous_id: id,
-          event_type: z.enum([
-            "visit",
-            "product_view",
-            "product_click",
-            "checkout_start",
-            "checkout_details",
-            "checkout_abandoned",
-            "policy_view",
-            "login",
-          ]),
-          path: z.string().startsWith("/").max(500),
-          item_id: id.nullable().optional(),
-          metadata: z.record(z.string(), z.string().max(200)).default({}),
-        })
-        .parse(parsed);
-      const db = database();
-      const allowed = check(
-        await db.rpc("consume_api_limit", {
-          p_key: `track:${b.anonymous_id}`,
-          p_limit: 100,
-          p_seconds: 3600,
-        }),
-      );
-      if (!allowed) throw new HttpError(429, "Analytics event limit reached");
-      let userId: string | null = null;
-      const token = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9._-]+)$/)?.[1];
-      if (token) {
-        const verified = await db.auth.getUser(token);
-        if (!verified.error && verified.data.user?.email_confirmed_at)
-          userId = verified.data.user.id;
-      }
-      check(
-        await db.from("customer_events").insert({
-          user_id: userId,
-          anonymous_id: userId ? null : b.anonymous_id,
-          event_type: b.event_type,
-          path: b.path.split("?")[0],
-          item_id: b.item_id || null,
-          metadata: b.metadata,
-        }),
-      );
-      if (userId)
-        check(
-          await db
-            .from("customer_profiles")
-            .update({ last_seen_at: new Date().toISOString() })
-            .eq("user_id", userId),
-        );
-      return send(200, { ok: true });
-    }
+    if (action === "track")
+      return send(200, await recordWebAnalytics(database(), await readBody(req), req.headers["cf-connecting-ip"]));
     if (action === "consultation-preview") {
       const rows = check(await database().from("availability_slots").select("starts_at,ends_at")
         .eq("status","open").gt("starts_at",new Date(Date.now()+900000).toISOString()).order("starts_at").limit(20));
@@ -262,14 +209,33 @@ export default async function handler(
       case "bootstrap-owner":
         result = await bootstrapOwner(ctx);
         break;
+      case "order-feedback":
+        result = await orderFeedback(ctx, queryId());
+        break;
+      case "submit-order-feedback":
+        result = await submitOrderFeedback(ctx, body);
+        break;
+      case "staff-feedback":
+        result = await feedbackAdmin(ctx);
+        break;
+      case "staff-coupons":
+        result = await couponAdmin(ctx);
+        break;
+      case "save-coupon":
+        result = await saveCoupon(ctx, body);
+        break;
+      case "preview-coupon":
+        result = await previewCoupon(ctx, body);
+        break;
       case "payment": {
         const b = z
           .object({
             order_id: id,
             provider: z.enum(["stripe", "bank", "btcpay"]),
+            coupon: couponCode.optional(),
           })
           .parse(body);
-        result = await beginPayment(ctx, b.order_id, b.provider);
+        result = await beginPayment(ctx, b.order_id, b.provider, b.coupon);
         break;
       }
       case "billing-portal":
@@ -441,6 +407,9 @@ export default async function handler(
         result = { configured: true };
         break;
       }
+      case "site-analytics":
+        result = await analyticsOverview(ctx);
+        break;
       case "admin":
         result = await adminData(ctx);
         break;
@@ -517,47 +486,9 @@ export default async function handler(
             .order("created_at"),
         );
         break;
-      case "review-file": {
-        staffRole(ctx, ["owner", "admin", "engineer"]);
-        const b = z
-          .object({
-            file_id: id,
-            status: z.enum(["approved", "rejected"]),
-            review_note: text(2000),
-            scanned: z.literal(true),
-          })
-          .parse(body);
-        const f = check(
-          await ctx.db
-            .from("project_files")
-            .select("*")
-            .eq("id", b.file_id)
-            .single(),
-        );
-        if (f.status === "uploading")
-          throw new HttpError(409, "Upload is not complete");
-        check(
-          await ctx.db
-            .from("project_files")
-            .update({
-              status: b.status,
-              review_note: b.review_note,
-              reviewed_by: ctx.user.id,
-              reviewed_at: new Date().toISOString(),
-            })
-            .eq("id", f.id),
-        );
-        if (f.order_id)
-          await event(
-            ctx,
-            f.order_id,
-            "file",
-            b.status === "approved" ? "File released" : "File rejected",
-            `${f.filename}: ${b.review_note}`,
-          );
-        result = { ok: true };
+      case "review-file":
+        result = await reviewFile(ctx, body);
         break;
-      }
       default:
         throw new HttpError(404, "Endpoint not found");
     }

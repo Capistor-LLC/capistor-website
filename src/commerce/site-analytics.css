@@ -1,0 +1,70 @@
+.commerce .site-analytics {
+  display: grid;
+  gap: 18px;
+}
+
+.commerce .site-analytics-heading,
+.commerce .site-analytics-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.commerce .site-analytics-heading {
+  align-items: start;
+}
+
+.commerce .site-analytics-totals,
+.commerce .site-analytics-panels,
+.commerce .site-analytics-monitors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+
+.commerce .site-analytics-panels {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+}
+
+.commerce .site-analytics-totals > div,
+.commerce .site-analytics-monitors > article {
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.commerce .site-analytics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.commerce .site-analytics-totals dd {
+  font-size: 1.45rem;
+}
+
+.commerce .site-analytics-scroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.commerce .site-analytics table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.commerce .site-analytics th,
+.commerce .site-analytics td {
+  text-align: start;
+  padding: 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.commerce .site-analytics th bdi {
+  overflow-wrap: anywhere;
+}
+
+.commerce .site-analytics td small {
+  display: block;
+}

@@ -7,6 +7,7 @@ import type { Context } from "./auth.js";
 import { check, env, storage } from "./runtime.js";
 import { HttpError, id, sha256 } from "./policy.js";
 import { createOrder } from "./orders.js";
+import {allRows} from "./pagination.js";
 
 const lifetime = 1800;
 const unavailable = () => new HttpError(403,"Reopen your private link and enter the guide password to continue.");
@@ -55,7 +56,8 @@ export async function releaseCheckout(ctx:Context, header:string|undefined, body
   }
   const row=check(await ctx.db.from("shop_items").select("*").eq("id",item).eq("published",false).maybeSingle());
   if(!row||row.slug!=="private-release-"+item||row.price_minor!==ticket.cents||row.version!==String(ticket.revision)||row.kind!=="digital"||row.currency!=="USD"||row.tax_bps||row.requires_quote||!row.license_text) throw unavailable();
-  const files=check(await ctx.db.from("project_files").select("id,sha256,filename").eq("item_id",item).eq("status","approved").order("filename"));
+  const files=await allRows((from,to)=>ctx.db.from("project_files").select("id,sha256,filename")
+    .eq("item_id",item).eq("status","approved").order("filename").order("id").range(from,to));
   if(!files.length||digestFiles(files)!==ticket.digest)throw new HttpError(409,"The file set has changed. Please request an updated guide.");
   const settings=check(await ctx.db.from("business_settings").select("stripe_enabled,terms,privacy,refund_policy").eq("id",true).single());
   if(!settings.stripe_enabled)throw new HttpError(409,"Stripe checkout is temporarily unavailable.");

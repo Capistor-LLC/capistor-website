@@ -1,0 +1,32 @@
+.commerce .order-milestones-preview {
+  margin-block-start: 2rem;
+  padding: clamp(1.15rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: #fff;
+}
+.commerce .order-milestones-preview h2 { margin-block-start: 0; }
+.commerce .order-milestones-preview p { max-width: 66ch; }
+.commerce .order-milestones-preview figure { margin: 1.2rem 0; }
+.commerce .order-milestones-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+.commerce .order-milestones-preview figcaption { margin-block-start: .5rem; font-size: .86rem; }
+.commerce .order-email-preview { border-block-start: 1px solid var(--line); padding-block-start: 1.2rem; }
+.commerce .order-email-preview ul {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: .7rem;
+}
+.commerce .order-email-preview li {
+  padding: .85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.commerce .order-email-preview strong { display: block; margin-block: .2rem .3rem; }
+.commerce .order-email-preview li p { margin: 0; font-size: .95rem; }

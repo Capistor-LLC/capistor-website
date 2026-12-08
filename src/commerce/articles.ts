@@ -1,5 +1,104 @@
 export const articles = [
   {
+    slug: "hardware-idea-review-guide",
+    title: "How to get a useful result from a hardware idea review.",
+    category: "Hardware planning",
+    minutes: 7,
+    excerpt:
+      "A practical guide to the 45-minute Hardware Idea Review: what to share, how the call works, what you receive and where the service stops.",
+    body: `A Hardware Idea Review is for a decision that is still taking shape. You may be weighing a sensor, questioning a power source or deciding what the first prototype should prove. The goal is to turn that uncertainty into a practical next step—not to leave with a finished circuit.
+
+## Is this the right service?
+
+Choose an idea review when you can describe the intended outcome but need help identifying feasibility questions, constraints or a useful first experiment. It can also help you decide whether a larger design project is ready to scope.
+
+If you already have a PCB and want its schematic and layout examined before fabrication, use a PCB pre-order review instead. A design review examines supplied engineering files within an agreed boundary. An idea review starts earlier and discusses the problem, assumptions and possible direction.
+
+Neither service is a safety certification, regulatory assessment, physical test, market validation or guarantee that a proposed product will succeed. State any safety-critical, mains-connected, radio or high-speed requirements before ordering so the fit and expertise can be assessed.
+
+## Prepare a concise, non-confidential brief
+
+You do not need a polished specification. A page of notes is enough if it answers the important questions:
+
+- Who will use the device, and what are they trying to do?
+- What should a first prototype demonstrate?
+- Where will it operate, and what conditions matter?
+- What do you already know about size, mounting, power, sensors and interfaces?
+- What parts, boards, software or supplier constraints already exist?
+- What is the main unknown or decision you need help with?
+- What are the budget and timing boundaries, including what is flexible?
+
+Label guesses as guesses. “It should run for a year” is a target, not a measured battery-life result. “The sensor is accurate enough” is not useful until you say what accuracy and conditions you need. Distinguish requirements from preferences so the conversation can explore trade-offs.
+
+Keep the first brief non-confidential. Do not include passwords, personal data, customer names, unreleased schematics or other sensitive details. The consultation does not require you to upload proprietary files. If confidential exchange is needed for later work, agree the appropriate confidentiality terms before sharing those materials.
+
+## Example: choosing a first greenhouse sensor experiment
+
+Consider a fictional small greenhouse team that wants to reduce unnecessary watering. They imagine a battery-powered sensor that sends soil-moisture readings to a phone. They do not yet know whether one probe can provide readings that are useful across different soil and watering conditions.
+
+The helpful review question is not “Can you build the whole product in 45 minutes?” It is “What is the smallest experiment that would tell us whether these readings are useful?” The discussion could compare probe placement, how readings will be recorded, how often the device must report, and what result would justify a next prototype. These are planning prompts, not a claim that a particular sensor has been validated.
+
+The example team should leave knowing what to measure, which assumptions remain open and whether a scoped engineering project is the right next investment. It should not leave believing that a consultation has established field accuracy, battery life or production readiness.
+
+## What happens from order to follow-up
+
+1. **Review the service details.** Confirm that the 45-minute consultation, written feasibility and next-steps summary, and one follow-up question round match what you need. Check the stated exclusions too.
+2. **Place the order.** Provide contact details and a short project description, then review the service terms and displayed total before secure checkout. The appointment picker opens after payment is verified.
+3. **Choose a call time.** After verified payment, open the order in your workspace and book from available times. A booking confirmation email follows; joining details and the calendar download stay with the order.
+4. **Have the conversation.** Use the call to clarify your intended outcome, constraints, evidence and open questions. Share sketches or non-sensitive notes if they help explain the idea.
+5. **Read the written summary.** If a report is already in Files, read it before the call. The order record receives a feasibility and next-steps summary after the review. Files and History retain released files and messages, and a completion feedback email follows.
+6. **Use the follow-up round.** Send several related questions together in one message in the order conversation so the response remains linked to the consultation.
+
+If no suitable call time is shown, use the order conversation to ask about availability. Do not create a second order or pay again while an existing order is unresolved.
+
+## Make the 45 minutes useful
+
+A focused agenda can keep the call practical:
+
+- **Outcome and user:** What decision or task should the device support?
+- **Constraints:** What must not change, and what can still move?
+- **Unknowns:** Which assumption could invalidate the approach?
+- **Evidence:** What have you measured, observed or confirmed so far?
+- **Next experiment:** What is the smallest test or prototype that reduces uncertainty?
+- **Decision point:** What result would justify continuing, changing direction or stopping?
+
+You can bring photos of a physical environment or a simple block diagram. Explain what is shown and avoid uploading confidential material through an ordinary, unsecured channel. If detailed calculations or file-level analysis are needed, ask whether a separate scope is appropriate.
+
+## Understand the deliverable and its limits
+
+The service includes a 45-minute consultation, a written feasibility and next-steps summary, and one follow-up round, which can contain several related questions sent together in one message. The summary can help preserve the agreed direction, important risks and recommended investigation. It is not a detailed circuit design, CAD package, prototype, physical test result, patent opinion, market study or certification.
+
+This guide describes the public self-guided Hardware Idea Review service flow. A bespoke PCB project follows its own proposal, agreed deliverables, milestones and project-specific checkpoints; it does not use this generic consultation sequence.
+
+Decisions that depend on measurements should remain labelled as open until those measurements exist. Likewise, a suggested architecture is a direction to investigate, not proof that the design meets every requirement. A later engineering engagement should set out its own deliverables, revision boundaries, acceptance criteria and exclusions.
+
+## Copyable one-page preparation note
+
+**The user and situation:** …
+
+**The outcome I want:** …
+
+**What a first prototype must prove:** …
+
+**Known constraints and evidence:** …
+
+**Assumptions I have not checked:** …
+
+**The decision I need help making:** …
+
+**Budget and timing boundaries:** …
+
+**What I want to decide after the review:** …
+
+Keep the note short enough to discuss. The best result may be a smaller experiment, a better-defined requirement or a clear reason to scope the next piece of engineering work.
+
+## After the review
+
+Read the summary while the discussion is fresh. Mark which points are measured facts, which are assumptions and which are recommendations. Choose an owner and a date for the next experiment. If you commission further work, confirm its scope and terms separately before it starts.
+
+The review is most useful when it reduces uncertainty. It cannot remove uncertainty that only manufacturing, measurement, field use or specialist compliance work can answer.`,
+  },
+  {
     slug: "better-hardware-project-brief",
     title: "Before you design a PCB, write a better brief.",
     category: "Planning",

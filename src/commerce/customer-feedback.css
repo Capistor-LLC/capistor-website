@@ -1,0 +1,36 @@
+.commerce .feedback-stars {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.commerce .feedback-stars legend { font-weight: 650; }
+.commerce .feedback-stars .actions { gap: .5rem; margin: .6rem 0 0; }
+.commerce .feedback-stars label {
+  display: inline-flex;
+  min-width: 54px;
+  min-height: 44px;
+  justify-content: center;
+  align-items: center;
+  gap: .35rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.commerce .feedback-stars label:has(:checked) { background: #eaf2ff; border-color: var(--accent); }
+.commerce .feedback-stars input { width: auto; margin: 0; }
+.commerce .feedback-detail-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.commerce .feedback-entry {
+  margin-block: 1rem;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+.commerce :is(.promotion-field, .appointment-prep) {
+  margin-block: 1rem;
+  padding: .9rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+.commerce .promotion-field .micro { margin-block: .6rem 0; }

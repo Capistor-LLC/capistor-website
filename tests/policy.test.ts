@@ -113,6 +113,19 @@ describe("Stripe Checkout architecture", () => {
     expect(p.line_items?.[0].price_data?.tax_behavior).toBe("inclusive");
     expect(p.line_items?.[0].price_data?.unit_amount).toBe(9900);
   });
+  it("sends only the reserved discounted subtotal to Stripe and preserves manual tax", () => {
+    const ends = 1800000000;
+    const params = checkoutParameters(
+      { ...o, total_minor: 10395, item_snapshot: { ...o.item_snapshot, tax_mode: "manual", tax_bps: 500 } },
+      "buyer@example.test", "https://example.test", "txr_test", undefined,
+      { subtotal: 8910, expiresAt: ends },
+    );
+    expect(params.line_items?.[0].price_data?.unit_amount).toBe(8910);
+    expect(params.line_items?.[0].tax_rates).toEqual(["txr_test"]);
+    expect(params.expires_at).toBe(ends);
+    expect(params).toMatchObject({ payment_method_types: ["card"] });
+    expect(params.allow_promotion_codes).toBeUndefined();
+  });
   it("shows a separate configured manual rate without double-taxing", () => {
     const p = checkoutParameters(
       {

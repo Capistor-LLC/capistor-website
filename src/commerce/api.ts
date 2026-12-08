@@ -1,3 +1,4 @@
+import { analyticsPath } from "./analyticsPaths";
 import {searchSource} from "./attribution";
 import { supabase } from "../lib/supabase";
 export async function api<T>(
@@ -27,33 +28,37 @@ export async function api<T>(
   return payload as T;
 }
 export async function trackJourney(
-  event_type:
-    | "visit"
-    | "product_view"
-    | "product_click"
-    | "checkout_start"
-    | "checkout_details"
-    | "checkout_abandoned"
-    | "policy_view"
-    | "login",
-  item_id?: string,
-  metadata: Record<string, string> = {},
+  eventType: "visit" | "product_view" | "product_click" | "checkout_start" | "checkout_details" |
+    "checkout_abandoned" | "policy_view" | "document_load" | "route_transition",
+  timing?: { elapsed_ms: number; ttfb_ms?: number },
 ) {
   try {
     if (localStorage.getItem("capistor-analytics-consent") !== "granted") return;
-    let anonymous_id = localStorage.getItem("capistor-anonymous-id");
-    if (!anonymous_id) {
-      anonymous_id = crypto.randomUUID();
-      localStorage.setItem("capistor-anonymous-id", anonymous_id);
-    }
+    const path = window.location.pathname;
+    if (!analyticsPath(path, eventType.startsWith("checkout_"))) return;
+    const current = Date.now();
+    const storageKey = "capistor-analytics-browser";
+    const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
+    const browser = stored && typeof stored.id === "string" && stored.expires > current
+      ? stored
+      : { id: crypto.randomUUID(), expires: current + 30 * 86400 * 1000 };
+    localStorage.setItem(storageKey, JSON.stringify(browser));
     const source = searchSource();
-    await api("track", {
-      consent: true,
-      anonymous_id,
-      event_type,
-      path: window.location.pathname,
-      item_id: item_id || null,
-      metadata:source ? {...metadata,search_source:source} : metadata,
+    await fetch("/api/commerce?action=track", {
+      method: "POST",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        consent: true,
+        anonymous_id: browser.id,
+        event_id: crypto.randomUUID(),
+        event_type: eventType,
+        path,
+        ...(source ? { metadata: { search_source: source } } : {}),
+        ...timing,
+      }),
+      keepalive: true,
     });
   } catch {
     /* Optional analytics must never interrupt the customer journey. */

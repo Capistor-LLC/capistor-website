@@ -3,8 +3,10 @@ import { createServer } from 'node:http';
 import { handleAsNodeRequest } from 'cloudflare:node';
 import handler from '../server/handler.ts';
 import { database } from '../server/runtime.ts';
+import { reconcileCouponCheckouts } from '../server/payments.ts';
 import { retryPendingNotifications } from '../server/notifications.ts';
 import { replenishConsultationSlots } from '../server/scheduling.ts';
+import { purgeWebsiteObservations } from '../server/analytics.ts';
 import vercelConfig from '../vercel.json';
 
 createServer(handler).listen(8080);
@@ -13,10 +15,14 @@ const redirects = { '/products': '/work', '/capabilities': '/services', '/blog':
 
 export default {
   async scheduled(controller, env, ctx) {
+    if (controller.cron === '0 0 * * *') ctx.waitUntil(purgeWebsiteObservations(database()).catch(() => console.error('Website analytics retention job failed.')));
     ctx.waitUntil((async () => {
       const db = database();
       if (controller.cron === '0 0 * * *') await replenishConsultationSlots(db);
-      await retryPendingNotifications(db);
+      await Promise.allSettled([retryPendingNotifications(db), reconcileCouponCheckouts(db)])
+        .then(results => {
+          if (results.some(result => result.status === "rejected")) console.warn("Scheduled commerce task requires review");
+        });
     })());
   },
   async fetch(request, env) {

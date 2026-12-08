@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import { getOrder, agreementsReady, event } from "./orders.js";
 import { check, env, stripe, btcRequest } from "./runtime.js";
 import { HttpError, readyForPayment, verifyHmac } from "./policy.js";
+import { couponFailure } from "./coupons.js";
 import { createCheckout } from "./stripe-checkout.js";
 import { billingCustomer } from "./billing.js";
 import { prepareBankFallback } from "./bank-fallback.js";
@@ -16,6 +17,7 @@ export async function beginPayment(
   ctx: Context,
   orderId: string,
   provider: string,
+  coupon?: string,
 ): Promise<
   | { url: string }
   | {
@@ -51,6 +53,8 @@ export async function beginPayment(
       409,
       "This order uses Stripe Tax. Please pay through Stripe.",
     );
+  if (coupon && (provider !== "stripe" || !ctx.user.email_confirmed_at))
+    throw new HttpError(403, "A verified account and Stripe checkout are required for promotion codes");
   if (provider === "bank") {
     const bank = JSON.parse(env("BANK_DETAILS_JSON"));
     if (!bank.account_holder || !bank.iban || !bank.bic)
@@ -76,12 +80,25 @@ export async function beginPayment(
       currency: attempt.currency,
     };
   }
-  const attempt = check(
-    await ctx.db.rpc("reserve_payment", {
-      p_order: orderId,
-      p_provider: provider,
-    }),
-  );
+  if (coupon) {
+    const allowed = check(await ctx.db.rpc("consume_api_limit", {
+      p_key: "coupon:" + ctx.user.id, p_limit: 20, p_seconds: 600,
+    }));
+    if (!allowed) throw new HttpError(429, "Too many code checks. Please try again later.");
+    const active = check(await ctx.db.from("payment_attempts").select("id,external_id")
+      .eq("order_id", orderId).eq("provider", "stripe").eq("state", "pending").maybeSingle());
+    if (active?.external_id) {
+      const session = await stripe().checkout.sessions.retrieve(active.external_id);
+      if (session.status === "expired") await expireAttempt(ctx.db, active.id, session.id);
+    }
+  }
+  const reservation = coupon
+    ? await ctx.db.rpc("reserve_coupon_checkout", {
+      p_order: orderId, p_client: ctx.user.id, p_email: ctx.user.email, p_code: coupon,
+    })
+    : await ctx.db.rpc("reserve_payment", { p_order: orderId, p_provider: provider });
+  if (coupon && reservation.error) couponFailure(reservation.error);
+  const attempt = check(reservation);
   if (attempt.checkout_url) {
     if (provider === "stripe") {
       const previous = await stripe().checkout.sessions.retrieve(
@@ -95,7 +112,7 @@ export async function beginPayment(
             .eq("id", attempt.id)
             .eq("state", "pending"),
         );
-        return beginPayment(ctx, orderId, provider);
+        return beginPayment(ctx, orderId, provider, coupon);
       }
     }
     return { url: attempt.checkout_url };
@@ -118,12 +135,17 @@ export async function beginPayment(
     );
   let externalId: string, url: string;
   if (provider === "stripe") {
+    const subtotal = attempt.coupon_subtotal_minor as number | null | undefined;
+    const expiresAt = Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
+    if (subtotal && expiresAt < Date.now() / 1000 + 1800)
+      throw new HttpError(409, "This promotion checkout needs review. Contact Capistor with your order reference.");
     const session = await createCheckout(
       order,
       ctx.user.email!,
       appOrigin(),
       attempt.id,
       await billingCustomer(ctx),
+      subtotal ? { subtotal, expiresAt } : undefined,
     );
     if (!session.url) throw new HttpError(502, "Checkout could not be created");
     externalId = session.id;
@@ -180,6 +202,28 @@ export async function beginPayment(
     `${provider}. Payment is confirmed only after provider verification.`,
   );
   return { url };
+}
+
+async function expireAttempt(db: Context["db"], id: string, sessionId: string) {
+  check(await db.from("payment_attempts").update({ state: "expired" })
+    .eq("id", id).eq("provider", "stripe").eq("external_id", sessionId).eq("state", "pending"));
+}
+
+export async function reconcileCouponCheckouts(db: Context["db"]) {
+  if (paymentMode() !== "live") return;
+  const rows = check(await db.from("payment_attempts").select("id,external_id")
+    .eq("provider", "stripe").eq("state", "pending").not("coupon_id", "is", null)
+    .not("external_id", "is", null)
+    .lte("created_at", new Date(Date.now() - 7200000).toISOString())
+    .order("created_at").limit(20));
+  for (const attempt of rows) {
+    try {
+      const session = await stripe().checkout.sessions.retrieve(attempt.external_id);
+      if (session.status === "expired") await expireAttempt(db, attempt.id, session.id);
+      else if (session.payment_status === "paid")
+        await settleStripeSession(db, session, "reconciled:" + session.id);
+    } catch { console.warn("Promotion checkout requires reconciliation"); }
+  }
 }
 
 async function settleStripeSession(
@@ -249,6 +293,11 @@ export async function stripeWebhook(
       expand: ["invoice"],
     });
     await settleStripeSession(db, session, notification.id);
+  }
+  if (notification.type === "checkout.session.expired") {
+    const session = object as Stripe.Checkout.Session;
+    if (session.status === "expired" && session.metadata?.attempt_id)
+      await expireAttempt(db, session.metadata.attempt_id, session.id);
   }
   if (notification.type === "invoice.paid") {
     const invoice = await stripe().invoices.retrieve(

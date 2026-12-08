@@ -1,7 +1,7 @@
 import {WorkerMailer} from 'worker-mailer';
 vi.mock('worker-mailer',()=>({LogLevel:{NONE:4},WorkerMailer:{connect:vi.fn()}}));
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appointmentEmail, digitalDeliveryEmail, dispatchDigitalDeliveryEmail, dispatchBookedOrderEmail, emailReadiness, sendNotification } from '../server/notifications.js';
+import { completionFeedbackEmail, appointmentEmail, digitalDeliveryEmail, dispatchDigitalDeliveryEmail, dispatchBookedOrderEmail, emailReadiness, sendNotification } from '../server/notifications.js';
 import type { Context } from '../server/auth.js';
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe('transactional notification boundaries',()=>{
@@ -45,6 +45,13 @@ describe('transactional notification boundaries',()=>{
     expect(email.text).toContain('https://example.com/portal/orders/order-id');
     expect(email.text).toContain('sign in');
     expect(email.subject).toBe('Your Capistor consultation · CAP-TEST');
+  });
+  it('invites optional private feedback through the authenticated order',()=>{
+    const invite=completionFeedbackEmail('CAP-EXAMPLE','fixture','https://example.test');
+    expect(invite.subject).toContain('CAP-EXAMPLE');
+    expect(invite.text).toContain('https://example.test/portal/orders/fixture?tab=feedback#order-feedback');
+    expect(invite.text).toContain('1 to 5 stars');
+    expect(invite.text).toContain('optional');
   });
   it('sends the verified recipient a frozen message using a stable SMTP message ID',async()=>{
     vi.stubEnv('STRIPE_MODE','test');vi.stubEnv('ALLOW_SANDBOX_EMAIL','true');

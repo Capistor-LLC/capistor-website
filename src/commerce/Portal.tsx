@@ -1,3 +1,6 @@
+import { PromotionField, type AppliedPromotion } from "./Coupons";
+import { OrderFeedback } from "./Feedback";
+import "./customer-feedback.css";
 import DownloadAll from "./DownloadAll";
 import {DeliveryChecks} from "./DeliveryChecks";
 import {useCopy,displayLocale} from "../i18n/locale";
@@ -161,6 +164,7 @@ export function OrderPage() {
     const query = new URLSearchParams(location.search);
     if (query.get("tab") === "files") return "files";
     if (query.get("tab") === "payment") return "payment";
+    if (query.get("tab") === "feedback") return "feedback";
     return query.get("tab") === "meetings" ? "meetings" : query.get("tab") === "agreements" ? "agreements" : "";
   });
   const [shortcutTarget, setShortcutTarget] = useState("");
@@ -173,6 +177,9 @@ export function OrderPage() {
     }
     setShortcutTarget("");
   }, [shortcutTarget]);
+  const [promotion, setPromotion] = useState<AppliedPromotion | null>(null);
+  const [promotionNeedsCheck, setPromotionNeedsCheck] = useState(false);
+  useEffect(() => { setPromotion(null); setPromotionNeedsCheck(false); }, [id]);
   const [bank, setBank] = useState<Record<string, string> | null>(null);
   const { business } = useCatalog();
   const { user } = useAuth();
@@ -216,7 +223,7 @@ export function OrderPage() {
     await action(async () => {
       const r = await api<{ url?: string; bank?: Record<string, string> }>(
         "payment",
-        { order_id: id, provider },
+        { order_id: id, provider, ...(provider === "stripe" && promotion ? { coupon: promotion.code } : {}) },
       );
       if (r.bank) setBank(r.bank);
       if (r.url) window.location.assign(r.url);
@@ -252,8 +259,11 @@ export function OrderPage() {
   const deliveryFiles=[...data.files.filter(f=>f.uploaded_by!==o.client_id),...data.downloads]
     .filter(f=>f.status==="approved").sort((a,b)=>a.filename.localeCompare(b.filename));
   const processing = location.search.includes("payment=processing") && ["unpaid","pending"].includes(o.payment_status);
+  const canLeaveFeedback = o.status === "completed" && o.payment_status === "paid" && user?.id === o.client_id;
   const defaultTab = released ? "files" : processing ? "payment" : project ? "progress" : "history";
-  const tab = !project && ["progress","meetings","manage"].includes(selected) ? "history" : selected || defaultTab;
+  const tab = selected === "feedback" && !canLeaveFeedback ? defaultTab
+    : !project && ["progress","meetings","manage"].includes(selected) ? "history"
+    : selected || defaultTab;
   const latest = documents.filter(
     (d) => !documents.some((n) => n.kind === d.kind && n.version > d.version),
   );
@@ -338,21 +348,27 @@ export function OrderPage() {
         </div>
         {!project && exportsMenu}
       </header>
-      {showFalconFollowUp && (
+      {canLeaveFeedback && (
         <section className="panel order-completion" aria-labelledby="order-completion-title">
           <h2 id="order-completion-title">{tr("Thanks for your completed order")}</h2>
-          <p>{tr("Your Falcon Ring review is complete. You have one round of written follow-up included. Please send your remaining questions together in a single message.")}</p>
+          <p>{tr(showFalconFollowUp
+            ? "Your Falcon Ring review is complete. You have one round of written follow-up included. Please send your remaining questions together in a single message."
+            : "Your order is complete. You can return here for your files, history and conversation.")}</p>
           <div className="actions">
-            <button className="button" onClick={() => {
+            {showFalconFollowUp && <button className="button" onClick={() => {
               setTab("history");
               setShortcutTarget("order-follow-up-message");
-            }}>{tr("Send follow-up questions")}</button>
+            }}>{tr("Send follow-up questions")}</button>}
             {o.payment_status === "paid" && deliveryFiles.length > 0 && (
               <button className="button secondary" onClick={() => {
                 setTab("files");
                 setShortcutTarget("order-file-heading");
-              }}>{tr("View report")}</button>
+              }}>{tr(showFalconFollowUp ? "View report" : "View files")}</button>
             )}
+            {tab !== "feedback" && <button className="small-button" onClick={() => {
+              setTab("feedback");
+              setShortcutTarget("order-feedback");
+            }}>{tr("Leave feedback")}</button>}
           </div>
         </section>
       )}
@@ -384,6 +400,7 @@ export function OrderPage() {
           {Object.entries({
             progress: "Progress", files: "Files", meetings: "Meetings", history: "History", scope: "Project scope",
             agreements: "NDA & contract", payment: "Payment", support: "Support",
+            ...(canLeaveFeedback ? {feedback:"Feedback"} : {}),
             ...(data.isAdmin ? {manage:"Manage order"} : {}),
           }).map(([key,label]) => <button key={key} aria-current={tab===key?"page":undefined}
             onClick={()=>setTab(key)}>{tr(label)}</button>)}
@@ -391,7 +408,8 @@ export function OrderPage() {
         </nav>}
         <div>
           {!project && <div className="tabs" role="tablist" aria-label={tr("Order sections")}>
-            {(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]).map((t) => (
+            {[...(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]),
+              ...(canLeaveFeedback ? ["feedback"] : [])].map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -404,6 +422,7 @@ export function OrderPage() {
             ))}
           </div>}
           <section id="order-tab" role={project ? "region" : "tabpanel"} aria-label={tr(humanStatus(tab))}>
+            {tab === "feedback" && canLeaveFeedback && <OrderFeedback key={o.id} orderId={o.id} />}
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}
@@ -574,9 +593,11 @@ export function OrderPage() {
                   {o.payment_status==="paid" && o.client_id===user?.id &&
                     <DownloadAll files={deliveryFiles} reference={o.reference}/>}
                   <DeliveryChecks key={o.id} id={o.id}/>
-                  {project && <Gallery files={data.files}/>}
+                  {project && <Gallery files={data.files.filter(file => data.isAdmin || o.payment_status === "paid" || file.uploaded_by === user?.id)}/>}
                   <Files
                     projectMedia={!!project}
+                    reviewHistory={data.fileReviewHistory}
+                    canDownload={file => data.isAdmin || o.payment_status === "paid" || file.uploaded_by === user?.id}
                     files={[...data.files, ...data.downloads].sort((a,b)=>a.filename.localeCompare(b.filename))}
                     admin={data.isAdmin}
                     run={action}
@@ -705,7 +726,10 @@ export function OrderPage() {
             )}
           </div>
           {o.item_snapshot.booking_required && o.payment_status === "paid" && (
-            <AppointmentPanel data={data} busy={busy} run={action} />
+            <AppointmentPanel data={data} busy={busy} run={action}
+              openReport={() => { setTab("files"); setShortcutTarget("order-file-heading"); }}
+              openConversation={() => { setTab("history"); setShortcutTarget("order-follow-up-message"); }}
+            />
           )}
           {!processing && o.status === "awaiting_payment" &&
             ["unpaid", "pending"].includes(o.payment_status) &&
@@ -717,9 +741,10 @@ export function OrderPage() {
                 </p>
                 {business.stripe_enabled && (
                   <>
+                    <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} />
                     <button
                       className="button full"
-                      disabled={busy}
+                      disabled={busy || promotionNeedsCheck}
                       onClick={() => void pay("stripe")}
                     >
                       {tr("Continue to Stripe")} <Arrow />
@@ -944,10 +969,14 @@ function AppointmentPanel({
   data,
   busy,
   run,
+  openReport,
+  openConversation,
 }: {
   data: OrderDetail;
   busy: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
+  openReport: () => void;
+  openConversation: () => void;
 }) {
   const tr=useCopy();
   const [slots, setSlots] = useState<
@@ -984,6 +1013,17 @@ function AppointmentPanel({
         )}
         <button className="button secondary full" onClick={() => downloadAppointment(data.appointment!, data.order.reference)}>{tr("Download calendar event")}</button>
         {data.appointment.meeting_url.startsWith("https://meet.jit.si/") && <p className="micro">{tr("Your call opens in Jitsi. If asked to wait for a moderator, wait for your engineer to start the meeting. Keep the joining link private.")}</p>}
+        {data.appointment.status === "scheduled" && data.order.status !== "completed" && !data.isAdmin &&
+          data.files.some(file => file.status === "approved" && file.uploaded_by !== data.order.client_id) && (
+            <div className="appointment-prep">
+              <strong>{tr("Before the call")}</strong>
+              <p className="micro">{tr("Read the report and post your top questions so we can use the call to work through them.")}</p>
+              <div className="actions">
+                <button type="button" className="small-button" onClick={openReport}>{tr("View report")}</button>
+                <button type="button" className="small-button" onClick={openConversation}>{tr("Post questions")}</button>
+              </div>
+            </div>
+          )}
         <p className="micro">{tr("Import into Apple Calendar, Google Calendar or Outlook. This is a snapshot; download it again if the appointment changes.")}</p>
       </div>
     );
@@ -1131,17 +1171,27 @@ export function Upload({
 }
 export function Files({
   projectMedia = false,
+  reviewHistory,
+  canDownload,
   files,
   admin,
   run,
 }: {
   projectMedia?: boolean;
+  reviewHistory?: OrderDetail["fileReviewHistory"];
+  canDownload?: (file: ProjectFile) => boolean;
   files: ProjectFile[];
   admin: boolean;
   run: (work: () => Promise<unknown>) => Promise<void>;
 }) {
   const tr=useCopy();
   const [review, setReview] = useState<string | null>(null);
+  const decisionsByFile = new Map<string, NonNullable<OrderDetail["fileReviewHistory"]>>();
+  for (const decision of reviewHistory ?? []) {
+    const decisions = decisionsByFile.get(decision.file_id) ?? [];
+    decisions.push(decision);
+    decisionsByFile.set(decision.file_id, decisions);
+  }
   if (!files.length) return <p className="micro">{tr("No released files yet.")}</p>;
   return (
     <>
@@ -1158,9 +1208,22 @@ export function Files({
               <span className="badge">{tr(humanStatus(f.status))}</span>
               <p className="fingerprint">{tr("SHA-256")} {f.sha256}</p>
               {f.review_note && <p>{f.review_note}</p>}
+              {!!decisionsByFile.get(f.id)?.length && (
+                <details className="micro">
+                  <summary>{tr("File review history")}</summary>
+                  <ul>
+                    {decisionsByFile.get(f.id)?.map(decision => <li key={decision.id}>
+                      <time dateTime={decision.created_at}>{date(decision.created_at)}</time>
+                      {" · "}{tr(humanStatus(decision.status))}
+                    </li>)}
+                  </ul>
+                </details>
+              )}
             </div>
             <div className="file-actions">
-              {(f.status === "approved" ||
+              {f.status === "approved" && canDownload && !canDownload(f) &&
+                <span className="micro">{tr("Available after confirmed payment")}</span>}
+              {((f.status === "approved" && (!canDownload || canDownload(f))) ||
                 (admin && f.status === "quarantined")) && (
                 <button
                   className="small-button"
@@ -1189,7 +1252,7 @@ export function Files({
               )}
             </div>
           </div>
-          {projectMedia && <MediaPreview file={f} />}
+          {projectMedia && (!canDownload || canDownload(f)) && <MediaPreview file={f} />}
           {review === f.id && (
             <form
               className="stack-form panel"

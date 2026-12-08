@@ -10,7 +10,16 @@ const rows=addPCBChecks([]);
 const report={rows,updatedAt:new Date().toISOString(),version:randomUUID(),updatedBy:owner};
 const release={source:"release",id,rows,version:report.version};
 function actor(user=owner,role="engineer",aal="aal2"){
-  const db={from:()=>db,select:()=>db,eq:()=>db,maybeSingle:async()=>({data:{client_id:client,id},error:null})};
+  let revisions:Record<string,unknown>[]=[];
+  const target={select:()=>target,eq:()=>target,maybeSingle:async()=>({data:{client_id:client,id},error:null})};
+  const history={select:()=>history,eq:()=>history,order:()=>history,limit:()=>history,
+    maybeSingle:async()=>({data:revisions[0]??null,error:null}),range:async()=>({data:revisions,error:null})};
+  const rpc=vi.fn(async (_name:string,b:Record<string,unknown>)=>{
+    revisions=[{rows:b.p_rows,version:randomUUID(),updated_at:new Date().toISOString(),revision:2},
+      {rows:report.rows,version:report.version,updated_at:report.updatedAt,revision:1}];
+    return {data:revisions[0].version,error:null};
+  });
+  const db={from:(table:string)=>table==="delivery_check_revisions"?history:target,rpc};
   return {db,user:{id:user},role,aal,isAdmin:user===owner} as unknown as Context;
 }
 function storage(){
@@ -41,17 +50,25 @@ it("restricts the order report to its owner and hides the staff ID",async()=>{
   expect(visible).toMatchObject({rows,editable:false});
   expect(visible).not.toHaveProperty("updatedBy");
 });
-it("uses conditional writes for initial publication and subsequent changes",async()=>{
-  const send=storage();
+it("imports the previous private report and publishes through the transactional history API",async()=>{
+  const send=storage(),ctx=actor();
+  const saved=await deliveryChecks(ctx,release,true);
+  expect(ctx.db.rpc).toHaveBeenCalledWith("publish_delivery_checks",{
+    p_target:id,p_actor:owner,p_version:report.version,p_rows:rows,p_legacy:report,
+  });
+  expect(send).toHaveBeenCalledOnce();
+  expect(saved.history).toHaveLength(2);
+  expect(saved.history[1]).toEqual({...report,updatedBy:undefined,revision:1});
+  expect(saved.history.every(r=>!("updatedBy" in r))).toBe(true);
+  const loaded=await deliveryChecks(ctx,{id,source:"release"});
+  expect(loaded.version).toBe(saved.version);
+  expect(send).toHaveBeenCalledOnce();
+  await expect(deliveryChecks(ctx,release,true)).rejects.toMatchObject({status:409});
+});
+it("creates the first revision without a legacy file and preserves removals",async()=>{
+  const send=storage(),ctx=actor();
   send.mockRejectedValueOnce({$metadata:{httpStatusCode:404}});
-  await deliveryChecks(actor(),{...release,version:""},true);
-  expect(send.mock.calls[1][0].input).toMatchObject({IfNoneMatch:"*",Key:"delivery-checks/"+id+".json"});
-  await deliveryChecks(actor(),release,true);
-  expect(send.mock.calls[3][0].input.IfMatch).toBe('"old"');
-  expect(JSON.parse(send.mock.calls[3][0].input.Body).updatedBy).toBe(owner);
-  await expect(deliveryChecks(actor(),{...release,version:""},true)).rejects.toMatchObject({status:409});
-  expect(send).toHaveBeenCalledTimes(5);
-  send.mockResolvedValueOnce({Body:{transformToString:async()=>JSON.stringify(report)},ETag:'"old"'})
-    .mockRejectedValueOnce({$metadata:{httpStatusCode:412}});
-  await expect(deliveryChecks(actor(),release,true)).rejects.toMatchObject({status:409});
+  const saved=await deliveryChecks(ctx,{...release,version:"",rows:[]},true);
+  expect(ctx.db.rpc).toHaveBeenCalledWith("publish_delivery_checks",expect.objectContaining({p_version:null,p_rows:[],p_legacy:null}));
+  expect(saved.rows).toEqual([]);
 });

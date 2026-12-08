@@ -17,6 +17,9 @@ export function archiveName(filename:string, used:Set<string>){
 // persistent bundle URL or allow a partial archive to masquerade as a delivery.
 export async function deliveryZip(files:ProjectFile[],get:(file:ProjectFile)=>Promise<ArrayBuffer>){
   if(!files.length)throw Error("No files available");
+  if(files.some(file=>file.status!=="approved"||!Number.isSafeInteger(Number(file.size_bytes))||
+    Number(file.size_bytes)<=0||Number(file.size_bytes)>25*1024*1024||!/^[a-f0-9]{64}$/.test(file.sha256)))
+    throw Error("File unavailable");
   const chunks:BlobPart[]=[];
   const seen=new Set<string>();
   let finished=false;
@@ -27,7 +30,6 @@ export async function deliveryZip(files:ProjectFile[],get:(file:ProjectFile)=>Pr
   });
   try{
     for(const file of files){
-      if(file.status!=="approved")throw Error("File unavailable");
       const data=await get(file);
       const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),b=>b.toString(16).padStart(2,"0")).join("");
       if(data.byteLength!==Number(file.size_bytes)||digest!==file.sha256)throw Error("Download verification failed");

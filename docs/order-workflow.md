@@ -60,3 +60,9 @@ node scripts/step-preview.cjs "/private/path/assembly.step" "/private/path/previ
 ```
 
 Use this same STEP for still renders, the verification download and the paid STEP. Verify it against the BOM and placement file before publication. A standalone STEP may have lost the original KiCad population flags, so regenerate from the board when possible. Preserve the original footprints and pads in the source and manufacturing files.
+
+## Promotions and feedback
+
+Use **Business workspace → Promotion codes** to create a percentage or fixed USD discount. You can limit it to a service or product, a verified customer email, a minimum subtotal, a date window, and a maximum number of uses overall or per customer. The client checks the price before being sent to Stripe. A pending Stripe checkout reserves its use. Confirmed expiry releases the reservation, and a paid reuse is recorded against the order. Disabling a code prevents new checkouts and preserves pricing for any checkout already reserved. Fixed-price private releases retain their agreed price.
+
+When a paid order is first marked complete, one feedback invitation enters the Zoho notification queue. The regular ten-minute worker schedule dispatches the invitation. Past completed orders are outside this trigger. A customer who signs into the completed order can still submit optional feedback from its **Feedback** tab. Owners and admins can review ratings and comments in **Customer feedback**. A customer's permission to quote their comment is separate from the rating, and comments stay in the staff workspace until reviewed.

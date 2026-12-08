@@ -31,6 +31,7 @@ export function checkoutParameters(
   origin: string,
   rateId?: string,
   customerId?: string,
+  offer?: { subtotal: number; expiresAt: number },
 ): Stripe.Checkout.SessionCreateParams {
   const automatic = order.item_snapshot.tax_mode === "automatic",
     manual =
@@ -39,6 +40,8 @@ export function checkoutParameters(
   if (manual && !rateId) throw new HttpError(409, "Tax rate not configured");
   return {
     mode: "payment",
+    // Discounted reservations use immediate card settlement, including eligible card wallets.
+    ...(offer ? { expires_at: offer.expiresAt, payment_method_types: ["card" as const] } : {}),
     client_reference_id: order.id,
     ...(customerId ? {
       customer: customerId,
@@ -54,9 +57,8 @@ export function checkoutParameters(
       {
         price_data: {
           currency: order.currency.toLowerCase(),
-          unit_amount: manual
-            ? order.item_snapshot.price_minor
-            : order.total_minor,
+          unit_amount: offer?.subtotal ??
+            (manual ? order.item_snapshot.price_minor : order.total_minor),
           tax_behavior: automatic ? "inclusive" : "exclusive",
           product_data: {
             name: order.item_snapshot.title,
@@ -101,6 +103,7 @@ export async function createCheckout(
   origin: string,
   attemptId: string,
   customerId?: string,
+  offer?: { subtotal: number; expiresAt: number },
 ) {
   const s = stripe();
   let rateId: string | undefined;
@@ -127,7 +130,7 @@ export async function createCheckout(
     );
     rateId = rate.id;
   }
-  const params = checkoutParameters(order, email, origin, rateId, customerId);
+  const params = checkoutParameters(order, email, origin, rateId, customerId, offer);
   // Identifier recommended by the Stripe agent integration guide; retained for API versions supporting it.
   const withIdentifier = {
     ...params,

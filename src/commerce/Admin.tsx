@@ -1,3 +1,7 @@
+import SiteAnalytics from "./SiteAnalytics";
+import { StaffCoupons } from "./Coupons";
+import { StaffFeedbackPanel } from "./Feedback";
+import "./customer-feedback.css";
 import {DeliveryChecks} from "./DeliveryChecks";
 import {useCopy,displayLocale} from "../i18n/locale";
 import {useAuth} from "../lib/useAuth";
@@ -152,6 +156,9 @@ export default function CommerceAdmin() {
                 "calendar",
                 "staff access",
                 "notifications",
+                "promotion codes",
+                "customer feedback",
+                "site analytics",
                 "company & payments",
                 "legal templates",
               ];
@@ -216,6 +223,9 @@ export default function CommerceAdmin() {
       {notice && <Notice>{tr(notice)}</Notice>}
       {tab==="today" && data.role!=="editor" && <Today orders={data.orders} user={user?.id} mail={allowedTabs.includes("notifications")} reload={load} show={setTab} />}
       {tab === "notifications" && <NotificationQueue />}
+      {tab === "promotion codes" && <StaffCoupons />}
+      {tab === "customer feedback" && <StaffFeedbackPanel />}
+      {tab === "site analytics" && <SiteAnalytics />}
       {tab === "orders" && (
         <>
           <p className="micro">
@@ -917,7 +927,7 @@ function CustomersPanel() {
     <div className="panel admin-form">
       <h2>{tr("Customer profiles and buying journey")}</h2>
       <p className="micro">
-        {tr("Optional page activity appears only after analytics consent. Operational orders, payments, refunds and disputes are recorded independently.")}
+        {tr("This panel shows historical account activity and operational orders. Current consented browsing totals are in Site analytics.")}
       </p>
       {error && <Notice error>{tr(error)}</Notice>}
       {!customers ? <p>{tr("Loading customer profiles…")}</p> : customers.length ? (

@@ -20,3 +20,11 @@ it("rejects missing, quarantined and corrupt files without returning a partial Z
   await expect(deliveryZip([file,{...file,sha256:"0".repeat(64)}],get)).rejects.toThrow(/verification/);
   await expect(deliveryZip([{...file,size_bytes:5}],get)).rejects.toThrow(/verification/);
 });
+it("rejects invalid metadata for the complete set before requesting any downloads",async()=>{
+  const get=vi.fn(async()=>bytes.buffer);
+  for(const patch of [{size_bytes:-1},{size_bytes:NaN},{size_bytes:26*1024*1024},
+    {size_bytes:3.5},{sha256:"bad"},{status:"rejected"}]){
+    await expect(deliveryZip([file,{...file,...patch} as ProjectFile],get)).rejects.toThrow();
+  }
+  expect(get).not.toHaveBeenCalled();
+});

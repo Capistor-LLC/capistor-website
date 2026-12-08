@@ -26,7 +26,7 @@ export default function NotificationQueue() {
   }
   return <section className="panel"><h2>{tr("Notification queue")}</h2>
     {data && !data.transactional && <Notice>{tr("Zoho CPaaS is not connected. Verify transactional delivery before launching campaigns.")}</Notice>}
-    <p>{tr("Zoho · shoaib@capistortechnologies.com. Booking and download notices send automatically when connected. Approve checkpoint drafts in each project.")}</p>
+    <p>{tr("Zoho · shoaib@capistortechnologies.com. Booking, download and completion feedback emails send automatically when connected. Approve checkpoint drafts in each project.")}</p>
     <button className="small-button" disabled={busy} onClick={()=>void load()}>{tr("Refresh status")}</button>
     {data?.canVerify && data.configured && data.sendingEnabled && <button className="small-button" disabled={busy} onClick={async()=>{
       setBusy(true);setError("");setVerified(false);
@@ -45,7 +45,7 @@ export default function NotificationQueue() {
         <p>{new Date(item.created_at).toLocaleString(displayLocale())} · {item.attempts} {tr("send attempts")}</p>
         {item.last_error && <p role="status">{item.last_error}</p>}
         <div className="actions">{item.order_id && <Link className="small-button" to={`/portal/orders/${item.order_id}`}>{tr("Open order")}</Link>}
-        {item.channel==='email' && ['appointment_booked','digital_delivery','appointment_rescheduled','staff_appointment_booked','checkpoint_reached'].includes(item.template_key) && ['queued','failed'].includes(item.status) && <button className="small-button" disabled={busy || !data.configured || !data.sendingEnabled || item.attempts>=3} onClick={()=>void send(item.id)}>{item.attempts ? tr('Retry same email') : tr('Send queued email')}</button>}</div>
+        {item.channel==='email' && ['appointment_booked','digital_delivery','appointment_rescheduled','staff_appointment_booked','checkpoint_reached','order_completed_feedback'].includes(item.template_key) && ['queued','failed'].includes(item.status) && <button className="small-button" disabled={busy || !data.configured || !data.sendingEnabled || item.attempts>=3} onClick={()=>void send(item.id)}>{item.attempts ? tr('Retry same email') : tr('Send queued email')}</button>}</div>
       </article>)}</div>}
     </>}
   </section>;
