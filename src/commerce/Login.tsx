@@ -33,6 +33,15 @@ export default function Login() {
   }, [params]);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [address, setAddress] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [retryIn, setRetryIn] = useState(0);
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (!retryIn) return;
+    const timer = window.setTimeout(() => setRetryIn(n => Math.max(0, n - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [retryIn]);
   const [mode, setMode] = useState<
     "signin" | "signup" | "reset" | "magic"
   >(!recovering && !emailLink && params.get("mode") === "signup" ? "signup" : "signin");
@@ -63,35 +72,61 @@ export default function Login() {
       setError(error instanceof Error ? error.message : "This link could not be verified. Request a new email and try again.");
     } finally { setBusy(false); }
   }
+  function returnUrl() {
+    return `${window.location.origin}/login?next=${encodeURIComponent(next)}${document.documentElement.lang==="ar"?"&lang=ar":""}`;
+  }
+  async function requestLink(email: string, kind: "signup" | "magic" | "reset") {
+    const emailRedirectTo = returnUrl();
+    if (kind === "signup")
+      return supabase.auth.resend({ type:"signup", email, options:{emailRedirectTo} });
+    if (kind === "reset")
+      return supabase.auth.resetPasswordForEmail(email, {redirectTo: emailRedirectTo + "&recovery=1"});
+    return supabase.auth.signInWithOtp({email, options:{emailRedirectTo}});
+  }
+  async function resend() {
+    if (busy || retryIn || !address) return;
+    setBusy(true); setError(""); setResent(false);
+    try {
+      const {error} = await requestLink(address, mode === "signin" ? "signup" : mode);
+      if (error) {
+        if (error.status === 429) setRetryIn(60);
+        setError(error.message);
+        return;
+      }
+      setUnconfirmed(false); setResent(true); setRetryIn(60);
+    } catch {
+      setError("Unable to request a link. Check your connection and try again.");
+    } finally { setBusy(false); }
+  }
+  function returnToForm(edit: boolean) {
+    setError(""); setSent(false); setUnconfirmed(false); setResent(false);
+    if (!edit) setMode("signin");
+  }
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const form = new FormData(e.currentTarget);
-    const email = String(form.get("email"));
+    const email = String(form.get("email")).trim();
+    setAddress(email);
     const password = String(form.get("password") || "");
-    const redirectTo = `${window.location.origin}/login?next=${encodeURIComponent(next)}${document.documentElement.lang==="ar"?"&lang=ar":""}`;
-    let result: { error: Error | null };
-    if (mode === "signin")
-      result = await supabase.auth.signInWithPassword({ email, password });
-    else if (mode === "signup")
-      result = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: redirectTo },
-      });
-    else if (mode === "reset")
-      result = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${redirectTo}&recovery=1`,
-      });
-    else
-      result = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: redirectTo },
-      });
-    setBusy(false);
-    if (result.error) setError(result.error.message);
-    else setSent(true);
+    try {
+      const {error} = mode === "signin"
+        ? await supabase.auth.signInWithPassword({ email, password })
+        : mode === "signup"
+          ? await supabase.auth.signUp({ email, password, options: {emailRedirectTo: returnUrl()} })
+          : await requestLink(email, mode);
+      if (mode === "signin" && error?.code === "email_not_confirmed") {
+        setUnconfirmed(true); setSent(true);
+        if (email !== address) setRetryIn(0);
+      } else if (error) setError(error.message);
+      else if (mode !== "signin") {
+        setRetryIn(60); setSent(true);
+      }
+    } catch {
+      setError("Unable to connect. Check your connection and try again.");
+    } finally { setBusy(false); }
   }
   async function oauth(provider: "google" | "apple") {
     setBusy(true);
@@ -99,7 +134,7 @@ export default function Login() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/login?next=${encodeURIComponent(next)}${document.documentElement.lang==="ar"?"&lang=ar":""}`,
+        redirectTo: returnUrl(),
       },
     });
     if (error) {
@@ -171,8 +206,8 @@ export default function Login() {
       </Helmet>
       <div className="auth-layout">
       <div className="login-card">
-        <h1>{loading || user || emailLink || recovering ? tr("Your Capistor account") : mode === "signup" ? tr("Create your account") : mode === "reset" ? tr("Reset your password") : mode === "magic" ? tr("Sign in by email") : tr("Sign in to Capistor")}</h1>
-        <p className="auth-intro">{next.startsWith("/checkout/") ? tr("Sign in or create an account to continue to your selected service.") : tr("Access your orders, project updates and files.")}</p>
+        <h1>{loading || user || emailLink || recovering ? tr("Your Capistor account") : sent ? tr("Check your inbox") : mode === "signup" ? tr("Create your account") : mode === "reset" ? tr("Reset your password") : mode === "magic" ? tr("Sign in by email") : tr("Sign in to Capistor")}</h1>
+        {!sent && <p className="auth-intro">{next.startsWith("/checkout/") ? tr("Sign in or create an account to continue to your selected service.") : next.startsWith("/portal/review/") ? tr("Sign in with the account you want to use for this order and its files.") : tr("Access your orders, project updates and files.")}</p>}
         {!hasSupabase ? (
           <Notice>
             {tr("Client sign-in is being prepared. Email")}{" "}
@@ -277,24 +312,36 @@ export default function Login() {
             </button>
           </>
         ) : sent ? (
-          <Notice>
-            {mode === "signin"
-              ? tr("Signed in. Your workspace is opening.")
-              : mode === "signup"
-                ? tr("Check your inbox to verify the new account, then return here to sign in.")
-                : mode === "reset"
-                  ? tr("Check your inbox for the password reset link.")
-                  : tr("Check your inbox for a secure sign-in link and open it in this browser.")}
-            <button className="small-button" onClick={() => { setSent(false); setMode("signin"); }}>
-              {tr("Back to sign in")}
-            </button>
-          </Notice>
+          <div className="auth-inbox">
+            <p role="status">
+              {unconfirmed ? tr("Confirm your email before signing in. Look for the verification link at")
+                : mode === "reset" ? tr("Look for the password reset link at")
+                : mode === "magic" ? tr("Look for the sign-in link at")
+                : tr("Look for the verification link at")}
+              <strong dir="ltr">{address}</strong>
+            </p>
+            <p>{tr("Check spam or junk for a message from Shoaib Mustafa. Open the newest link in this browser.")}</p>
+            {resent && <Notice>{tr("New link requested. Use the latest email.")}</Notice>}
+            <div className="stack-form">
+              <button className="button" disabled={busy || retryIn > 0} onClick={() => void resend()}>
+                {tr("Resend email")}{retryIn > 0 && <bdi> ({retryIn})</bdi>}
+              </button>
+              {providers.google && mode !== "reset" && <>
+                <button className="button secondary" disabled={busy} onClick={() => void oauth("google")}>{tr("Continue with Google")}</button>
+                <small>{tr("Use the same Google account each time to find your orders.")}</small>
+              </>}
+            </div>
+            <div className="login-options">
+              <button disabled={busy} onClick={() => returnToForm(true)}>{tr("Change email address")}</button>
+              {mode !== "signin" && <button disabled={busy} onClick={() => returnToForm(false)}>{tr("Back to sign in")}</button>}
+            </div>
+          </div>
         ) : (
           <>
             <form onSubmit={login} className="stack-form">
               <label>
                 {tr("Email address")}
-                <input type="email" name="email" required autoComplete="email" />
+                <input type="email" name="email" required autoComplete="email" defaultValue={address} />
               </label>
               {(mode === "signin" || mode === "signup") && (
                 <label>
