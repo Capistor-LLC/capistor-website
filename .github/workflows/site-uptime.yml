@@ -1,0 +1,90 @@
+name: Capistor uptime
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      PROBE_DB_URL: ${{ vars.PROBE_DB_URL }}
+      PROBE_DB_PUBLIC_KEY: ${{ vars.PROBE_DB_PUBLIC_KEY }}
+      PROBE_INGEST_KEY: ${{ secrets.PROBE_INGEST_KEY }}
+    steps:
+      - name: Check public production pages and record outcomes
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { performance } from 'node:perf_hooks';
+
+          const {PROBE_DB_URL, PROBE_DB_PUBLIC_KEY, PROBE_INGEST_KEY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT} = process.env;
+          const storageUrl = PROBE_DB_URL ? new URL(PROBE_DB_URL) : undefined;
+          if (!storageUrl || !/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(storageUrl.href) ||
+              !PROBE_DB_PUBLIC_KEY || !/^[a-f0-9]{64}$/.test(PROBE_INGEST_KEY || '')) {
+            throw Error('Configure the uptime monitor variables and ingest secret before running.');
+          }
+          const catalogueValid = (body) => {
+            const value = JSON.parse(body);
+            return value?.available === true && Array.isArray(value.items) && typeof value.business === 'object' && value.business !== null;
+          };
+          const targets = [
+            { name: 'homepage', path: '/', valid: (body) => /<title[^>]*>[^<]*Capistor/i.test(body) && /<main[\s>]/i.test(body) },
+            { name: 'catalogue', path: '/api/commerce?action=catalog', valid: catalogueValid },
+          ];
+
+          async function probe(target) {
+            const start = performance.now();
+            const url = new URL(target.path, 'https://capistortechnologies.com');
+            url.searchParams.set('_uptime', GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT);
+            let outcome = 'network_error';
+            let status = null;
+            try {
+              const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+              status = response.status;
+              if (!response.ok) {
+                outcome = 'http_error';
+                await response.body?.cancel();
+              } else {
+                outcome = 'unexpected_body';
+                try {
+                  if (target.valid(await response.text())) outcome = 'ok';
+                } catch (error) {
+                  if (['TimeoutError', 'AbortError'].includes(error?.name)) outcome = 'timeout';
+                }
+              }
+            } catch (error) {
+              if (['TimeoutError', 'AbortError'].includes(error?.name)) outcome = 'timeout';
+            }
+            return {
+              p_run_id: GITHUB_RUN_ID + ':' + GITHUB_RUN_ATTEMPT,
+              p_target: target.name,
+              p_outcome: outcome,
+              p_http_status: status,
+              p_elapsed_ms: Math.max(1, Math.min(20000, Math.round(performance.now() - start))),
+            };
+          }
+          async function record(result) {
+            console.log(result.p_target, result.p_outcome, result.p_http_status ?? '', result.p_elapsed_ms + ' ms');
+            let accepted = false;
+            for (let attempt = 0; attempt < 3; ++attempt) {
+              try {
+                const response = await fetch(new URL('/rest/v1/rpc/record_website_probe', storageUrl), {
+                  method: 'POST',
+                  headers: { apikey: PROBE_DB_PUBLIC_KEY, 'Content-Type': 'application/json' },
+                  signal: AbortSignal.timeout(8000),
+                  body: JSON.stringify({ p_key: PROBE_INGEST_KEY, ...result }),
+                });
+                if (response.ok && (await response.json()) === true) { accepted = true; break; }
+                if (response.status < 500 && response.status !== 429) break;
+              } catch { /* Retry an uncertain or temporary failure with the same run ID. */ }
+            }
+            assert(accepted, 'Probe storage did not confirm the observation.');
+          }
+          const observations = await Promise.all(targets.map(probe));
+          const writes = await Promise.allSettled(observations.map(record));
+          assert(writes.every((write) => write.status === 'fulfilled'), 'One or more checks reached GitHub logs only.');
+          assert(observations.every((item) => item.p_outcome === 'ok'), 'One or more production checks failed.');
+          NODE
