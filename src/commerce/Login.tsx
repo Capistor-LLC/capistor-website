@@ -35,7 +35,7 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const [mode, setMode] = useState<
     "signin" | "signup" | "reset" | "magic"
-  >("signin");
+  >(!recovering && !emailLink && params.get("mode") === "signup" ? "signup" : "signin");
   const [busy, setBusy] = useState(false);
   const [providers, setProviders] = useState({google:false, apple:false});
   useEffect(() => {

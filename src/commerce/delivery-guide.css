@@ -77,3 +77,13 @@
 .dg .dg-gate p[role=alert]{color:#a52424;font-size:14px;margin-top:12px}
 .dg .dg-gate .dg-help{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}
 @media(max-width:440px){.dg .dg-head .wordmark{font-size:22px;gap:4px}.dg .dg-lock{font-size:12px;margin-inline-end:0}.dg .dg-head .language-switch{font-size:13px;padding-inline:4px}}
+.dg .dg-letter{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:clamp(22px,4vw,56px);margin-top:24px;padding:clamp(22px,4vw,46px);background:white;border:1px solid #dce3ee;border-radius:22px;scroll-margin-top:24px}
+.dg .dg-letter h2{font-size:clamp(24px,3vw,32px);font-weight:700}
+.dg .dg-letter p{margin:14px 0;color:#384f6d;font-size:16px;line-height:1.7;max-width:64ch}
+.dg .dg-letter strong{display:block;margin-top:22px}
+.dg .dg-email,.dg .dg-actions a:not(.button){color:#174cb7;text-decoration:underline;text-underline-offset:3px;font-size:15px;overflow-wrap:anywhere}
+.dg .dg-actions{display:grid;justify-items:center;gap:16px}
+.dg .dg-letter .button,.dg #dg-steps .button{white-space:normal;text-align:center}
+.dg .dg-letter + .dg-grid ol{margin-top:28px}
+@media(max-width:880px){.dg .dg-letter{grid-template-columns:minmax(0,1fr)}.dg .dg-actions{justify-self:start}}
+@media(max-width:780px){.dg .dg-actions{justify-self:stretch}}

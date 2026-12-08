@@ -74,7 +74,8 @@ function GuidePage({hash}:{hash:string}) {
   }
   const fiverr = g?.channel === "fiverr";
   const direct = portal || !fiverr;
-  const steps = direct ? [
+  const welcome = g?.channel === "direct" ? g.welcome?.[ar ? "ar" : "en"] : undefined;
+  const steps = welcome?.steps ?? (direct ? [
     [t("Sign in to Capistor","سجّل الدخول إلى كابيستور"),t("Choose Continue with Google or Create an account. If you use email, verify it from your inbox. Use the same address you gave Capistor.","اختر المتابعة باستخدام Google أو أنشئ حسابًا. إذا استخدمت البريد الإلكتروني، أكّد عنوانك من رسالة التفعيل. استخدم العنوان الذي زوّدت به كابيستور.")],
     [t("Select your project","اختر مشروعك"),t("Open My projects and select the matching order. Check its reference, revision and total. If it’s missing, ask us to link it before placing another order.","افتح «مشاريعي» واختر الطلب المطابق. تحقّق من رقم الطلب والإصدار والمبلغ. إذا لم يظهر الطلب، اطلب منا ربطه بحسابك قبل تقديم طلب آخر.")],
     [t("Review and pay","راجع التفاصيل وادفع"),t("For direct orders, open Payment and choose Stripe. Confirm the total on Stripe’s secure checkout page, then return to the order. If confirmation is pending, refresh the status instead of paying again.","للطلبات المباشرة، افتح «الدفع» واختر Stripe. أكّد المبلغ في صفحة الدفع الآمنة ثم ارجع إلى الطلب. إذا كان التأكيد معلّقًا، حدّث الحالة وتجنّب تكرار الدفع.")],
@@ -84,8 +85,13 @@ function GuidePage({hash}:{hash:string}) {
     [t("Confirm your order on Fiverr","أكّد طلبك على Fiverr"),t("Open your existing order or the custom offer in your Fiverr inbox. Check the price and scope there. If you’ve already paid, skip this step.","افتح طلبك الحالي أو العرض المخصّص في رسائل Fiverr. راجع السعر ونطاق العمل هناك. إذا دفعت مسبقًا، تجاوز هذه الخطوة.")],
     [t("Collect your files","استلم ملفاتك"),t("Once payment is confirmed and Shoaib posts the delivery, open the order on Fiverr and download the attachments. Save a backup of this revision before making edits.","بعد تأكيد الدفع وتسليم شعيب للعمل، افتح الطلب على Fiverr ونزّل المرفقات. احتفظ بنسخة من هذا الإصدار قبل التعديل.")],
     [t("Keep revisions together","احتفظ بالتعديلات في مكان واحد"),t("For changes, reply in the same order with the revision number, the filename and what you’d like adjusted. That keeps the conversation with the right board.","للتعديلات، أرسل في الطلب نفسه رقم الإصدار واسم الملف والتغيير المطلوب حتى تبقى المحادثة مرتبطة باللوحة الصحيحة.")],
-  ];
+  ]);
   const recipient = g && <bdi dir="ltr">{g.recipient}</bdi>;
+  const account = <Link className="button" target="_blank" rel="noopener noreferrer" to={user ? "/portal" : "/login?next=%2Fportal&mode=signup"}>
+    {user ? t("Open my projects","افتح مشاريعي") : t("Create my Capistor account","أنشئ حسابي في كابيستور")} <span aria-hidden="true">↗</span>
+  </Link>;
+  const contact = g && "mailto:shoaib@capistortechnologies.com?subject=" +
+    encodeURIComponent([g.title, "Revision " + g.revision, g.recipient].join(" · ").replace(/[\r\n]/g, " "));
   return <div className="commerce dg">
     <Helmet><title>{t("Project guide","دليل المشروع")} — Capistor</title><meta name="robots" content="noindex,nofollow,noarchive"/><meta name="referrer" content="no-referrer"/></Helmet>
     <header className="dg-head">
@@ -122,13 +128,25 @@ function GuidePage({hash}:{hash:string}) {
           <p>{ar ? g.descriptionAr : g.description}</p>
           <div className="dg-cost"><div><small>{t("Project price","سعر المشروع")}</small><strong dir="ltr">${g.priceUsd} USD</strong></div>
           <div><small>{t("Order channel","منصّة الطلب")}</small><strong>{fiverr?"Fiverr":"Capistor"}</strong></div></div>
-          <button className="button secondary" onClick={()=>document.getElementById("dg-steps")?.focus()}>{t("See the next steps","اطّلع على الخطوات")} <span aria-hidden="true">↓</span></button>
+          <button className="button secondary" onClick={()=>document.getElementById(welcome ? "dg-letter" : "dg-steps")?.focus()}>{welcome ? t("A note from Shoaib","رسالة من شعيب") : t("See the next steps","اطّلع على الخطوات")} <span aria-hidden="true">↓</span></button>
         </div>
         <figure>
           <img src={"data:image/jpeg;base64,"+g.renders[side]} width="980" height="800" alt={side===0?t("Underside of the PCB, 3D render","عرض ثلاثي الأبعاد للوجه السفلي للوحة"):t("Top of the PCB, 3D render","عرض ثلاثي الأبعاد للوجه العلوي للوحة")}/>
           <figcaption>{g.renders.map((_,i)=><button key={i} aria-pressed={side===i} onClick={()=>setSide(i)}>{i===0?t("Underside","الوجه السفلي"):t("Top view","الوجه العلوي")}</button>)}</figcaption>
         </figure>
       </section>
+      {welcome && <section className="dg-letter" id="dg-letter" tabIndex={-1}>
+        <div>
+          <h2>{t("Hi","مرحبًا")} {recipient}{t(",","،")}</h2>
+          {welcome.paragraphs.map(text=><p key={text}>{text}</p>)}
+          <strong>{t("Shoaib Mustafa","شعيب مصطفى")}</strong>
+          <a className="dg-email" dir="ltr" href={contact}>shoaib@capistortechnologies.com</a>
+        </div>
+        <div className="dg-actions">
+          {account}
+          {!user && <Link target="_blank" rel="noopener noreferrer" to="/login?next=%2Fportal">{t("Already registered? Sign in","لديك حساب؟ سجّل الدخول")}</Link>}
+        </div>
+      </section>}
       <div className="dg-grid">
         <section id="dg-steps" tabIndex={-1}>
           <h2>{t("Your next steps","الخطوات التالية")}</h2>
@@ -136,12 +154,12 @@ function GuidePage({hash}:{hash:string}) {
             <button aria-pressed={!portal} onClick={()=>setPortal(false)}>{t("This order","هذا الطلب")}</button>
             <button aria-pressed={portal} onClick={()=>setPortal(true)}>{t("How the portal works","كيف تعمل البوابة")}</button>
           </div>}
-          <p className="dg-note">{fiverr ? (portal ?
+          {!welcome && <p className="dg-note">{fiverr ? (portal ?
             t("The portal keeps files, messages and revisions together for direct Capistor orders. Your Fiverr order stays on Fiverr and won’t appear here automatically.","تجمع البوابة ملفات طلبات كابيستور المباشرة ورسائلها وإصداراتها. يبقى طلبك على Fiverr ولن يظهر هنا تلقائيًا.") :
             t("This guide is a preview. Your order, payment and delivery stay on Fiverr. No second payment or Capistor account is required.","هذا الدليل للمعاينة. يبقى الطلب والدفع والتسليم على Fiverr. لا حاجة إلى دفعة أخرى أو حساب في كابيستور.")) :
-            t("Your project files, messages and revisions stay together in one workspace.","ستجد ملفات المشروع ورسائله وإصداراته في مساحة عمل واحدة.")}</p>
+            t("Your project files, messages and revisions stay together in one workspace.","ستجد ملفات المشروع ورسائله وإصداراته في مساحة عمل واحدة.")}</p>}
           <ol>{steps.map(([title,body],i)=><li key={title}><span>{i+1}</span><div><h3>{title}</h3><p>{body}</p></div></li>)}</ol>
-          {direct ? <Link className="button" to={user?"/portal":"/login?next=%2Fportal"}>{user?t("Open my projects","افتح مشاريعي"):t("Sign in or create an account","سجّل الدخول أو أنشئ حسابًا")}</Link> :
+          {welcome ? <a className="button" href={contact}>{t("Email Shoaib to link my project","راسل شعيب لربط مشروعي")}</a> : direct ? account :
           <a className="button" rel="noreferrer" target="_blank" href="https://www.fiverr.com/">{t("Open Fiverr","افتح Fiverr")} ↗</a>}
         </section>
         <aside>
