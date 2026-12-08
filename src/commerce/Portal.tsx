@@ -163,6 +163,16 @@ export function OrderPage() {
     if (query.get("tab") === "payment") return "payment";
     return query.get("tab") === "meetings" ? "meetings" : query.get("tab") === "agreements" ? "agreements" : "";
   });
+  const [shortcutTarget, setShortcutTarget] = useState("");
+  useEffect(() => {
+    if (!shortcutTarget) return;
+    const target = document.getElementById(shortcutTarget);
+    if (target) {
+      target.focus();
+      target.scrollIntoView({ block: "center" });
+    }
+    setShortcutTarget("");
+  }, [shortcutTarget]);
   const [bank, setBank] = useState<Record<string, string> | null>(null);
   const { business } = useCatalog();
   const { user } = useAuth();
@@ -230,6 +240,10 @@ export function OrderPage() {
       </div>
     );
   const { order: o, documents, signatures } = data;
+  const showFalconFollowUp =
+    o.reference === "CAP-DD94DBA999" &&
+    o.status === "completed" &&
+    o.client_id === user?.id;
   const project = data.project;
   const { delivery_days: days, delivery_day_type: dayType } = o.item_snapshot;
   const deliveryWindow = `${days} ${dayType === "calendar" ? "calendar" : "business"} ${days === 1 ? "day" : "days"} after kickoff`;
@@ -324,6 +338,24 @@ export function OrderPage() {
         </div>
         {!project && exportsMenu}
       </header>
+      {showFalconFollowUp && (
+        <section className="panel order-completion" aria-labelledby="order-completion-title">
+          <h2 id="order-completion-title">{tr("Thanks for your completed order")}</h2>
+          <p>{tr("Your Falcon Ring review is complete. You have one round of written follow-up included. Please send your remaining questions together in a single message.")}</p>
+          <div className="actions">
+            <button className="button" onClick={() => {
+              setTab("history");
+              setShortcutTarget("order-follow-up-message");
+            }}>{tr("Send follow-up questions")}</button>
+            {o.payment_status === "paid" && deliveryFiles.length > 0 && (
+              <button className="button secondary" onClick={() => {
+                setTab("files");
+                setShortcutTarget("order-file-heading");
+              }}>{tr("View report")}</button>
+            )}
+          </div>
+        </section>
+      )}
       {error && <Notice error>{tr(error)}</Notice>}
       {window.location.search.includes("payment=processing") &&
         o.payment_status !== "paid" && (
@@ -424,7 +456,7 @@ export function OrderPage() {
                   <h2>{tr("Add to the conversation")}</h2>
                   <label>
                     {tr("Message")}
-                    <textarea name="message" required maxLength={10000} />
+                    <textarea id="order-follow-up-message" name="message" required maxLength={10000} />
                   </label>
                   <p className="micro">
                     {tr("Messages become part of this order’s permanent record.")}
@@ -520,7 +552,7 @@ export function OrderPage() {
             {tab === "files" && (
               <>
                 <div className="panel">
-                  <h2>{tr("Project files")}</h2>
+                  <h2 id="order-file-heading" tabIndex={-1}>{tr("Project files")}</h2>
                   <p className="micro">
                     {released ? tr("Thank you for your order. Your downloads are ready.") : tr("Files are private. New uploads remain quarantined until reviewed. Approved deliverables require confirmed payment.")}
                   </p>

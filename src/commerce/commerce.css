@@ -1010,6 +1010,17 @@
   font-size: 14px;
   cursor: pointer;
 }
+.commerce .order-completion {
+  margin: 0 0 24px;
+  background: #edf4ff;
+  border-color: #cbdcf5;
+}
+.commerce .order-completion p {
+  max-width: 66ch;
+}
+.commerce .order-completion .actions {
+  margin-block-end: 0;
+}
 .portal-heading {
   display: flex;
   justify-content: space-between;
