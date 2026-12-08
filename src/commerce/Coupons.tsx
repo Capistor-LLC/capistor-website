@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useCopy } from "../i18n/locale";
 import { api } from "./api";
 import { money } from "./types";
+import { useLocale } from "../i18n/locale";
+import { usdMinorToAedMinor, type CheckoutCurrency } from "./checkoutCurrency";
 
 export type AppliedPromotion = {
   code: string;
@@ -9,14 +11,16 @@ export type AppliedPromotion = {
   discount_minor: number;
   currency: string;
 };
-export function PromotionField({ orderId, busy, applied, onApplied, onDraftChange }: {
+export function PromotionField({ orderId, busy, applied, onApplied, onDraftChange, checkoutCurrency = "USD" }: {
   orderId: string;
   busy: boolean;
   applied: AppliedPromotion | null;
   onApplied: (value: AppliedPromotion | null) => void;
   onDraftChange: (value: boolean) => void;
+  checkoutCurrency?: CheckoutCurrency;
 }) {
   const tr = useCopy();
+  const { lang } = useLocale();
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
@@ -37,8 +41,14 @@ export function PromotionField({ orderId, busy, applied, onApplied, onDraftChang
 
   return <div className="promotion-field">
     {applied ? <div role="status">
-      <p><strong>{applied.code}</strong> · {money(applied.discount_minor, applied.currency)} {tr("off the subtotal")}</p>
-      <p>{tr("Stripe total")} <strong>{money(applied.total_minor, applied.currency)}</strong></p>
+      {(() => {
+        const displayCurrency = checkoutCurrency === "AED" && applied.currency === "USD" ? "AED" : applied.currency;
+        const displayAmount = (amount: number) => displayCurrency === "AED" && applied.currency === "USD" ? usdMinorToAedMinor(amount) : amount;
+        return <>
+          <p><strong>{applied.code}</strong> · {money(displayAmount(applied.discount_minor), displayCurrency)} {tr("off the subtotal")}</p>
+          <p>{checkoutCurrency === "AED" && applied.currency === "USD" ? (lang === "ar" ? "إجمالي الدفع بالدرهم" : "Stripe total (AED)") : tr("Stripe total")} <strong>{money(displayAmount(applied.total_minor), displayCurrency)}</strong></p>
+        </>;
+      })()}
       <button type="button" className="small-button" disabled={busy} onClick={() => { setCode(""); onDraftChange(false); onApplied(null); }}>{tr("Remove code")}</button>
     </div> : <form className="stack-form" onSubmit={apply}>
       <label>{tr("Promotion code (optional)")}

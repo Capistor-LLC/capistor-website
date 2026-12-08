@@ -311,7 +311,7 @@ export async function detail(ctx: Context, orderId: string) {
       allRows((from, to) =>
         ctx.db
           .from("payment_attempts")
-          .select("id,provider,state,created_at")
+          .select("id,provider,state,created_at,total_minor,currency,presentment_currency,presentment_minor,stripe_refunded_minor")
           .eq("order_id", orderId)
           .order("created_at")
           .order("id")

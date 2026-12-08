@@ -134,6 +134,11 @@ export type OrderDetail = {
   documents: OrderDocument[];
   signatures: Signature[];
   payments: {
+    total_minor?: number;
+    currency?: string;
+    presentment_currency?: string | null;
+    presentment_minor?: number | null;
+    stripe_refunded_minor?: number | null;
     id: string;
     provider: string;
     state: string;

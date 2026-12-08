@@ -84,6 +84,7 @@ beforeAll(async()=>{
   legacyAppointment=(await row<{id:string}>("select book_consultation($1,$2,$3,'Asia/Dubai') as id",[legacyOrder,legacySlot,secondClient])).id;
   legacyBefore=await legacySnapshot();
   await migrate("0015_call_calendar");
+  await migrate("0019_stripe_aed");
   oneHour=await row<Record<string,unknown>>("select * from shop_items where slug=$1",[consultationSlug]);
 },30000);
 afterAll(async()=>{ await db.close(); });
@@ -170,5 +171,21 @@ describe("UAE call calendar and Stripe reservation",()=>{
     expect(await row("select status from availability_slots where id=$1",[appointment.slot_id])).toEqual({status:"open"});
     await expect(row("select change_consultation($1,$2,'scheduled',$3,'https://example.test','')",[appointment.id,owner,appointment.slot_id])).resolves.toMatchObject({change_consultation:true});
     expect(await row("select status from availability_slots where id=$1",[appointment.slot_id])).toEqual({status:"booked"});
+  });
+
+  it("confirms a one-hour AED payment only at the reserved total and keeps the appointment order in USD",async()=>{
+    const slot=await availability(6,15);
+    const order=await selectTime(firstClient,slot);
+    const attempt=await row<{id:string;presentment_minor:number}>(
+      "select id,presentment_minor from reserve_stripe_checkout($1,$2,'booking@example.test',null,'AED')",[order,firstClient]);
+    expect(attempt.presentment_minor).toBe(22035);
+    await expect(confirm(order,attempt.id,"cs_fixture_aed")).rejects.toThrow("Payment amount or currency mismatch");
+    expect(await row("select id from appointments where order_id=$1",[order])).toBeUndefined();
+    expect(await row("select settle_order($1,'stripe','fixture_call_aed','pi_fixture_call_aed',22035,'AED',$2,'cs_fixture_aed') as accepted",[order,attempt.id]))
+      .toEqual({accepted:true});
+    expect(await row("select total_minor,currency,payment_status from client_orders where id=$1",[order]))
+      .toEqual({total_minor:6000,currency:"USD",payment_status:"paid"});
+    expect(await row("select extract(epoch from ends_at-starts_at)::int as duration from appointments where order_id=$1",[order]))
+      .toEqual({duration:3600});
   });
 });

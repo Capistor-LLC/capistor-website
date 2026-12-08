@@ -30,7 +30,7 @@ beforeAll(async()=>{
  create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
  create function auth.jwt() returns jsonb language sql as $$select '{}'::jsonb$$;create function auth.uid() returns uuid language sql as $$select null::uuid$$;grant usage on schema public,auth to anon,authenticated,service_role;`);
  await db.query("insert into auth.users values($1,'shoaib@capistor.com',now()),($2,'fixture@example.test',now()),($3,'other@example.test',now())",[owner,client,other]);
- for(const name of ['0001_init','0002_commerce','0003_blog','0004_commerce_operations','0010_checkout_coupons','0014_hourly'])
+ for(const name of ['0001_init','0002_commerce','0003_blog','0004_commerce_operations','0010_checkout_coupons','0014_hourly','0020_session_review'])
   await db.exec(readFileSync('supabase/migrations/'+name+'.sql','utf8').replace('create extension if not exists "pgcrypto";',''));
  item=String((await row("select id from shop_items where slug='hourly-engineering'")).id);
 },30000);
@@ -141,4 +141,76 @@ it('accepts a verified coupon payment while preserving the agreed time cap and o
  expect((await row('select total_minor from client_orders where id=$1',[id])).total_minor).toBe(5000);
  expect(coupon.id).toBeTruthy();
  await expect(db.query('update client_orders set total_minor=4000 where id=$1',[id])).rejects.toThrow('locked');
+});
+
+async function signalTick(id:string,session:string,reason:string,key=randomUUID(),actor=owner,extra:Record<string,unknown>={}){
+ const fields={source:'browser',note:'Scoped work',billable:true,...extra};
+ return db.query('select work_tick($1,$2,$3,$4,$5,$6)',[id,actor,key,session,reason,JSON.stringify(fields)]);
+}
+async function elapse(id:string,session:string,n:number){
+ await db.query("update hourly_timers set accounted_at=clock_timestamp()-make_interval(secs=>$2) where order_id=$1",[id,n]);
+ await db.query("update work_sessions set started_at=started_at-make_interval(secs=>$2),last_seen=last_seen-make_interval(secs=>$2) where id=$1",[session,n]);
+ await db.query("update work_periods set started_at=started_at-make_interval(secs=>$2),ended_at=ended_at-make_interval(secs=>$2) where session_id=$1",[session,n]);
+}
+it("excludes idle and background intervals, deduplicates ticks and prevents late restarts",async()=>{
+ const id=await authorized(),session=randomUUID(),key=randomUUID();
+ await signalTick(id,session,'portal',key);await signalTick(id,session,'portal',key);
+ await elapse(id,session,21);
+ await signalTick(id,session,'outside');await signalTick(id,session,'portal');
+ await elapse(id,session,30);
+ await signalTick(id,session,'idle',randomUUID(),owner,{idle_seconds:65});
+ await signalTick(id,session,'end');await signalTick(id,session,'end');
+ expect(await row('select used_seconds from hourly_blocks where order_id=$1',[id])).toMatchObject({used_seconds:21});
+ expect(await row('select assessment from work_sessions where id=$1',[session])).toMatchObject({assessment:"clear"});
+ await expect(signalTick(id,session,'portal')).rejects.toThrow('ended');
+ await expect(signalTick(id,randomUUID(),'portal',randomUUID(),client)).rejects.toThrow('Engineering staff');
+ await expect(signalTick(id,randomUUID(),'research')).rejects.toThrow('Invalid activity');
+});
+it("keeps unverified companion work off invoices until the same engineer confirms exactly once",async()=>{
+ const engineer=randomUUID();
+ await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'design-review@example.test',now())",[engineer]);
+ await db.query("insert into staff_members(user_id,role,active) values($1,'engineer',true)",[engineer]);
+ const id=await authorized(),session=randomUUID(),data={source:"companion",token_hash:randomUUID()};
+ await db.query("insert into hourly_companion_tokens(token_hash,order_id,actor_id,expires_at) values($1,$2,$3,now()+interval '1 hour')",[data.token_hash,id,engineer]);
+ const tick=(reason:string)=>signalTick(id,session,reason,randomUUID(),engineer,data);
+ await tick("unverified");await elapse(id,session,42);await tick('design');await tick('end');
+ const q=await row("select id from work_periods where session_id=$1 and decision='pending'",[session]);
+ expect(q.id).toBeTruthy();
+ expect(await row('select used_seconds from hourly_blocks where order_id=$1',[id])).toMatchObject({used_seconds:0});
+ const resolve=(actor:string,yes:boolean)=>db.query("select work_resolve($1,$2,$3,$4,'Read project datasheet')",[actor,id,q.id,yes]);
+ await expect(resolve(client,true)).rejects.toThrow();
+ await resolve(engineer,true);await resolve(engineer,true);await expect(resolve(engineer,false)).rejects.toThrow('Already reviewed');
+ expect(await row('select used_seconds from hourly_blocks where order_id=$1',[id])).toMatchObject({used_seconds:42});
+ await db.exec('set role authenticated');try{await expect(db.query('select * from work_periods')).rejects.toThrow('permission denied');}finally{await db.exec('reset role')}
+});
+it("does not charge an expired unverified lease tail",async()=>{
+ const id=await authorized(),session=randomUUID();await signalTick(id,session,'portal');await elapse(id,session,150);
+ await db.query("update hourly_timers set lease_until=now()-interval '60 seconds' where order_id=$1",[id]);
+ await db.query("select hourly_reconcile($1)",[id]);await db.exec("select work_sweep()");
+ expect(await row('select used_seconds from hourly_blocks where order_id=$1',[id])).toMatchObject({used_seconds:0});
+ expect(await row('select end_reason from work_sessions where id=$1',[session])).toMatchObject({end_reason:"expired"});
+});
+it("does not let a sweep before reconciliation bill the last outstanding lease",async()=>{
+ const id=await authorized(),session=randomUUID();await signalTick(id,session,"portal");await elapse(id,session,140);
+ await db.query("update hourly_timers set lease_until=now()-interval '50 seconds' where order_id=$1",[id]);
+ await db.exec("select work_sweep()");await db.query("select hourly_reconcile($1)",[id]);
+ expect(await row("select used_seconds from hourly_blocks where order_id=$1",[id])).toMatchObject({used_seconds:0});
+ expect(await row("select state from hourly_timers where order_id=$1",[id])).toMatchObject({state:"paused"});
+});
+it("holds provisional time through the idle grace and only credits actual confirmed work",async()=>{
+ const id=await authorized(),session=randomUUID();await signalTick(id,session,"portal");await elapse(id,session,30);
+ await signalTick(id,session,"portal",randomUUID(),owner,{idle_seconds:20});
+ expect(await row("select used_seconds from hourly_blocks where order_id=$1",[id])).toMatchObject({used_seconds:10});
+ await elapse(id,session,40);
+ await signalTick(id,session,"idle",randomUUID(),owner,{idle_seconds:60});
+ await signalTick(id,session,"end");
+ expect(await row("select used_seconds from hourly_blocks where order_id=$1",[id])).toMatchObject({used_seconds:10});
+});
+it("releases the project immediately when a paired tracker is revoked",async()=>{
+ const id=await authorized(),session=randomUUID(),token_hash=randomUUID();
+ await db.query("insert into hourly_companion_tokens(token_hash,order_id,actor_id,expires_at) values($1,$2,$3,now()+interval '1 hour')",[token_hash,id,owner]);
+ await signalTick(id,session,"design",randomUUID(),owner,{token_hash,source:"companion"});
+ await db.query("select hourly_action($1,$2,$3,'revoke_companion','{}')",[id,owner,randomUUID()]);
+ expect(await row("select end_reason from work_sessions where id=$1",[session])).toMatchObject({end_reason:"revoked"});
+ const browser=randomUUID();await signalTick(id,browser,"portal");await signalTick(id,browser,"end");
 });

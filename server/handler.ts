@@ -1,3 +1,4 @@
+import {resolvePeriod} from "./session-review.js";
 import {projectParts} from "./parts.js";
 import {requestVersion} from "./project-versions.js";
 import {companyLicence} from "./company-licence.js";
@@ -171,7 +172,9 @@ export default async function handler(
       let companionBody:unknown;
       try{companionBody=JSON.parse((await readBody(req)).toString());}
       catch{throw new HttpError(400,"Invalid companion request.");}
-      return send(200,await hourlyCompanionHeartbeat(req.headers.authorization,companionBody));
+      const answer=await hourlyCompanionHeartbeat(req.headers.authorization,companionBody);
+      if(answer.capped||(companionBody as {reason_code?:string})?.reason_code==="end")res.setHeader("X-Capistor-Review","1");
+      return send(200,answer);
     }
     const ctx = await authenticate(req.headers.authorization);
     const queryId = () => id.parse(url.searchParams.get("id"));
@@ -186,10 +189,14 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "hourly-review": result=await resolvePeriod(ctx,body);break;
       case "hourly": result=await hourlyView(ctx,body);break;
       case "hourly-estimate": result=await hourlyEstimate(ctx,body);break;
       case "hourly-authorize": result=await hourlyAuthorize(ctx,body);break;
-      case "hourly-time": result=await hourlyTime(ctx,body);break;
+      case "hourly-time":
+        result=await hourlyTime(ctx,body);
+        if((result as {capped:boolean}).capped||(body as {change:{reason_code?:string}}).change.reason_code==="end")res.setHeader("X-Capistor-Review","1");
+        break;
       case "hourly-companion-pair": result=await hourlyCompanionPair(ctx,body);break;
       case "licence-challenge":
       case "company-licence":
@@ -261,10 +268,11 @@ export default async function handler(
           .object({
             order_id: id,
             provider: z.enum(["stripe", "bank", "btcpay"]),
+            checkout_currency: z.enum(["USD","AED"]).optional(),
             coupon: couponCode.optional(),
           })
           .parse(body);
-        result = await beginPayment(ctx, b.order_id, b.provider, b.coupon);
+        result = await beginPayment(ctx, b.order_id, b.provider, b.coupon, b.checkout_currency);
         break;
       }
       case "billing-portal":

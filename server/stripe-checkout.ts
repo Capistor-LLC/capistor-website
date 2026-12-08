@@ -3,6 +3,13 @@ import { stripe } from "./runtime.js";
 import { HttpError } from "./policy.js";
 import { checkoutCountries } from "./stripe-countries.js";
 import type { Order } from "../src/commerce/types.js";
+import { AED_PER_USD, canCheckoutInAed, usdMinorToAedMinor } from "../src/commerce/checkoutCurrency.js";
+
+export type CheckoutOptions = {
+  subtotal?: number;
+  expiresAt?: number;
+  presentment?: { aedMinor: number; usdMinor: number };
+};
 
 export async function taxReadiness() {
   const s = stripe();
@@ -31,17 +38,30 @@ export function checkoutParameters(
   origin: string,
   rateId?: string,
   customerId?: string,
-  offer?: { subtotal?: number; expiresAt: number },
+  offer?: CheckoutOptions,
 ): Stripe.Checkout.SessionCreateParams {
   const automatic = order.item_snapshot.tax_mode === "automatic",
     manual =
       order.item_snapshot.tax_mode === "manual" &&
       order.item_snapshot.tax_bps > 0;
   if (manual && !rateId) throw new HttpError(409, "Tax rate not configured");
+  const charge = offer?.presentment;
+  if (charge && (!canCheckoutInAed(order, charge.usdMinor) || charge.aedMinor !== usdMinorToAedMinor(charge.usdMinor) ||
+    charge.usdMinor !== (offer.subtotal ?? order.total_minor))) {
+    throw new HttpError(409, "AED checkout is unavailable for this order");
+  }
+  const invoiceCurrencyFields = charge ? [
+    { name: "USD order balance", value: `USD ${(charge.usdMinor / 100).toFixed(2)}` },
+    { name: "Conversion rate", value: `USD 1 = AED ${AED_PER_USD.toFixed(4)}` },
+  ] : [];
+  const metadata: Record<string, string> = charge
+    ? { order_id: order.id, presentment_currency: "AED", contract_currency: "USD", contract_total_minor: String(charge.usdMinor) }
+    : { order_id: order.id };
   return {
     mode: "payment",
-    // Timed and discounted checkouts use immediate card settlement, including eligible card wallets.
-    ...(offer ? { expires_at: offer.expiresAt, payment_method_types: ["card" as const] } : {}),
+    ...(offer?.expiresAt ? { expires_at: offer.expiresAt } : {}),
+    // Timed, discounted and currency-selected checkouts settle by card or an eligible card wallet.
+    ...(offer?.expiresAt || charge ? { payment_method_types: ["card" as const] } : {}),
     client_reference_id: order.id,
     ...(customerId ? {
       customer: customerId,
@@ -51,13 +71,13 @@ export function checkoutParameters(
     billing_address_collection: "required",
     phone_number_collection: { enabled: true },
     tax_id_collection: { enabled: true },
-    // Fixed contractual currency and total; adaptive conversion is deliberately disabled.
+    // A Stripe price uses the reserved currency and amount without provider-side conversion.
     adaptive_pricing: { enabled: false },
     line_items: [
       {
         price_data: {
-          currency: order.currency.toLowerCase(),
-          unit_amount: offer?.subtotal ??
+          currency: charge ? "aed" : order.currency.toLowerCase(),
+          unit_amount: charge?.aedMinor ?? offer?.subtotal ??
             (manual ? order.item_snapshot.price_minor : order.total_minor),
           tax_behavior: automatic ? "inclusive" : "exclusive",
           product_data: {
@@ -86,12 +106,12 @@ export function checkoutParameters(
       enabled: true,
       invoice_data: {
         description: `Capistor order ${order.reference}`,
-        metadata: { order_id: order.id },
-        custom_fields: [{ name: "Order reference", value: order.reference }],
+        metadata,
+        custom_fields: [{ name: "Order reference", value: order.reference }, ...invoiceCurrencyFields],
       },
     },
-    metadata: { order_id: order.id },
-    payment_intent_data: { metadata: { order_id: order.id } },
+    metadata,
+    payment_intent_data: { metadata },
     success_url: `${origin}/portal/orders/${order.id}?payment=processing`,
     cancel_url: `${origin}/portal/orders/${order.id}`,
     // Dynamic payment methods lets Stripe show eligible cards, Apple Pay, Google Pay and Link.
@@ -103,7 +123,7 @@ export async function createCheckout(
   origin: string,
   attemptId: string,
   customerId?: string,
-  offer?: { subtotal?: number; expiresAt: number },
+  offer?: CheckoutOptions,
 ) {
   const s = stripe();
   let rateId: string | undefined;
@@ -137,7 +157,7 @@ export async function createCheckout(
     metadata: { ...params.metadata, attempt_id: attemptId },
     payment_intent_data: {
       ...params.payment_intent_data,
-      metadata: { order_id: order.id, attempt_id: attemptId },
+      metadata: { ...params.payment_intent_data?.metadata, attempt_id: attemptId },
     },
     integration_identifier: "capistor_checkout_hfrqmnvz",
   };

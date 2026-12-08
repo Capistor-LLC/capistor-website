@@ -25,6 +25,8 @@ import { FIVERR_URL } from "./catalog";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 import { AdminOrderTools } from "./OrderAdmin";
 import { downloadAppointment } from "./calendar";
+import { CheckoutCurrencySelector } from "./CheckoutCurrencySelector";
+import { canCheckoutInAed, usdMinorToAedMinor, type CheckoutCurrency } from "./checkoutCurrency";
 export const date = (s: string) =>
   new Date(s).toLocaleString(displayLocale(), {
     dateStyle: "medium",
@@ -201,7 +203,14 @@ function SelectedOrder() {
   const [promotion, setPromotion] = useState<AppliedPromotion | null>(null);
   const [promotionNeedsCheck, setPromotionNeedsCheck] = useState(false);
   useEffect(() => { setPromotion(null); setPromotionNeedsCheck(false); }, [id]);
+  const [checkoutCurrency, setCheckoutCurrency] = useState<CheckoutCurrency>("USD");
   const [bank, setBank] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const attempt = [...data.payments].reverse().find(payment => payment.provider === "stripe" && ["created", "creating", "pending"].includes(payment.state)) as (typeof data.payments[number] & { currency?: string; presentment_currency?: string | null }) | undefined;
+    if (attempt) setCheckoutCurrency(attempt.presentment_currency === "AED" || attempt.currency === "AED" ? "AED" : "USD");
+    else if (!canCheckoutInAed(data.order, promotion?.total_minor ?? data.order.total_minor)) setCheckoutCurrency("USD");
+  }, [id, data, promotion]);
   const { business } = useCatalog();
   const { user } = useAuth();
   const [calendarNow,setCalendarNow] = useState(Date.now);
@@ -252,7 +261,7 @@ function SelectedOrder() {
     await action(async () => {
       const r = await api<{ url?: string; bank?: Record<string, string> }>(
         "payment",
-        { order_id: id, provider, ...(provider === "stripe" && promotion ? { coupon: promotion.code } : {}) },
+        { order_id: id, provider, ...(provider === "stripe" && promotion ? { coupon: promotion.code } : {}), ...(provider === "stripe" && checkoutCurrency === "AED" ? { checkout_currency: "AED" } : {}) },
       );
       if (r.bank) setBank(r.bank);
       if (r.url) window.location.assign(r.url);
@@ -276,6 +285,14 @@ function SelectedOrder() {
       </div>
     );
   const { order: o, documents, signatures } = data;
+  const stripeAttempt = [...data.payments].reverse().find(payment => payment.provider === "stripe" && ["created", "creating", "pending"].includes(payment.state)) as (typeof data.payments[number] & { currency?: string; presentment_currency?: string | null }) | undefined;
+  const lockedCheckoutCurrency: CheckoutCurrency | undefined = stripeAttempt
+    ? stripeAttempt.presentment_currency === "AED" ? "AED" : stripeAttempt.currency === "AED" ? "AED" : "USD"
+    : undefined;
+  const aedCheckoutTotal = promotion?.total_minor ?? o.total_minor;
+  const canOfferAed = canCheckoutInAed(o, aedCheckoutTotal);
+  const checkoutTotal = checkoutCurrency === "AED" && canOfferAed ? usdMinorToAedMinor(aedCheckoutTotal) : aedCheckoutTotal;
+  const stripeCurrency: CheckoutCurrency = checkoutCurrency === "AED" && canOfferAed ? "AED" : "USD";
   const callCanPay = !scheduledCall || (data.callReservation &&
     ["selected","checkout"].includes(data.callReservation.state) && Date.parse(data.callReservation.expires_at)>calendarNow);
   const showReviewFollowUp = o.item_snapshot.slug === "hardware-idea-review" && o.item_snapshot.revision_limit > 0;
@@ -787,13 +804,14 @@ function SelectedOrder() {
                   now={calendarNow} busy={busy} refresh={refresh} />}
                 {business.stripe_enabled && (!scheduledCall || callCanPay) && (
                   <>
-                    <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} />
+                    <CheckoutCurrencySelector aedAvailable={canOfferAed} usdTotalMinor={aedCheckoutTotal} currency={stripeCurrency} setCurrency={setCheckoutCurrency} locked={!!lockedCheckoutCurrency} />
+                    <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} checkoutCurrency={stripeCurrency} />
                     <button
                       className="button full"
-                      disabled={busy || promotionNeedsCheck || !callCanPay}
+                      disabled={busy || promotionNeedsCheck || !callCanPay || (checkoutCurrency === "AED" && !canOfferAed)}
                       onClick={() => void pay("stripe")}
                     >
-                      {tr("Continue to Stripe")} <Arrow />
+                      {tr("Continue to Stripe")} · {money(checkoutTotal, stripeCurrency)} <Arrow />
                     </button>
                     <p className="micro">
                       {tr("Cards · Apple Pay · Google Pay · Link")}

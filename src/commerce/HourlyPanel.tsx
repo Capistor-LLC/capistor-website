@@ -6,7 +6,9 @@ import { money } from "./types";
 import { hourlyEntryKind,hourlyError } from "./hourlyLanguage";
 import "./hourly.css";
 
+type PendingTime={id:string;reason:"unverified"|"unavailable";started:string;ended:string;billable:boolean;hint:string|null};
 export type HourlyState={
+ review?:PendingTime[];
  block:{order_id:string;revision:string;state:string;rate_minor:number;estimate_min_minutes:number|null;estimate_max_minutes:number|null;
   authorized_minutes:number|null;authorized_total_minor:number|null;funded_total_minor:number|null;discount_minor:number;authorized_at:string|null;used_seconds:number;nonbillable_seconds:number;
   findings:string;file_ids:string[];reconciliation_note:string};
@@ -25,6 +27,7 @@ export default function HourlyPanel({orderId,onChanged,activeTab=true,onShow}:{o
  const [data,setData]=useState<HourlyState>(),[error,setError]=useState(""),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now());
  const [automatic,setAutomatic]=useState(false),[pair,setPair]=useState<{token:string;expiresAt:string}>();
  const serverOffset=useRef(0);
+ const session=useRef("");
  const tracking=useRef({note:"",billable:true}),lastActivity=useRef(Date.now()),sending=useRef(false);
  const load=useCallback(async()=>{const result=await api<HourlyState>("hourly",{order_id:orderId});serverOffset.current=Date.parse(result.serverNow)-Date.now();setData(result);},[orderId]);
  useEffect(()=>{if(!activeTab&&!automatic)return;void load().catch(e=>setError(e.message));const poll=setInterval(()=>void load().catch(e=>setError(e.message)),15000);
@@ -33,29 +36,39 @@ export default function HourlyPanel({orderId,onChanged,activeTab=true,onShow}:{o
  const change=useCallback((value:Record<string,unknown>)=>api<{ok:boolean;capped?:boolean}>("hourly-time",{order_id:orderId,request_key:crypto.randomUUID(),change:value}),[orderId]);
  useEffect(()=>{
   if(!automatic)return;
-  let stopped=false,lastSent=0,active=true;
+  let stopped=false,lastSent=Date.now(),previous="portal";
+  let session_id=session.current;
   const activity=()=>{lastActivity.current=Date.now()};
-  window.addEventListener("pointerdown",activity,{passive:true});window.addEventListener("keydown",activity);
+  window.addEventListener("wheel",activity,{passive:true});window.addEventListener("pointerdown",activity,{passive:true});window.addEventListener("keydown",activity);
   const check=async()=>{
    if(sending.current||stopped)return;
-   const present=document.visibilityState==="visible"&&document.hasFocus()&&Date.now()-lastActivity.current<60000;
-   if(present&&active&&Date.now()-lastSent<30000)return;
-   if(!present&&!active)return;
+   const idle_seconds=Math.min(90,Math.max(0,Math.floor((Date.now()-lastActivity.current)/1000)));
+   const state=document.visibilityState!=="visible"||!document.hasFocus()?"outside":idle_seconds>=60?"idle":"portal";
+   if(state===previous&&Date.now()-lastSent<30000)return;
+   if(Date.now()-lastSent>95000)session_id=session.current=crypto.randomUUID();
    sending.current=true;
-   try{const result=await change(present?{action:active?"heartbeat":"start",source:"browser",category:"design",...tracking.current}:{action:"pause"});
-    if(result.capped){setAutomatic(false);return;}
-    active=present;lastSent=Date.now();if(!stopped)await load();
+   try{const result=await change(state==="portal"
+      ?{action:previous==="portal"?"heartbeat":"start",session_id,idle_seconds,source:"browser",category:"design",...tracking.current}
+      :{action:"pause",session_id,idle_seconds,billable:tracking.current.billable,reason_code:state});
+    if(result.capped){if(!stopped)setAutomatic(false);return;}
+    previous=state;lastSent=Date.now();if(!stopped)await load();
    }catch(e){if(!stopped){setError((e as Error).message);setAutomatic(false)}}finally{sending.current=false}
   };
   const timer=setInterval(()=>void check(),5000);document.addEventListener("visibilitychange",check);window.addEventListener("blur",check);window.addEventListener("focus",check);
-  return()=>{stopped=true;clearInterval(timer);window.removeEventListener("pointerdown",activity);window.removeEventListener("keydown",activity);
-   document.removeEventListener("visibilitychange",check);window.removeEventListener("blur",check);window.removeEventListener("focus",check);void change({action:"pause"}).catch(()=>{});};
+  return()=>{stopped=true;clearInterval(timer);window.removeEventListener("wheel",activity);window.removeEventListener("pointerdown",activity);window.removeEventListener("keydown",activity);
+   document.removeEventListener("visibilitychange",check);window.removeEventListener("blur",check);window.removeEventListener("focus",check);if(session.current===session_id)void change({action:"pause",session_id,reason_code:"end"}).catch(()=>{});};
  },[automatic,change,load]);
+ function stopTimer(){
+   const session_id=session.current;
+   session.current="";
+   setAutomatic(false);
+   void work(()=>change(session_id?{action:"pause",session_id,reason_code:"end"}:{action:"pause"}));
+ }
  if(!activeTab) return automatic||error?<aside className="panel hourly-panel">
   {automatic&&<p role="status">{data?.timer?.state==="running"&&Date.parse(data.timer.lease_until)>now+serverOffset.current?t("Tracking this project","تتبّع الوقت لهذا المشروع"):t("Tracking paused while idle","التتبّع متوقف مؤقتًا أثناء الخمول")} · <bdi>{data?.order.reference}</bdi></p>}
   {error&&<p role="alert">{hourlyError(error,rtl)}</p>}
   <div className="actions"><button type="button" className="small-button" onClick={onShow}>{t("Show hours","عرض الساعات")}</button>
-  {automatic&&<button type="button" className="small-button" disabled={busy} onClick={()=>{setAutomatic(false);void work(()=>change({action:"pause"}))}}>{t("Pause timer","إيقاف المؤقّت مؤقتًا")}</button>}</div>
+  {automatic&&<button type="button" className="small-button" disabled={busy} onClick={stopTimer}>{t("Pause timer","إيقاف المؤقّت مؤقتًا")}</button>}</div>
  </aside>:null;
  if(!data)return <section className="panel hourly-panel"><h2>{t("Engineering hours","ساعات العمل الهندسي")}</h2>{error?<p role="alert">{hourlyError(error,rtl)}</p>:<p>{t("Loading the authorized time record…","جارٍ تحميل سجل ساعات العمل المعتمدة…")}</p>}</section>;
  const b=data.block,paid=data.order.payment_status==="paid",open=paid&&["in_progress","client_review"].includes(data.order.status)&&b.state==="authorized";
@@ -106,12 +119,13 @@ export default function HourlyPanel({orderId,onChanged,activeTab=true,onShow}:{o
   </>}
   {data.editable&&open&&<>
    <h3>{t("Record scoped work","تسجيل العمل ضمن نطاق الاتفاق")}</h3><p>{t("Tracking follows activity across this order’s tabs. It pauses when this window loses focus or after 60 seconds of inactivity. No screenshots, keystrokes or browsing history are saved. For native CAD work, use the optional companion below.","يتتبّع المتصفّح النشاط في هذه الصفحة فقط، ويتوقف عند إخفائها أو بعد 60 ثانية من الخمول. لا يسجّل لقطات شاشة أو محتوى ضغطات المفاتيح أو سجل التصفّح. يمكنك استخدام التطبيق المرافق الاختياري أدناه عند العمل في برامج التصميم المثبّتة على جهازك.")}</p>
+   <p className="micro">{t("Your private activity review uses timing and category changes only. Approved activity is logged automatically. Idle and unrelated periods are excluded. Uncertain intervals never count without your confirmation.","تستخدم المراجعة الخاصة أوقات النشاط وتغيّر فئاته فقط. يُحتسب العمل المعتمد تلقائياً ويُستبعد الخمول والنشاط غير المرتبط. لا تُحتسب الفترات غير المؤكدة قبل موافقتك.")}</p>
    <form className="stack-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);tracking.current={note:String(f.get("note")),billable:f.has("billable")};lastActivity.current=Date.now();
-    void work(async()=>{const result=await change({action:"start",source:"browser",category:"design",...tracking.current});setAutomatic(!result.capped)});}}>
+    void work(async()=>{session.current=crypto.randomUUID();const result=await change({action:"start",session_id:session.current,source:"browser",category:"design",...tracking.current});setAutomatic(!result.capped)});}}>
     <label>{t("What scoped work are you doing?","ما العمل الذي تنفّذه ضمن النطاق المتفق عليه؟")}<input name="note" dir="auto" required maxLength={1000} defaultValue={data.timer?.note||t("Project engineering","عمل هندسي على المشروع")}/></label>
     <label className="checkbox"><input name="billable" type="checkbox" defaultChecked/>{t("Consume authorized billable time. Clear for nonbillable work.","احتسب الوقت من الساعات المعتمدة. أزل التحديد للعمل غير القابل للفوترة.")}</label>
     <div className="actions"><button className="button" disabled={busy||automatic}>{t("Start automatic browser tracking","بدء التتبّع التلقائي في المتصفّح")}</button>
-     <button type="button" className="small-button" disabled={busy} onClick={()=>{setAutomatic(false);void work(()=>change({action:"pause"}))}}>{t("Pause timer","إيقاف المؤقّت مؤقتًا")}</button></div>
+     <button type="button" className="small-button" disabled={busy} onClick={stopTimer}>{t("Pause timer","إيقاف المؤقّت مؤقتًا")}</button></div>
    </form>
    <p role="status">{data.timer?.state==="running"&&Date.parse(data.timer.lease_until)>now
     ? data.timer.source==="companion"?t("Timer active via companion.","المؤقّت يعمل عبر التطبيق المرافق."):t("Timer active via browser.","المؤقّت يعمل عبر المتصفّح.")
@@ -134,6 +148,21 @@ export default function HourlyPanel({orderId,onChanged,activeTab=true,onShow}:{o
     <button className="small-button" disabled={busy}>{t("Save findings and file references","حفظ النتائج ومراجع الملفات")}</button>
    </form>
   </>}
+  {data.editable&&!!data.review?.length&&<section className="work-exceptions" aria-labelledby="time-questions">
+    <h3 id="time-questions">{t("Time to clarify","فترات تحتاج إلى توضيح")} · {data.review.length}</h3>
+    <p>{t("Only you can see these intervals. None has been billed. Confirm actual project work or leave it excluded.","هذه الفترات ظاهرة لك وحدك ولم تُحتسب. أكّد العمل الفعلي على المشروع أو اتركها مستبعدة.")}</p>
+    {data.review.map(r=><form className="stack-form" key={r.id} onSubmit={e=>{
+       e.preventDefault();const note=new FormData(e.currentTarget).get("work");
+       void work(()=>api("hourly-review",{order_id:orderId,period_id:r.id,accept:true,note}));
+    }}>
+      <strong><bdi>{new Date(r.started).toLocaleString(rtl?"ar-AE":"en-GB",{timeZone:"Asia/Dubai",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})} – {new Date(r.ended).toLocaleTimeString(rtl?"ar-AE":"en-GB",{timeZone:"Asia/Dubai"})}</bdi> · {t("Dubai","دبي")} · {Math.floor((Date.parse(r.ended)-Date.parse(r.started))/1000)} {t("sec","ثانية")}</strong>
+      <p>{r.reason==="unavailable"?t("The device signal was unavailable. Were you working on this project?","تعذّر رصد النشاط. هل كنت تعمل على هذا المشروع؟"):r.hint==="possible_research"?t("This may have been project research. Was it for this order?","قد تكون هذه الفترة بحثاً للمشروع. هل كانت لهذا الطلب؟"):t("The browser activity could not be verified. Was it for this order?","تعذّر التحقق من نشاط المتصفح. هل كان لهذا الطلب؟")}</p>
+      <label>{t("Work performed · shown to the client if confirmed","العمل المُنفَّذ · يظهر للعميل عند التأكيد")}<input name="work" minLength={3} maxLength={950} required dir="auto"/></label>
+      <div className="actions"><button className="small-button" disabled={busy||!open||data.timer?.state==="running"}>{r.billable?t("Confirm billable time","تأكيد الوقت القابل للفوترة"):t("Record as nonbillable","سجّل دون فوترة")}</button>
+      <button className="small-button" type="button" disabled={busy} onClick={()=>void work(()=>api("hourly-review",{order_id:orderId,period_id:r.id,accept:false}))}>{t("Keep excluded","إبقاء الفترة مستبعدة")}</button></div>
+    </form>)}
+    <small>{t("Pause the timer to confirm a full interval. For a partial interval, keep it excluded and add the exact working time manually.","أوقف المؤقت لتأكيد فترة كاملة. لتسجيل جزء منها، استبعدها وأدخل الوقت الفعلي يدوياً.")}</small>
+  </section>}
   {b.findings&&<div><h3>{t("Latest recorded findings","آخر النتائج المسجّلة")}</h3><p className="prose-text" dir="auto">{b.findings}</p></div>}
   {data.summaries.length>0&&<p className="micro">{t("Saved time updates","تحديثات الوقت المحفوظة")} <bdi>{data.summaries.map(s=>s.threshold+"%").join(" · ")}</bdi>{t(". Open project history for their recorded findings.",". افتح سجل المشروع للاطلاع على النتائج المسجّلة في كل تحديث.")}</p>}
   <h3>{t("Time ledger","سجل ساعات العمل")}</h3>{!data.entries.length?<p>{t("No time has been recorded.","لم يُسجّل أي وقت عمل بعد.")}</p>:<div className="hourly-ledger"><table><thead><tr>

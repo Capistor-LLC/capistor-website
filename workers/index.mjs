@@ -1,3 +1,4 @@
+import { assessSessions } from "../server/session-review.ts";
 import { suggest } from "../server/intake.ts";
 import { createServer } from 'node:http';
 import { handleAsNodeRequest } from 'cloudflare:node';
@@ -20,7 +21,7 @@ export default {
     ctx.waitUntil((async () => {
       const db = database();
       if (controller.cron === '0 0 * * *') await replenishConsultationSlots(db);
-      await Promise.allSettled([retryPendingNotifications(db), reconcileCouponCheckouts(db), reconcileCallCheckouts(db), refreshCallCalendar(db), reconcileHourlyTimers(db)])
+      await Promise.allSettled([retryPendingNotifications(db), reconcileCouponCheckouts(db), reconcileCallCheckouts(db), refreshCallCalendar(db), reconcileHourlyTimers(db).then(()=>assessSessions(db,env.AI))])
         .then(results => {
           if (results.some(result => result.status === "rejected")) console.warn("Scheduled commerce task requires review");
         });
@@ -71,6 +72,10 @@ export default {
       }
     }
     const result = new Response(response.body, response);
+    if(url.pathname==='/api/commerce' && result.ok && result.headers.get("X-Capistor-Review")==="1"){
+      result.headers.delete("X-Capistor-Review");
+      ctx.waitUntil(assessSessions(database(),env.AI).catch(()=>console.warn("Session assessment deferred")));
+    }
     for (const [key, value] of Object.entries(securityHeaders)) result.headers.set(key, value);
     if (/^\/(api|portal|admin|staff|login|checkout|brief|app)(\/|$)/.test(route)) {
       result.headers.set('Cache-Control', 'private, no-store');

@@ -1,3 +1,4 @@
+import {companionSignal,pendingPeriods} from "./session-review.js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Context } from "./auth.js";
@@ -17,10 +18,11 @@ const minutes=z.number().int().min(15).max(4800).refine(n=>n%15===0,"Choose quar
 export const estimateSchema=target.extend({revision:id,min_minutes:minutes,max_minutes:minutes,
   rate_minor:z.number().int().min(100).max(1000000).default(6000),scope:text(),exclusions:text()})
   .refine(v=>v.min_minutes<=v.max_minutes,"Minimum hours must not exceed maximum hours.");
-const activity=z.object({source:z.enum(["browser","companion"]).default("browser"),category:z.enum(["design","research"]),billable:z.boolean(),note:text(1000)});
+const reviewFields={session_id:id.optional(),idle_seconds:z.number().int().min(0).max(90).optional()};
+const activity=z.object({...reviewFields,source:z.enum(["browser","companion"]).default("browser"),category:z.enum(["design","research"]),billable:z.boolean(),note:text(1000)});
 export const hourlyActionSchema=target.extend({request_key:id,change:z.discriminatedUnion("action",[
   activity.extend({action:z.literal("start")}),activity.extend({action:z.literal("heartbeat")}),
-  z.object({action:z.literal("pause")}),z.object({action:z.literal("revoke_companion")}),
+  z.object({action:z.literal("pause"),...reviewFields,billable:z.boolean().optional(),reason_code:z.enum(["idle","outside","end","manual"]).optional()}),z.object({action:z.literal("revoke_companion")}),
   z.object({action:z.literal("manual"),seconds:z.number().int().positive().max(28800),started_at:z.string().datetime(),billable:z.boolean(),note:text(1000)}),
   z.object({action:z.literal("update"),findings:z.string().trim().max(4000),files:z.array(id).max(20)}),
   z.object({action:z.literal("credit"),entry_id:id,note:text(1000)}),
@@ -42,7 +44,9 @@ export async function hourlyView(ctx:Context,body:unknown){
   const files=check(await ctx.db.from("project_files").select("id,filename,version_label,sha256")
     .eq("order_id",order_id).eq("status","approved").neq("uploaded_by",order.client_id).order("created_at").limit(200));
   const value=check(block),running=check(timer);
-  return {block:value,timer:running,entries,summaries:check(summaries),files,
+  const review=ctx.isAdmin&&["owner","admin","engineer"].includes(ctx.role||"")&&order.client_id!==ctx.user.id
+    ?await pendingPeriods(ctx,order_id):undefined;
+  return {block:value,timer:running,entries,summaries:check(summaries),files,...(review?{review}:{}),
     order:{id:order.id,reference:order.reference,status:order.status,payment_status:order.payment_status,
       scope:order.item_snapshot.scope,exclusions:order.item_snapshot.exclusions},
     editable:canManageFiles(ctx,true),isClient:ctx.user.id===order.client_id,
@@ -91,7 +95,10 @@ export async function hourlyTime(ctx:Context,body:unknown){
   const b=hourlyActionSchema.parse(body);await getOrder(ctx,b.order_id);
   if((b.change.action==="start"||b.change.action==="heartbeat")&&b.change.source==="companion")
     throw new HttpError(400,"Use a paired companion for native activity tracking.");
-  check(await ctx.db.rpc("hourly_action",{p_order:b.order_id,p_actor:ctx.user.id,p_request:b.request_key,p_action:b.change.action,p_data:b.change}));
+  if("session_id" in b.change && b.change.session_id){
+    check(await ctx.db.rpc("work_tick",{p_order:b.order_id,p_actor:ctx.user.id,p_request:b.request_key,p_session:b.change.session_id,
+      p_reason:b.change.action==="pause"?(b.change.reason_code||"end"):"portal",p_data:{...b.change,source:"browser"}}));
+  }else check(await ctx.db.rpc("hourly_action",{p_order:b.order_id,p_actor:ctx.user.id,p_request:b.request_key,p_action:b.change.action,p_data:b.change}));
   const state=check(await ctx.db.from("hourly_blocks").select("used_seconds,authorized_minutes").eq("order_id",b.order_id).single());
   return {ok:true,capped:state.used_seconds>=state.authorized_minutes*60};
 }
@@ -112,10 +119,13 @@ export async function hourlyCompanionHeartbeat(authorization:string|undefined,bo
   const paired=check(await db.from("hourly_companion_tokens").select("order_id,actor_id,expires_at")
     .eq("token_hash",sha256(token)).is("revoked_at",null).gt("expires_at",new Date().toISOString()).maybeSingle());
   if(!paired)throw new HttpError(401,"Companion pairing expired or was revoked.");
-  const b=z.object({request_key:id,active:z.boolean(),category:z.enum(["design","research"]).optional(),billable:z.boolean(),note:text(1000)}).strict().parse(body);
+  const b=companionSignal.parse(body);
   const allowed=check(await db.rpc("consume_api_limit",{p_key:"hourly-companion:"+sha256(token),p_limit:30,p_seconds:60}));
   if(!allowed)throw new HttpError(429,"Companion activity checks are too frequent.");
-  check(await db.rpc("hourly_action",{p_order:paired.order_id,p_actor:paired.actor_id,p_request:b.request_key,
+  if(b.session_id){
+    check(await db.rpc("work_tick",{p_order:paired.order_id,p_actor:paired.actor_id,p_request:b.request_key,p_session:b.session_id,
+      p_reason:b.reason_code,p_data:{source:"companion",token_hash:sha256(token),idle_seconds:b.idle_seconds,billable:b.billable,note:b.note}}));
+  }else check(await db.rpc("hourly_action",{p_order:paired.order_id,p_actor:paired.actor_id,p_request:b.request_key,
     p_action:b.active?"start":"pause",p_data:{source:"companion",token_hash:sha256(token),category:b.category||"design",billable:b.billable,note:b.note}}));
   const block=check(await db.from("hourly_blocks").select("used_seconds,authorized_minutes").eq("order_id",paired.order_id).single());
   return {ok:true,capped:b.billable&&block.used_seconds>=block.authorized_minutes*60};
@@ -124,4 +134,5 @@ export async function reconcileHourlyTimers(db:Context["db"]){
   const rows=check(await db.from("hourly_timers").select("order_id").eq("state","running")
     .lte("lease_until",new Date().toISOString()).order("lease_until").limit(100));
   for(const timer of rows)check(await db.rpc("hourly_reconcile",{p_order:timer.order_id}));
+  check(await db.rpc("work_sweep"));
 }

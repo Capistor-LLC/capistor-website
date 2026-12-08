@@ -1,6 +1,6 @@
 # Hourly engineering and optional local activity tracking
 
-Apply migration `0014_hourly.sql` before activating this code. This implementation creates no live orders, runs no native monitoring, installs no software and contacts no customers during development or its synthetic tests.
+Apply migrations through `0020_session_review.sql` before activating this code. This implementation creates no live orders, runs no native monitoring, installs no software and contacts no customers during development or its synthetic tests.
 
 ## Scope, authorization and payment
 
@@ -30,7 +30,7 @@ The companion is source code in `scripts/hourly-companion.mjs`. It is optional, 
 
 The companion checks the frontmost application's bundle identifier and system idle locally, only while tracking is opted in. A local allowlist recognizes supported KiCad, FreeCAD, OpenSCAD, Fusion, Eagle, AutoCAD, Rhino and LTspice bundle identifiers. Unknown applications, detection failures, denied macOS Automation permission and 60 seconds of idle time pause tracking. Bundle identifiers vary between app distributions, so an unrecognized engineering tool fails closed and can use an explicit manual entry after the work is complete.
 
-Browser research is disabled by default. Each allowed engineering research hostname must be explicitly supplied with `--research-host`. While an opted-in Chrome or Safari window is frontmost, its current URL is examined transiently on-device to classify that exact hostname. The URL is discarded immediately. URL, hostname, app identifier, title, key content, screenshots and browsing history are never persisted or sent to Capistor. Social/entertainment domains are excluded even if supplied as research hosts. Only an activity flag, design/research category, billable choice and the staff-written task note leave the device.
+Browser research is disabled by default. Each allowed engineering research hostname must be explicitly supplied with `--research-host`. While an opted-in Chrome or Safari window is frontmost, its current URL is examined transiently on-device to classify that exact hostname. The URL is discarded immediately. URL, hostname, app identifier, title, key content, screenshots and browsing history are never persisted or sent to Capistor. Social/entertainment domains are excluded even if supplied as research hosts. Each request sends a scoped session ID, a unique request ID, a category, the active and billing flags, up to 90 seconds of idle time and the task note. The pairing credential authenticates the request.
 
 To use the companion yourself, open the paid order's Engineering hours panel and explicitly create a scoped pairing code. It is bound to that staff member and order, expires after eight hours and can be revoked in the panel. Staff role/active status is checked by every metering transaction. The pairing grants no file, payment, client messaging or general account API access.
 
@@ -64,6 +64,20 @@ Thresholds 50%, 80%, 90% and 100% are recorded once per block in `hourly_thresho
 Only new orders explicitly marked `hourly_policy_version: "1"` initialize a block. Existing orders are not automatically enrolled or mailed. The future `hourly_usage_summary` template has `delivery_hold: false` because its normal dispatcher must still verify the paid recipient and approved files before delivery. This code's tests use fictional accounts, orders, files, providers and local PostgreSQL only. Creating or sending actual project notifications is a separate production operation.
 
 The reusable `HourlyPanel` takes `orderId` and optional `onChanged`. Source revision requests can link a subordinate hourly order through the project's revision record while retaining independent scope authorization, payment and metering.
+
+## Session review
+
+The paired tracker checks every five seconds. Category changes are reported promptly and unchanged states are refreshed within 30 seconds while connected. In the browser the tracker only knows whether the project window has focus and recent activity. A category is evidence of tool use, never proof of intent or quality. Use a separate project session and pause whenever changing tasks in the same application.
+
+The server holds unconfirmed inactivity until input resumes or the 60-second idle threshold is reached. The last unconfirmed interval drops on disconnect. Confirmed work consumes the selected budget automatically. Social activity, unrelated apps, known idle time and manual pauses stay excluded. With research enabled, selected engineering resources and search pages outside the approved host list can flag possible research. Unverified browser activity and signal failures lasting at least 30 seconds appear under **Engineering hours → Time to clarify**. Only the engineer who recorded that time can resolve it. A note on confirmed time is visible to the client. Keep an interval excluded and add the precise work manually if only part should count. Closing a block dismisses remaining holds without billing them.
+
+Clear sessions close immediately. After a session ends, the existing Worker can ask Workers AI for an advisory label on anonymized categories and rounded durations around the first pending browser interval. No project details, identifiers, URLs or notes go to inference. A 20-request daily limit, short claims and conservative fallback bound costs. The model cannot post time. Resolved private evidence is removed after 30 days. Pending sessions remain until resolved and the normal ledger stays intact.
+
+The owner's private 21:00 Dubai automation runs `node --env-file=.local/production-db.env scripts/daily-time-review.mjs` from the checkout on this Mac. The reporting day is the preceding 21:00 to 21:00, excluding the ending instant. Totals use ledger entries posted during that window, including credits. The separate timeline shows activity when it occurred and unresolved questions carry forward. The reader sends no email and changes no records.
+
+## AED at checkout
+
+Eligible USD orders with no added tax can be paid in AED at the fixed seller rate of 3.6725. Discounts apply before rounding the final charge to fils. A pending payment locks its currency. Stripe payment and refund events must match the stored attempt. The underlying USD agreement and authorized time cap remain unchanged. Check the Stripe balance transaction for actual fees and settlement currency. No exchange savings are guaranteed.
 
 ## Verification
 

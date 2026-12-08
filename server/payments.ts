@@ -9,6 +9,7 @@ import { check, env, stripe, btcRequest } from "./runtime.js";
 import { HttpError, readyForPayment, verifyHmac } from "./policy.js";
 import { couponFailure } from "./coupons.js";
 import { createCheckout } from "./stripe-checkout.js";
+import { canCheckoutInAed, type CheckoutCurrency } from "../src/commerce/checkoutCurrency.js";
 import { billingCustomer } from "./billing.js";
 import { prepareBankFallback } from "./bank-fallback.js";
 import {
@@ -21,6 +22,7 @@ export async function beginPayment(
   orderId: string,
   provider: string,
   coupon?: string,
+  checkoutCurrency?: CheckoutCurrency,
 ): Promise<
   | { url: string }
   | {
@@ -62,6 +64,10 @@ export async function beginPayment(
     );
   if (coupon && (provider !== "stripe" || !ctx.user.email_confirmed_at))
     throw new HttpError(403, "A verified account and Stripe checkout are required for promotion codes");
+  if (checkoutCurrency && (provider !== "stripe" || order.currency !== "USD"))
+    throw new HttpError(409, "This order cannot change its checkout currency.");
+  if (checkoutCurrency === "AED" && !canCheckoutInAed(order, coupon ? 100 : order.total_minor))
+    throw new HttpError(409, "AED checkout is unavailable for this order");
   if (provider === "bank") {
     const bank = JSON.parse(env("BANK_DETAILS_JSON"));
     if (!bank.account_holder || !bank.iban || !bank.bic)
@@ -92,26 +98,33 @@ export async function beginPayment(
       p_key: "coupon:" + ctx.user.id, p_limit: 20, p_seconds: 600,
     }));
     if (!allowed) throw new HttpError(429, "Too many code checks. Please try again later.");
-    const active = check(await ctx.db.from("payment_attempts").select("id,external_id")
+  }
+  let existingSession: Stripe.Checkout.Session | undefined;
+  if (provider === "stripe" && (coupon || checkoutCurrency)) {
+    const active = check(await ctx.db.from("payment_attempts").select("id,external_id,currency,presentment_currency")
       .eq("order_id", orderId).eq("provider", "stripe").eq("state", "pending").maybeSingle());
-    if (active?.external_id) {
-      const session = await stripe().checkout.sessions.retrieve(active.external_id);
-      if (session.status === "expired") await expireAttempt(ctx.db, active.id, session.id);
+    if (active?.external_id && (coupon || (active.presentment_currency || active.currency) !== checkoutCurrency)) {
+      existingSession = await stripe().checkout.sessions.retrieve(active.external_id);
+      if (existingSession.status === "expired") await expireAttempt(ctx.db, active.id, existingSession.id);
     }
   }
-  const reservation = coupon
-    ? await ctx.db.rpc("reserve_coupon_checkout", {
-      p_order: orderId, p_client: ctx.user.id, p_email: ctx.user.email, p_code: coupon,
+  const reservation = provider === "stripe"
+    ? await ctx.db.rpc("reserve_stripe_checkout", {
+      p_order: orderId, p_client: ctx.user.id, p_email: ctx.user.email,
+      p_code: coupon ?? null, p_currency: checkoutCurrency ?? null,
     })
     : await ctx.db.rpc("reserve_payment", { p_order: orderId, p_provider: provider });
+  if (reservation.error?.message === "Checkout currency already locked")
+    throw new HttpError(409, "Checkout is already open in another currency. Continue in that currency or choose again after it expires.");
+  if (reservation.error?.message === "AED checkout is unavailable for this order")
+    throw new HttpError(409, reservation.error.message);
   if (scheduledCall) callBookingConflict(reservation.error);
   if (coupon && reservation.error) couponFailure(reservation.error);
   const attempt = check(reservation);
   if (attempt.checkout_url) {
     if (provider === "stripe") {
-      const previous = await stripe().checkout.sessions.retrieve(
-        attempt.external_id,
-      );
+      const previous = existingSession && existingSession.id === attempt.external_id
+        ? existingSession : await stripe().checkout.sessions.retrieve(attempt.external_id);
       if (previous.status === "expired") {
         check(
           await ctx.db
@@ -120,7 +133,7 @@ export async function beginPayment(
             .eq("id", attempt.id)
             .eq("state", "pending"),
         );
-        return beginPayment(ctx, orderId, provider, coupon);
+        return beginPayment(ctx, orderId, provider, coupon, checkoutCurrency);
       }
     }
     return { url: attempt.checkout_url };
@@ -144,6 +157,9 @@ export async function beginPayment(
   let externalId: string, url: string;
   if (provider === "stripe") {
     const subtotal = attempt.coupon_subtotal_minor as number | null | undefined;
+    const presentment = attempt.presentment_currency === "AED"
+      ? { aedMinor: attempt.presentment_minor as number, usdMinor: attempt.total_minor as number }
+      : undefined;
     const callOptions = scheduledCall ? await callPaymentOptions(ctx.db, attempt.id) : null;
     const expiresAt = callOptions?.expiresAt ?? Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
     if ((subtotal || callOptions) && expiresAt < Date.now() / 1000 + 1800)
@@ -156,7 +172,11 @@ export async function beginPayment(
       appOrigin(),
       attempt.id,
       await billingCustomer(ctx),
-      subtotal || callOptions ? { subtotal: subtotal ?? undefined, expiresAt } : undefined,
+      subtotal || callOptions || presentment ? {
+        subtotal: subtotal ?? undefined,
+        expiresAt: subtotal || callOptions ? expiresAt : undefined,
+        presentment,
+      } : undefined,
     );
     if (!session.url) throw new HttpError(502, "Checkout could not be created");
     externalId = session.id;
@@ -198,13 +218,22 @@ export async function beginPayment(
     )
       throw new HttpError(502, "Invalid invoice response");
   }
-  check(
+  const bound = check(
     await ctx.db
       .from("payment_attempts")
       .update({ external_id: externalId, checkout_url: url, state: "pending" })
       .eq("id", attempt.id)
-      .in("state", ["created", "creating", "pending"]),
+      .is("external_id", null)
+      .in("state", ["created", "creating", "pending"])
+      .select("id").maybeSingle(),
   );
+  if (!bound) {
+    const linked = check(await ctx.db.from("payment_attempts").select("external_id,checkout_url,state")
+      .eq("id", attempt.id).maybeSingle());
+    if (linked?.state === "pending" && linked.external_id === externalId && linked.checkout_url)
+      return { url: linked.checkout_url };
+    throw new HttpError(409, "The checkout state changed. Refresh the order before retrying.");
+  }
   await event(
     ctx,
     orderId,
@@ -270,6 +299,9 @@ async function settleStripeSession(
       : session.payment_intent?.id;
   if (!orderId || session.client_reference_id !== orderId || !identity)
     throw new HttpError(400, "Payment reference mismatch");
+  if (session.metadata?.presentment_currency === "AED" && session.invoice && typeof session.invoice !== "string" &&
+    (session.invoice.currency !== "aed" || session.invoice.total !== session.amount_total))
+    throw new HttpError(400, "Stripe invoice amount or currency mismatch");
   const invoice =
     session.invoice && typeof session.invoice !== "string"
       ? {
@@ -277,6 +309,7 @@ async function settleStripeSession(
           url: session.invoice.hosted_invoice_url,
           pdf: session.invoice.invoice_pdf,
           tax_minor: session.total_details?.amount_tax,
+          currency: session.invoice.currency,
         }
       : null;
   check(
@@ -330,8 +363,15 @@ export async function stripeWebhook(
   }
   if (notification.type === "checkout.session.expired") {
     const session = object as Stripe.Checkout.Session;
-    if (session.status === "expired" && session.metadata?.attempt_id)
-      await expireAttempt(db, session.metadata.attempt_id, session.id);
+    const { attempt_id: attemptId, order_id: orderId } = session.metadata || {};
+    if (session.status === "expired" && session.payment_status !== "paid" && attemptId && orderId && session.client_reference_id === orderId)
+      check(await db.rpc("expire_stripe_checkout", {
+        p_order: orderId,
+        p_attempt: attemptId,
+        p_external_id: session.id,
+        p_amount: session.amount_total,
+        p_currency: session.currency,
+      }));
   }
   if (notification.type === "invoice.paid") {
     const invoice = await stripe().invoices.retrieve(
@@ -386,18 +426,18 @@ export async function stripeWebhook(
     );
     const { order_id: orderId, attempt_id: attemptId } = pi.metadata;
     if (!orderId || !attemptId) return;
-    const status = isDispute
-      ? "disputed"
-      : charge.amount_refunded >= charge.amount
-        ? "refunded"
-        : "partially_refunded";
+    if (charge.currency !== pi.currency)
+      throw new HttpError(400, "Payment reversal currency mismatch");
     check(
-      await db.rpc("record_payment_reversal", {
+      await db.rpc("record_stripe_reversal", {
         p_order: orderId,
         p_attempt: attemptId,
         p_identity: pi.id,
         p_event: notification.id,
-        p_status: status,
+        p_charge_minor: charge.amount,
+        p_currency: charge.currency.toUpperCase(),
+        p_refunded_minor: charge.amount_refunded,
+        p_disputed: isDispute,
       }),
     );
   }
