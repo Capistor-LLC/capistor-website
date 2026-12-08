@@ -62,3 +62,18 @@
  .dg .dg-cover figure{padding-bottom:52px}
  .dg .dg-cover figcaption{bottom:14px}
 }
+.dg .dg-gate{width:min(100%,478px);margin:clamp(24px,8vh,115px) auto clamp(50px,12vh,150px);background:white;padding:clamp(24px,4vw,44px);border:1px solid var(--line);border-radius:22px;box-shadow:0 16px 48px #10233f0a}
+.dg .dg-gate-icon{display:grid;place-items:center;width:56px;height:56px;color:#2155c8;background:#edf3ff;border-radius:16px}
+.dg .dg-gate h1{font-weight:750;font-size:clamp(26px,4vw,33px);margin:22px 0 12px}
+.dg .dg-gate p{font-size:15px;line-height:1.65}
+.dg .dg-gate form{margin-top:26px}
+.dg .dg-gate label{font-size:14px;font-weight:700}
+.dg .dg-pass{display:flex;align-items:center;border:1px solid #aabbd2;border-radius:10px;padding:0 12px;margin-top:6px}
+.dg .dg-pass:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.dg .dg-pass input{display:block;flex:1;min-width:0;height:49px;padding:0;background:transparent;border:0;outline:none;letter-spacing:.03em;font-size:16px;color:var(--ink)}
+.dg .dg-pass button,.dg .dg-lock{background:none;color:#154aaf;font-size:14px;font-weight:700;min-height:44px;border:0;padding-inline:6px}
+.dg .dg-lock{margin-inline-end:12px}
+.dg .dg-gate .button{width:100%;margin-top:19px}
+.dg .dg-gate p[role=alert]{color:#a52424;font-size:14px;margin-top:12px}
+.dg .dg-gate .dg-help{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:440px){.dg .dg-head .wordmark{font-size:22px;gap:4px}.dg .dg-lock{font-size:12px;margin-inline-end:0}.dg .dg-head .language-switch{font-size:13px;padding-inline:4px}}

@@ -101,7 +101,7 @@ export default async function handler(
         await btcWebhook(database(), raw, req.headers["btcpay-sig"] as string);
       return send(200, { received: true });
     }
-    if (action === "delivery-guide") return send(200, await deliveryGuide(await readBody(req)));
+    if (action === "delivery-guide") return send(200, await deliveryGuide(await readBody(req), req.headers["cf-connecting-ip"]?.toString() || req.socket.remoteAddress));
     if (action === "track") {
       const raw = await readBody(req);
       let parsed: unknown;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation } from "react-router-dom";
 import type { Guide } from "./guideSchema";
@@ -10,34 +10,68 @@ import "./delivery-guide.css";
 
 
 export default function DeliveryGuide() {
+  const {hash} = useLocation();
+  return <GuidePage key={hash} hash={hash}/>;
+}
+function GuidePage({hash}:{hash:string}) {
   const {lang} = useLocale();
   const {user} = useAuth();
-  const {hash} = useLocation();
   const ar = lang === "ar";
   const t = (en: string, arabic: string) => ar ? arabic : en;
-  const [state, setState] = useState<{hash:string; guide?:Guide; failed?:boolean}>();
+  const [g, setGuide] = useState<Guide>();
   const [side,setSide] = useState(0);
-  const [attempt,setAttempt] = useState(0);
   const [portal,setPortal] = useState(false);
-  useEffect(() => {
-    const abort = new AbortController();
-    setState(undefined);
-    setPortal(false);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState(0);
+  const [show,setShow] = useState(false);
+  const current = useRef<AbortController>();
+  const validLink = /^#[A-Za-z0-9_-]{43}$/.test(hash);
+  function lock() {
+    current.current?.abort();
+    setGuide(undefined);
     setSide(0);
-    async function load() {
-      if (!/^#[A-Za-z0-9_-]{43}$/.test(hash)) throw Error();
+    setPortal(false);
+    setBusy(false);
+    setError(0);
+    setShow(false);
+  }
+  useEffect(() => {
+    window.addEventListener("pagehide", lock);
+    return () => {
+      current.current?.abort();
+      window.removeEventListener("pagehide", lock);
+    };
+  },[]);
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !validLink) return;
+    const form = event.currentTarget;
+    const password = new FormData(form).get("password");
+    const abort = new AbortController();
+    current.current = abort;
+    setBusy(true);
+    setError(0);
+    try {
       const response = await fetch("/api/commerce?action=delivery-guide", {
-        method: "POST", body: hash.slice(1), cache:"no-store", credentials:"omit",
-        referrerPolicy:"no-referrer", signal:abort.signal,
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({token:hash.slice(1),password}), cache:"no-store",
+        credentials:"omit", referrerPolicy:"no-referrer", signal:abort.signal,
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) {
+        if (!abort.signal.aborted) setError(response.status);
+        return;
+      }
       const guide:Guide = await response.json();
-      if (!abort.signal.aborted) setState({hash,guide});
+      if (!abort.signal.aborted) {
+        form.reset();
+        setGuide(guide);
+      }
+    } catch {
+      if (!abort.signal.aborted) setError(503);
+    } finally {
+      if (!abort.signal.aborted) setBusy(false);
     }
-    void load().catch(() => { if (!abort.signal.aborted) setState({hash,failed:true}); });
-    return () => abort.abort();
-  },[hash,attempt]);
-  const g = state?.hash === hash ? state.guide : undefined;
+  }
   const fiverr = g?.channel === "fiverr";
   const direct = portal || !fiverr;
   const steps = direct ? [
@@ -56,14 +90,31 @@ export default function DeliveryGuide() {
     <Helmet><title>{t("Project guide","دليل المشروع")} — Capistor</title><meta name="robots" content="noindex,nofollow,noarchive"/><meta name="referrer" content="no-referrer"/></Helmet>
     <header className="dg-head">
       <Link to="/" className="wordmark" aria-label="Capistor"><svg width="29" height="29" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 9h8v10H4M24 9h-8v10h8M14 2v5m0 14v5" stroke="currentColor" strokeWidth="2.5"/></svg>capistor</Link>
+      {g && <button className="dg-lock" onClick={lock}>{t("Lock guide","قفل الدليل")}</button>}
       <LanguageSwitch/>
     </header>
     <main className="dg-page">
-      {!g ? <section className="dg-empty" role="status">{state?.failed && state.hash===hash ? <>
-        <h1>{t("We couldn’t open this guide.","تعذّر فتح الدليل.")}</h1>
-        <p>{t("Open the complete link from Shoaib, including everything after the # symbol. If that doesn’t work, request a fresh link in your order.","افتح الرابط الكامل من شعيب بما فيه الجزء الذي يلي الرمز #. إن استمرت المشكلة، اطلب رابطًا جديدًا عبر طلبك.")}</p>
-        <button className="button" onClick={()=>setAttempt(a=>a+1)}>{t("Try again","أعد المحاولة")}</button>
-      </> : t("Opening your project guide…","جارٍ فتح دليل مشروعك…")}</section> : <>
+      {!g ? <section className="dg-gate">
+        <div className="dg-gate-icon">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/>
+          </svg>
+        </div>
+        <h1>{t("Private project guide","دليل مشروع خاص")}</h1>
+        {validLink ? <>
+          <p>{t("Enter the password Shoaib shared with you to view the project preview and next steps.","أدخل كلمة المرور التي أرسلها لك شعيب لمعاينة المشروع والاطّلاع على الخطوات التالية.")}</p>
+          <form onSubmit={unlock}>
+            <label htmlFor="guide-password">{t("Guide password","كلمة مرور الدليل")}</label>
+            <div className="dg-pass">
+              <input id="guide-password" name="password" type={show?"text":"password"} dir="ltr" required maxLength={80} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={error===403} aria-describedby={error?"guide-error":undefined}/>
+              <button type="button" aria-controls="guide-password" onClick={()=>setShow(!show)}>{show?t("Hide","إخفاء"):t("Show","إظهار")}</button>
+            </div>
+            {error!==0 && <p role="alert" id="guide-error">{error===429?t("Too many attempts. Please try again in five minutes.","محاولات كثيرة. أعد المحاولة بعد خمس دقائق."):error===403||error===404?t("Check the password and the full link, then try again.","تحقّق من كلمة المرور والرابط الكامل ثم أعد المحاولة."):t("We couldn’t open the guide. Please try again.","تعذّر فتح الدليل. أعد المحاولة.")}</p>}
+            <button className="button" disabled={busy}>{busy?t("Unlocking…","جارٍ الفتح…"):t("Unlock guide","افتح الدليل")}</button>
+          </form>
+          <p className="dg-help">{t("Missing the password? Ask Shoaib in your order conversation.","لم تصلك كلمة المرور؟ اطلبها من شعيب عبر محادثة الطلب.")}</p>
+        </> : <p>{t("Open the full link from Shoaib, including the part after the # symbol.","افتح رابط شعيب الكامل بما فيه الجزء الذي يلي الرمز #.")}</p>}
+      </section> : <>
       <section className="dg-cover">
         <div className="dg-copy">
           <p className="dg-tag">{t("PREPARED FOR","أُعدّ خصيصًا لـ")} {recipient}</p>

@@ -17,3 +17,20 @@ test("a guide is strictly limited to copy, filenames and JPEG preview data",()=>
     expect(guideSchema.safeParse({...sample,...bad}).success).toBe(false);
   }
 });
+
+import {newGuidePassword, openGuide, sealGuide} from "../server/delivery-guide.js";
+test("guide contents require both the original fragment and the separate password",async()=>{
+  const token="a".repeat(43), password=newGuidePassword();
+  const guide=guideSchema.parse({recipient:"private-recipient",title:"Board",titleAr:"لوحة",description:"A board",descriptionAr:"لوحة",priceUsd:60,revision:2,channel:"fiverr",groups:[{label:"Source",labelAr:"ملفات",files:["board.zip"]}],renders:["/9j/2Q=="]});
+  const sealed=await sealGuide(guide,token,password);
+  for(const part of [password,token,guide.recipient,"board.zip"]) expect(sealed).not.toContain(part);
+  expect(await openGuide(sealed,token,password.toLowerCase().replaceAll("-"," "))).toEqual(guide);
+  await expect(deliveryGuide(Buffer.from(token))).rejects.toMatchObject({status:404});
+  await expect(deliveryGuide(Buffer.from(JSON.stringify({token})))).rejects.toMatchObject({status:403});
+  await expect(openGuide(sealed,token,newGuidePassword())).rejects.toMatchObject({status:403});
+  await expect(openGuide(sealed,"b".repeat(43),password)).rejects.toMatchObject({status:403});
+  await expect(openGuide(JSON.stringify(guide),token,password)).rejects.toMatchObject({status:403});
+  const changed=JSON.parse(sealed);
+  changed.data=(changed.data[0]==="A"?"B":"A")+changed.data.slice(1);
+  await expect(openGuide(JSON.stringify(changed),token,password)).rejects.toMatchObject({status:403});
+});
