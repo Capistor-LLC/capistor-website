@@ -26,9 +26,20 @@ import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 function ServiceComparison() {
   const tr=useCopy();
   const { items, available } = useCatalog();
-  return (
+  const [group,pick]=useState(0)
+  const groups=[
+    [tr("All services"),[]],
+    [tr("Design & prototype"),[prototypeSlug,"custom-pcb-design","prototype-enclosure-design"]],
+    [tr("Review & improve"),["hardware-idea-review","pcb-pre-order-review","pcb-manufacturing-handoff","hourly-engineering"]],
+    [tr("Book a call"),[consultationSlug,"hardware-idea-review"]],
+  ] as const
+  return (<>
+    <nav className="service-filters" aria-label={tr("Explore services")}>
+      {groups.map(([name],i)=><button key={name} aria-pressed={group===i} onClick={()=>pick(i)}>{name}</button>)}
+      <a href="#event-support">{tr("On-site event support")} ↓</a>
+    </nav>
     <div className="service-comparison">
-      {items.filter((item) => item.kind === "service").map((item) => (
+      {items.filter((item) => item.kind === "service" && (!group || groups[group][1].some(s=>s===item.slug))).map((item) => (
         <article className="service-plan" key={item.slug}>
           <header>
             <p className="eyebrow">{tr(item.category.replace(/^\d+ \/ /, ""))}</p>
@@ -48,7 +59,7 @@ function ServiceComparison() {
           </div>
         </article>
       ))}
-    </div>
+    </div></>
   );
 }
 
@@ -136,12 +147,13 @@ export function Services() {
       <Seo title={tr("PCB design & engineering services")} url="/services" />
       <PageIntro
         label={tr("ENGINEERING SERVICES")}
-        title={tr("A useful next step. A defined scope.")}
+        title={tr("What do you want to build?")}
       >
         <p>
           {tr("Start with a consultation, get your design reviewed, or commission a custom board. Every service has clear inclusions and limits.")}
         </p>
       </PageIntro>
+      <Link to="/services/3d-printing" className="studio-print"><span><strong>{tr("3D printing")} · Bambu Lab A1</strong>{tr("Upload your design for a price and pickup estimate in Dubai.")}</span><b>{tr("Calculate a price")} →</b></Link>
       <ServiceComparison />
       <EventSupport />
       <section className="two-col section">

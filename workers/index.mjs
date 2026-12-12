@@ -77,6 +77,7 @@ export default {
       ctx.waitUntil(assessSessions(database(),env.AI).catch(()=>console.warn("Session assessment deferred")));
     }
     for (const [key, value] of Object.entries(securityHeaders)) result.headers.set(key, value);
+    if(route==='/print-cad-worker.js') result.headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'");
     if (/^\/(api|portal|admin|staff|login|checkout|brief|app)(\/|$)/.test(route)) {
       result.headers.set('Cache-Control', 'private, no-store');
       result.headers.set('X-Robots-Tag', 'noindex, nofollow');

@@ -12,6 +12,7 @@ import { prepareRelease, releaseCheckout } from "./private-release.js";
 import { deliveryGuide } from "./delivery-guide.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z, ZodError } from "zod";
+import {printOrder,printEstimate,printAdmin} from "./printing.js";
 import {manageEvents, readReport} from "./event-ledger.js";
 import { authenticate, staffRole } from "./auth.js";
 import { database, check } from "./runtime.js";
@@ -72,12 +73,12 @@ const getActions = new Set([
   "staff-coupons",
   "site-analytics",
 ]);
-async function readBody(req: IncomingMessage) {
+async function readBody(req: IncomingMessage, max=1024*1024) {
   let size = 0;
   const parts: Buffer[] = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 1024 * 1024) throw new HttpError(413, "Request is too large");
+    if (size > max) throw new HttpError(413, "Request is too large");
     parts.push(Buffer.from(chunk));
   }
   return Buffer.concat(parts);
@@ -188,7 +189,9 @@ export default async function handler(
       if(!allowed) throw new HttpError(429,"Too many requests. Please wait a minute.");
       return send(200,await readReport(report,db.storage));
     }
+    if(action==="print-estimate")return send(200,await printEstimate(database(),await readBody(req,12000),req.headers["cf-connecting-ip"]?.toString()||"unknown"))
     const ctx = await authenticate(req.headers.authorization);
+    if(action==="print-order")return send(200,await printOrder(ctx,await readBody(req,5100000)))
     const queryId = () => id.parse(url.searchParams.get("id"));
     const raw = req.method === "POST" ? await readBody(req) : null;
     let body: unknown = {};
@@ -201,6 +204,7 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "print-admin": result=await printAdmin(ctx,body);break;
       case "event-ledger": result=await manageEvents(ctx,body);break;
       case "hourly-review": result=await resolvePeriod(ctx,body);break;
       case "hourly": result=await hourlyView(ctx,body);break;

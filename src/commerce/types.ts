@@ -1,5 +1,6 @@
 import type { CallReservation } from "./consultation.js";
 export type ShopItem = {
+  print?: import("./printModel.js").PrintJob;
   project_revision?: import("./versionModel.js").RevisionLink;
   id: string;
   slug: string;

@@ -6,3 +6,6 @@ writeFileSync('dist/_headers','/*\n'+Object.entries(headers).map(([key,value])=>
 
 // Legacy SPA redirects conflict with Workers' asset routing.
 rmSync('dist/_redirects', {force:true});
+
+// Keep the CAD importer local and load it only inside the print conversion worker.
+await import("./prepare-print-cad.mjs");

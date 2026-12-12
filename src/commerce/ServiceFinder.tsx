@@ -70,6 +70,7 @@ export default function ServiceFinder() {
       <div className="finder-navigation">
         {path && <button type="button" onClick={() => move(slug ? path : null)}>{tr("Back")}</button>}
         {slug && <button type="button" onClick={() => move(null)}>{tr("Start over")}</button>}
+        <Link to="/services/3d-printing">{tr("3D printing")}</Link>
         <a href="#event-support">{tr("On-site event support")}</a>
         <Link to="/services">{tr("Compare all services →")}</Link>
       </div>

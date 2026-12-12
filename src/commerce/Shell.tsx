@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useCatalog } from "./context";
 import "./commerce.css";
 import "./launch.css";
+import "./studio.css";
 import Analytics from "./Analytics";
 export function Arrow() {
   return null;
@@ -66,7 +67,8 @@ export default function Shell({ children }: { children: ReactNode }) {
           className={open ? "nav open" : "nav"}
           aria-label={tr("Main navigation")}
         >
-          <NavLink to="/services">{tr("Services")}</NavLink>
+          <NavLink to="/services" end>{tr("Services")}</NavLink>
+          <NavLink to="/services/3d-printing">{tr("3D printing")}</NavLink>
           {items.some(i=>i.kind==="digital" && i.checkout_enabled) && <NavLink to="/shop">{tr("Digital shop")}</NavLink>}
           <NavLink to="/work">{tr("Selected work")}</NavLink>
           <NavLink to="/journal">{tr("Journal")}</NavLink>
@@ -79,6 +81,14 @@ export default function Shell({ children }: { children: ReactNode }) {
       <main id="main">{children}</main>
       <Analytics />
       <footer className="site-footer">
+        <nav className="studio-links" aria-label={tr("Explore services")}>
+          <Link to="/brief">{tr("Start a project")}</Link>
+          <Link to="/services/engineering-consultation">{tr("Book a call")}</Link>
+          <Link to="/services/3d-printing">{tr("3D printing")}</Link>
+          <Link to="/services#event-support">{tr("On-site event support")}</Link>
+          <Link to="/cv">{tr("Meet the engineer")}</Link>
+          <Link to="/portal">{tr("My projects")}</Link>
+        </nav>
         <div className="footer-top">
           <div>
             <p className="eyebrow">{tr("LET’S MAKE SOMETHING USEFUL")}</p>

@@ -20,6 +20,7 @@ import { CaseStudy } from "./commerce/CaseStudies";
 import Brief from "./commerce/Brief";
 import Login from "./commerce/Login";
 import { Portal, OrderPage, PrivatePage } from "./commerce/Portal";
+const PrintPage=lazy(()=>import("./commerce/PrintPage"));
 const PrivateCheckout = lazy(() => import("./commerce/PrivateCheckout"));
 const EventReport = lazy(()=>import("./commerce/EventReport"));
 const DeliveryGuide = lazy(() => import("./commerce/DeliveryGuide"));
@@ -68,6 +69,7 @@ export default function App({
               <Route path="/" element={wrap(<Home />)} />
               <Route path="/brief" element={wrap(<Brief />)} />
               <Route path="/services" element={wrap(<Services />)} />
+              <Route path="/services/3d-printing" element={wrap(<PrintPage />)} />
               <Route path="/services/:slug" element={wrap(<ItemPage />)} />
               <Route path="/shop" element={wrap(<Shop />)} />
               <Route path="/shop/:slug" element={wrap(<ItemPage />)} />

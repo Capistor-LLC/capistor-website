@@ -21,7 +21,7 @@ import { assertPaymentEnvironment } from "./environment.js";
 export async function adminData(ctx: Context) {
   administrator(ctx);
   const [items, orders, settings, templates] = await Promise.all([
-    ctx.db.from("shop_items").select("*").not("slug","like","private-%").order("created_at"),
+    ctx.db.from("shop_items").select("*").not("slug","like","private-%").neq("slug","3d-printing").order("created_at"),
     canManageOrders(ctx) ? ctx.db
       .from("client_orders")
       .select("*")
@@ -84,6 +84,7 @@ function finalized(body: string) {
 export async function saveItem(ctx: Context, body: unknown) {
   staffRole(ctx, ["owner", "admin", "editor"]);
   const b = itemSchema.parse(body);
+  if(b.slug==="3d-printing"||b.id==="e2694a1f-ae03-47d8-9d20-f44ee2a88774")throw new HttpError(409,"Use the 3D printing workspace instead.")
   if (b.slug.startsWith("private-") || (b.id && check(await ctx.db.from("shop_items").select("slug").eq("id",b.id).maybeSingle())?.slug.startsWith("private-")))
     throw new HttpError(409,"Private deliveries cannot be edited or published in the shop.");
   if (b.tax_mode !== "manual" && b.tax_bps !== 0)

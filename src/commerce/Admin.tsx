@@ -1,4 +1,5 @@
 import {Workspace} from './Workspace';
+import PrintAdmin from './PrintAdmin';
 import EventAccounts from './EventAccounts';
 import StaffCalendar from "./StaffCalendar";
 import SiteAnalytics from "./SiteAnalytics";
@@ -163,6 +164,7 @@ export default function CommerceAdmin() {
                 "customers",
                 "calendar",
                 "event accounts",
+                "printing",
                 "staff access",
                 "notifications",
                 "promotion codes",
@@ -348,6 +350,7 @@ export default function CommerceAdmin() {
         </div>
       )}
       {tab === "customers" && <CustomersPanel />}
+      {tab === "printing" && <PrintAdmin />}
       {tab === "event accounts" && <EventAccounts />}
       {tab === "calendar" && <StaffCalendar role={data.role} />}
       {tab === "staff access" && <StaffPanel />}

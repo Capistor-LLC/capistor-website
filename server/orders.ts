@@ -139,7 +139,7 @@ export async function createOrder(ctx: Context, body: unknown, release?: {ticket
       item.version!==String(ticket.revision) || !settings.stripe_enabled || ticket.until<=Date.now() ||
       sha256(JSON.stringify([item.title,item.scope,item.license_text,settings.terms,settings.privacy,settings.refund_policy]))!==version)
       throw new HttpError(409,"Review the latest project details before ordering.");
-  } else if (item.slug.startsWith("private-release-") || (!item.checkout_enabled && !item.requires_quote))
+  } else if (item.slug==="3d-printing" || item.slug.startsWith("private-release-") || (!item.checkout_enabled && !item.requires_quote))
     throw new HttpError(409, "This item is not available to order yet");
   if (b.prototype) {
     if (item.slug !== "custom-pcb-design" || !item.requires_quote || item.kind !== "service")

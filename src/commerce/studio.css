@@ -1,0 +1,421 @@
+/* A common reading rhythm for public, ordering and account screens. */
+.commerce:has(#main) {
+  --ink: #10263b;
+  --paper: #f5f9fa;
+  --muted: #455f71;
+  --line: #d5e3e7;
+  --accent: #07695e;
+  --accent-soft: #e4f6f1;
+  --highlight: #bcf2df;
+  --deep: linear-gradient(115deg, #0b1c30 10%, #103448 68%, #105252);
+  --mist: linear-gradient(108deg, #e1f8f0, #f4f9fa);
+  --mint: #92efd6;
+}
+.commerce .site-header .wordmark svg {
+  color: #078070;
+}
+.commerce .nav > a:is(.active, :hover),
+.commerce .deliverables-list li span,
+.commerce .order-trust strong {
+  color: var(--accent);
+}
+.commerce .nav a.nav-portal:hover,
+.commerce .button:not(.secondary):hover {
+  background: #074940;
+  color: white !important;
+  box-shadow: 0 4px 10px #04383117;
+}
+.commerce :focus-visible {
+  outline-color: #219784;
+  outline-offset: 3px;
+}
+.commerce #main :where(section, article, [id]) {
+  scroll-margin-top: 100px;
+}
+.commerce .site-footer {
+  background: var(--deep);
+  color: white;
+  margin-top: 0;
+}
+.commerce .footer-top,
+.commerce .footer-bottom {
+  border-color: #5a7784;
+}
+.commerce .site-footer :is(p, .eyebrow, a, button, .footer-bottom) {
+  color: #d7e7ee;
+}
+.commerce .site-footer .footer-invite {
+  color: white;
+}
+.commerce .site-footer a:hover,
+.commerce .site-footer button:hover {
+  color: var(--mint);
+}
+.studio-links,
+.service-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.commerce .studio-links {
+  padding-top: 34px;
+  gap: 10px 26px;
+  line-height: 2;
+  font-size: 15px;
+  font-weight: 650;
+}
+.commerce .studio-links a {
+  color: var(--mint);
+}
+.commerce .studio-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.commerce .page-wrap > .page-intro,
+.commerce .cv-hero,
+.commerce .portal-heading {
+  padding: clamp(24px, 4vw, 54px);
+  background: var(--deep);
+  color: white;
+  border-radius: 20px;
+  max-width: none;
+  margin: 0 0 clamp(24px, 3vw, 42px);
+}
+.commerce :is(.page-intro, .portal-heading) h1 {
+  color: white;
+  font-size: clamp(30px, 4.1vw, 54px);
+  max-width: 26ch;
+  margin: 0.25em 0;
+  line-height: 1.16;
+}
+.commerce :is(.page-intro, .portal-heading) :is(p, .intro-text, .micro) {
+  color: #e1edf2;
+  overflow-wrap: anywhere;
+}
+.commerce :is(.page-intro, .portal-heading) .eyebrow,
+.commerce .cv-hero .cv-role {
+  color: var(--mint);
+}
+.commerce .page-intro .intro-text p {
+  margin-bottom: 0;
+}
+.commerce .page-intro .text-link {
+  color: var(--mint);
+}
+.commerce .page-intro .intro-text {
+  max-width: 62ch;
+  font-size: clamp(16px, 1.55vw, 19px);
+}
+.commerce :is(.cv-hero, .page-intro, .portal-heading) .button:not(.secondary) {
+  background: var(--mint);
+  border-color: transparent;
+  color: #0b2a38 !important;
+}
+.commerce .portal-heading .small-button {
+  color: #16364b;
+}
+.commerce .portal-heading {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.commerce .portal-heading > div {
+  min-width: 0;
+}
+.commerce .portal-heading h1 {
+  font-size: clamp(26px, 3vw, 42px);
+  overflow-wrap: anywhere;
+}
+.commerce .service-filters {
+  margin: 26px 0 22px;
+}
+.commerce .service-filters :is(button, a),
+.commerce .cv-filters button {
+  padding: 10px 15px;
+  font-size: 14px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: white;
+}
+.commerce :is(.service-filters, .cv-filters) [aria-pressed="true"] {
+  background: #113448;
+  color: white;
+  border-color: #113448;
+}
+.commerce .service-filters :is(button, a):hover {
+  border-color: var(--accent);
+}
+.commerce .studio-print {
+  display: flex;
+  background: var(--mist);
+  padding: 20px clamp(14px, 2vw, 26px);
+  border: 1px solid #b8e4d6;
+  border-radius: 13px;
+  gap: 16px;
+  align-items: center;
+  color: #204455;
+  font-size: 15px;
+  margin-block: 20px;
+}
+.commerce .studio-print:hover {
+  border-color: var(--accent);
+}
+.commerce .studio-print strong {
+  display: block;
+  font-size: clamp(18px, 1.45vw, 23px);
+  line-height: 1.35;
+  color: #103448;
+  margin-bottom: 4px;
+}
+.commerce .studio-print b {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--accent);
+}
+.commerce .studio-print svg {
+  flex: none;
+  color: var(--accent);
+}
+.commerce .service-plan,
+.commerce .panel,
+.commerce .order-card,
+.commerce .product-tile,
+.commerce .journal-card,
+.commerce .work-grid figure {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 5px 20px #10324606;
+}
+.commerce .service-plan .eyebrow,
+.commerce .journal-card .eyebrow,
+.commerce .item-layout .eyebrow {
+  color: var(--accent);
+}
+.commerce .service-plan h3 {
+  font-size: 23px;
+  line-height: 1.26;
+}
+.commerce .service-plan ul {
+  list-style: none;
+  padding: 0;
+}
+.commerce .service-plan li {
+  position: relative;
+  padding-inline-start: 22px;
+  color: #3c5768;
+  font-size: 15px;
+}
+.commerce .service-plan li:before {
+  content: "✓";
+  position: absolute;
+  inset-inline-start: 0;
+  color: var(--accent);
+  font-weight: 800;
+}
+.commerce .service-plan .service-plan-price {
+  margin-bottom: 16px;
+}
+.commerce .service-plan .service-plan-price strong {
+  font-size: clamp(25px, 2.6vw, 34px);
+  font-variant-numeric: tabular-nums;
+}
+.commerce .item-layout article > h1 {
+  font-size: clamp(34px, 4.2vw, 56px);
+  line-height: 1.15;
+  margin: 12px 0 20px;
+  max-width: 22ch;
+}
+.commerce .order-card {
+  border-top: 5px solid var(--accent);
+}
+.commerce .order-card .big-price {
+  color: #103b47;
+}
+.commerce .order-card dl {
+  row-gap: 14px;
+}
+.commerce :is(.brief-result, .slot-preview, .prototype-band, .time-example) {
+  background: var(--mist);
+  color: var(--ink);
+  border-color: #b8e4d6;
+}
+.commerce .brief-result strong {
+  color: #094e46;
+}
+.commerce .journal-grid {
+  gap: 20px;
+}
+.commerce .journal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(20px, 3vw, 36px);
+}
+.commerce .journal-card h2 {
+  margin: 0;
+  font-size: clamp(22px, 2vw, 30px);
+}
+.commerce .journal-card span {
+  margin-top: auto;
+  color: var(--accent);
+  font-weight: 700;
+}
+.commerce .prose {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.85;
+}
+.commerce .prose h2 {
+  font-size: clamp(24px, 2vw, 32px);
+  line-height: 1.35;
+  margin-block: 1.6em 0.6em;
+}
+.commerce .case-photo,
+.commerce .about-layout > img {
+  border-radius: 16px;
+}
+.commerce .cv-index a,
+.commerce .cv-skills,
+.commerce .text-link,
+.commerce .back-link {
+  color: var(--accent);
+}
+.commerce .cv-hero .text-link,
+.commerce .studio-close .text-link {
+  color: var(--mint);
+}
+.commerce .auth-page {
+  background: linear-gradient(110deg, #e3f4ef, #f6f9fc);
+}
+.commerce .auth-layout {
+  box-shadow: 0 14px 45px #19384a10;
+}
+.commerce .auth-art figcaption {
+  background: linear-gradient(transparent, #0c2437fa);
+  color: white;
+}
+.commerce :is(input, select, textarea):focus {
+  border-color: var(--accent);
+}
+.commerce :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent);
+}
+.commerce .orders-list .order-row {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  background: white;
+  padding: 20px;
+}
+.commerce .badge:not(.error) {
+  background: #e3f4ef;
+  color: #13574e;
+}
+.commerce .orders-list .order-row:hover,
+.commerce
+  :is(.product-tile, .service-plan, .journal-card, .work-grid figure):hover {
+  border-color: #88c7ba;
+  box-shadow: 0 9px 27px #1134480d;
+}
+.commerce .tabs button[aria-selected="true"] {
+  background: #113448;
+  color: white;
+}
+.commerce .tabs {
+  gap: 7px;
+}
+.commerce .desk-main .panel {
+  box-shadow: none;
+}
+.commerce .file-upload {
+  background: #eff9f6;
+}
+@media (max-width: 1060px) and (min-width: 861px) {
+  .commerce .site-header .nav {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .commerce .site-header {
+    padding-inline: 2.5%;
+  }
+  .commerce .nav .nav-portal {
+    padding: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .commerce .studio-print {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .commerce .studio-print svg {
+    display: none;
+  }
+  .commerce .studio-print b {
+    margin-inline-start: 0;
+  }
+  .commerce .service-filters {
+    gap: 7px;
+  }
+  .commerce .service-filters :is(button, a) {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .commerce .site-footer .studio-links {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .commerce .portal-heading .actions {
+    flex-wrap: wrap;
+  }
+  .commerce .page-wrap > .page-intro {
+    padding: 24px 19px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .commerce
+    :is(.service-plan, .journal-card, .button, .order-row, .studio-print) {
+    transition:
+      border-color 0.17s,
+      box-shadow 0.17s,
+      background-color 0.17s;
+  }
+}
+@media print {
+  .commerce .site-footer,
+  .commerce .studio-links {
+    display: none;
+  }
+  .commerce :is(.cv-hero, .portal-heading, .page-intro) {
+    background: white;
+  }
+  .commerce :is(.cv-hero, .portal-heading, .page-intro) :is(h1, p, .eyebrow) {
+    color: black;
+  }
+}
+.commerce #main > .page-wrap:has(> .page-intro:first-of-type) {
+  padding-top: 24px;
+}
+@media (min-width: 1040px) {
+  .commerce .service-plan header {
+    min-height: 112px;
+  }
+}
+
+.commerce .print-receipt {
+  margin-block: 1rem;
+  border-inline-start: 4px solid #087e70;
+}
+.commerce .print-receipt summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #05695f;
+  padding-block: 0.5rem;
+}
+.commerce .print-receipt details p {
+  font-size: 0.9375rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid #d5e3e6;
+}

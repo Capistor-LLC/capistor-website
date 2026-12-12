@@ -44,6 +44,7 @@ const validSlug = (s) =>
 const routes = new Set([
   "/",
   "/services",
+  "/services/3d-printing",
   "/shop",
   "/work",
   "/work/race-timing-pcb",

@@ -35,7 +35,7 @@ export function Journal() {
       />
       <PageIntro
         label={tr("FROM THE WORKBENCH")}
-        title={tr("Understand more. Build with purpose.")}
+        title={tr("Guides for your hardware project")}
       >
         <p>
           {tr("Practical notes on the decisions that happen before, during and after a hardware project.")}

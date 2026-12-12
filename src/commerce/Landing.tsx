@@ -230,6 +230,32 @@ export default function Landing() {
             </div>
           )}
         </div>
+        <Link className="studio-print" to="/services/3d-printing">
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 32 32"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="m2 10 14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7" />
+          </svg>
+          <span>
+            <strong>
+              {t("3D printing in Dubai", "طباعة ثلاثية الأبعاد في دبي")}
+            </strong>
+            {t(
+              "One part or a batch, in up to four colours.",
+              "قطعة أو دفعة كاملة بما يصل إلى أربعة ألوان.",
+            )}
+          </span>
+          <b>
+            {t("Calculate a price", "احسب السعر")} {arrow}
+          </b>
+        </Link>
         <details className="studio-finder">
           <summary>
             {t(

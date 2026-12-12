@@ -1,0 +1,255 @@
+.commerce .fab {
+  --sea: #086557;
+  --edge: #d5e3e6;
+  overflow-wrap: anywhere;
+}
+.commerce .fab-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 22px;
+  padding: clamp(22px, 4vw, 58px);
+  background:
+    radial-gradient(circle at 82% 12%, #185859, transparent 49%), #0c2034;
+  margin: 25px 0 32px;
+  gap: 20px;
+}
+.commerce .fab-intro svg {
+  width: 26%;
+  max-width: 265px;
+  flex: none;
+}
+.commerce .fab-intro h1 {
+  font-size: clamp(34px, 4.5vw, 64px);
+  line-height: 1.14;
+  margin: 10px 0 18px;
+  color: white;
+}
+.commerce .fab-intro p {
+  max-width: 56ch;
+  color: #e4f3fa;
+  margin: 0;
+  font-size: 17px;
+}
+.commerce .fab-intro p:first-child {
+  font-size: 15px;
+  font-weight: 700;
+  color: #92efd8;
+}
+[dir="rtl"] .fab-intro p:first-child {
+  text-align: right;
+}
+.fab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(310px, 1fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: start;
+}
+.commerce .fab fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.commerce .fab :is(aside, .panel) {
+  padding: clamp(17px, 2.5vw, 30px);
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: 0 10px 24px #12243e06;
+}
+.commerce .fab h2 {
+  font-size: clamp(24px, 2vw, 32px);
+  margin: 0 0 12px;
+}
+.commerce .fab h3 {
+  font-size: 21px;
+  margin: 24px 0 5px;
+}
+.commerce .fab p,
+.commerce .fab small {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.commerce .fab details {
+  margin: 18px 0;
+}
+.commerce .fab label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.commerce .fab :is(select, input:not([type="checkbox"]), textarea) {
+  background: white;
+  border: 1px solid #b8ced4;
+  border-radius: 9px;
+  min-height: 46px;
+  padding: 8px 12px;
+  width: 100%;
+  min-width: 0;
+  color: #112e43;
+  font-size: 16px;
+}
+.commerce .fab .fab-drop {
+  background: #edf9f6;
+  color: #164c49;
+  cursor: pointer;
+  padding: clamp(26px, 5vw, 65px) 15px;
+  position: relative;
+  text-align: center;
+  border: 1.5px dashed #459887;
+  border-radius: 18px;
+}
+.commerce .fab-drop strong {
+  font-size: clamp(18px, 2vw, 23px);
+  margin: 5px auto;
+}
+.commerce .fab-drop input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.commerce .fab-drop:focus-within {
+  outline: 3px solid var(--sea);
+}
+.fab-preview {
+  background: radial-gradient(ellipse, #395462, #14283b);
+  color: white;
+  position: relative;
+  border-radius: 14px;
+  text-align: center;
+}
+.fab-preview canvas {
+  height: clamp(220px, 32vw, 340px);
+  width: 100%;
+  cursor: grab;
+  display: block;
+}
+.fab-preview span {
+  display: block;
+  padding-bottom: 12px;
+  font-size: 13px;
+  color: #dbefec;
+}
+.fab-row,
+.fab-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.fab-row b,
+.fab-row strong {
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.fab-row button {
+  color: var(--sea);
+  font-weight: 700;
+}
+.fab-total {
+  font-size: 22px;
+  border: 0;
+}
+.fab-date {
+  font-size: 14px;
+  background: #def6ee;
+  color: #11483e;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 8px 0 15px;
+}
+.fab-date strong {
+  display: block;
+  font-size: 18px;
+  margin-block: 3px;
+}
+.fab-colours,
+.fab-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.fab-colours button,
+.fab-parts button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  background: white;
+  padding: 10px 13px;
+  border-radius: 9px;
+  border: 1px solid #bdcfd7;
+}
+.fab-colours i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+}
+.fab [aria-pressed="true"] {
+  background: #e3f7ef;
+  border-color: var(--sea);
+  box-shadow: inset 0 0 0 1px var(--sea);
+}
+.fab form,
+.fab-fields {
+  margin-top: 18px;
+  display: grid;
+  gap: 14px;
+}
+.fab-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.commerce .fab .fab-check {
+  display: block;
+  font-weight: 500;
+}
+.fab-check input {
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--sea);
+}
+.commerce .fab-check a {
+  text-decoration: underline;
+  color: var(--sea);
+}
+.fab-admin .panel {
+  margin: 18px 0;
+}
+@media (max-width: 800px) {
+  .fab-grid {
+    grid-template-columns: 100%;
+  }
+  .commerce .fab-intro svg {
+    display: none;
+  }
+  .fab-intro {
+    margin: 14px 0;
+  }
+  .fab-admin .fab-fields {
+    grid-template-columns: 100%;
+  }
+  .fab-row {
+    flex-wrap: wrap;
+  }
+}
+.commerce .fab .fab-intro p:not(:first-child) {
+  color: #e0f1f7;
+  font-size: 17px;
+}
+.commerce .fab .fab-intro p:first-child {
+  color: #98f3da;
+}

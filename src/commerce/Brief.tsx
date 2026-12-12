@@ -57,6 +57,7 @@ export default function Brief(){
  }
  return <div className="page-wrap narrow">
    <PageIntro label={tr("PROJECT BRIEF")} title={tr("What are you building?")}><p>{tr("Start with the outcome. A few sentences are enough. No account or payment needed to explore.")}</p></PageIntro>
+   <Link className="studio-print" to="/services/3d-printing">{tr("3D printing")} · {tr("Calculate a price")} →</Link>
    <div className="panel stack-form">
      <label>{tr("Your idea")}<textarea dir="auto" rows={4} disabled={busy} maxLength={700} value={idea} onChange={e=>{setIdea(e.target.value);setMessage("");setIntent(null)}} placeholder={tr("I have a sketch for a wireless timer and need a working sample.")} /></label>
      {!intent && <><p className="micro">{tr("Leave out names, contact details and confidential information. Only “Suggest with AI” sends this text to Cloudflare Workers AI for service selection.")}</p>

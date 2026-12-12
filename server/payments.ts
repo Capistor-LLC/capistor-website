@@ -36,6 +36,9 @@ export async function beginPayment(
   const order = await getOrder(ctx, orderId);
   if (ctx.user.id !== order.client_id)
     throw new HttpError(403, "Only the client can start payment");
+  const printing=order.item_snapshot.print
+  if(printing && (provider!=="stripe"||order.currency!=="AED"||order.total_minor!==printing.quote.total||printing.until<=Date.now()))
+    throw new HttpError(409,"This print reservation requires an active AED card checkout. Refresh your printing quote if it expired.")
   readyForPayment(order, await agreementsReady(ctx, orderId));
   await hourlyPaymentReady(ctx,order);
   const scheduledCall = order.item_snapshot.slug === consultationSlug;
@@ -108,6 +111,10 @@ export async function beginPayment(
       if (existingSession.status === "expired") await expireAttempt(ctx.db, active.id, existingSession.id);
     }
   }
+  if(printing && printing.until<Date.now()+1860000){
+   const attempt=check(await ctx.db.from("payment_attempts").select("external_id").eq("order_id",orderId).eq("state","pending").eq("provider","stripe").maybeSingle())
+   if(!attempt?.external_id)throw new HttpError(409,"Please start a new print quote. The checkout window has closed.")
+  }
   const reservation = provider === "stripe"
     ? await ctx.db.rpc("reserve_stripe_checkout", {
       p_order: orderId, p_client: ctx.user.id, p_email: ctx.user.email,
@@ -161,7 +168,7 @@ export async function beginPayment(
       ? { aedMinor: attempt.presentment_minor as number, usdMinor: attempt.total_minor as number }
       : undefined;
     const callOptions = scheduledCall ? await callPaymentOptions(ctx.db, attempt.id) : null;
-    const expiresAt = callOptions?.expiresAt ?? Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
+    const expiresAt = printing ? Math.floor(printing.until / 1000) : callOptions?.expiresAt ?? Math.floor(Date.parse(attempt.created_at) / 1000) + 7200;
     if ((subtotal || callOptions) && expiresAt < Date.now() / 1000 + 1800)
       throw new HttpError(409, scheduledCall
         ? "The existing consultation checkout is awaiting reconciliation. Check your order again shortly or use Support."
@@ -172,9 +179,9 @@ export async function beginPayment(
       appOrigin(),
       attempt.id,
       await billingCustomer(ctx),
-      subtotal || callOptions || presentment ? {
+      subtotal || callOptions || presentment || printing ? {
         subtotal: subtotal ?? undefined,
-        expiresAt: subtotal || callOptions ? expiresAt : undefined,
+        expiresAt: subtotal || callOptions || printing ? expiresAt : undefined,
         presentment,
       } : undefined,
     );

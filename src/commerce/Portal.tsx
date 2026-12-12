@@ -9,7 +9,8 @@ import { OrderFeedback } from "./Feedback";
 import "./customer-feedback.css";
 import DownloadAll from "./DownloadAll";
 import {DeliveryChecks} from "./DeliveryChecks";
-import {useCopy,displayLocale} from "../i18n/locale";
+import {dubaiTime, durationText} from "./printModel";
+import {useLocale,useCopy,displayLocale} from "../i18n/locale";
 import { ProjectAlert, ProjectMeetings, Gallery } from "./ProjectTools";
 import { MediaPreview, ProjectProgress } from "./ProjectProgress";
 import "./project-progress.css";
@@ -97,6 +98,7 @@ export function Portal() {
           <p className="micro">{user?.email}</p>
         </div>
         <div className="actions">
+          <ButtonLink to="/brief">{tr("Start a project")}</ButtonLink>
           {isAdmin && (
             <ButtonLink to="/admin/commerce" secondary>
               {tr("Admin")}
@@ -166,6 +168,7 @@ export function OrderPage() {
   return <SelectedOrder key={id}/>;
 }
 function SelectedOrder() {
+  const ar = useLocale().lang === "ar";
   const [chosenVersion,chooseVersion]=useState("");
   const tr=useCopy();
   const { id } = useParams();
@@ -208,14 +211,15 @@ function SelectedOrder() {
   useEffect(() => {
     if (!data) return;
     const attempt = [...data.payments].reverse().find(payment => payment.provider === "stripe" && ["created", "creating", "pending"].includes(payment.state)) as (typeof data.payments[number] & { currency?: string; presentment_currency?: string | null }) | undefined;
-    if (attempt) setCheckoutCurrency(attempt.presentment_currency === "AED" || attempt.currency === "AED" ? "AED" : "USD");
+    if(data.order.currency==="AED") setCheckoutCurrency("USD");
+    else if (attempt) setCheckoutCurrency(attempt.presentment_currency === "AED" || attempt.currency === "AED" ? "AED" : "USD");
     else if (!canCheckoutInAed(data.order, promotion?.total_minor ?? data.order.total_minor)) setCheckoutCurrency("USD");
   }, [id, data, promotion]);
   const { business } = useCatalog();
   const { user } = useAuth();
   const [calendarNow,setCalendarNow] = useState(Date.now);
   const scheduledCall = data?.order.item_snapshot.slug===consultationSlug;
-  const watchingReservation = scheduledCall && data?.order.status==="awaiting_payment";
+  const watchingReservation = (scheduledCall || !!data?.order.item_snapshot.print) && data?.order.status==="awaiting_payment";
   useEffect(()=>{
     if (!watchingReservation) return;
     const timer=window.setInterval(()=>setCalendarNow(Date.now()),3000);
@@ -292,7 +296,10 @@ function SelectedOrder() {
   const aedCheckoutTotal = promotion?.total_minor ?? o.total_minor;
   const canOfferAed = canCheckoutInAed(o, aedCheckoutTotal);
   const checkoutTotal = checkoutCurrency === "AED" && canOfferAed ? usdMinorToAedMinor(aedCheckoutTotal) : aedCheckoutTotal;
-  const stripeCurrency: CheckoutCurrency = checkoutCurrency === "AED" && canOfferAed ? "AED" : "USD";
+  const stripeCurrency: CheckoutCurrency = o.currency==="AED" || (checkoutCurrency === "AED" && canOfferAed) ? "AED" : "USD";
+  const print=o.item_snapshot.print
+  const printDeadline = print && print.until - (stripeAttempt?.state === "pending" ? 0 : 1860000);
+  const printExpired = !!printDeadline && o.status === "awaiting_payment" && printDeadline <= calendarNow;
   const callCanPay = !scheduledCall || (data.callReservation &&
     ["selected","checkout"].includes(data.callReservation.state) && Date.parse(data.callReservation.expires_at)>calendarNow);
   const showReviewFollowUp = o.item_snapshot.slug === "hardware-idea-review" && o.item_snapshot.revision_limit > 0;
@@ -304,15 +311,16 @@ function SelectedOrder() {
   const deliveryFiles=[...data.files.filter(f=>f.uploaded_by!==o.client_id),...data.downloads]
     .filter(f=>f.status==="approved").sort((a,b)=>a.filename.localeCompare(b.filename));
   const labels=versionLabels(deliveryFiles);
-  const hasVersions=supportsVersions(o)||!!o.parent_project_id;
+  const hasVersions=!print && (supportsVersions(o)||!!o.parent_project_id);
   const base=labels.includes(chosenVersion)?chosenVersion:labels[0]||"";
   const shownFiles=hasVersions&&base?deliveryFiles.filter(f=>f.version_label===base):deliveryFiles;
   const reportVersion=new URLSearchParams(location.search).get("version");
   const processing = location.search.includes("payment=processing") && ["unpaid","pending"].includes(o.payment_status);
   const canLeaveFeedback = o.status === "completed" && o.payment_status === "paid" && user?.id === o.client_id;
   const isHourly=o.item_snapshot.hourly_policy_version==="1";
-  const defaultTab = released ? "files" : processing ? "payment" : isHourly ? "hours" : project ? "progress" : "history";
+  const defaultTab = print && !project ? "payment" : released ? "files" : processing ? "payment" : isHourly ? "hours" : project ? "progress" : "history";
   const tab = (selected==="parts"&&!data.hasParts)||(selected==="hours"&&!isHourly) ? defaultTab : selected === "feedback" && !canLeaveFeedback ? defaultTab
+    : print && !project && !["payment","history","support"].includes(selected) ? "payment"
     : !project && ["progress","meetings","manage"].includes(selected) ? "history"
     : selected || defaultTab;
   const latest = documents.filter(
@@ -356,6 +364,21 @@ function SelectedOrder() {
           </button>
         </div>
   );
+  const printReceipt = print && <section className="panel print-receipt">
+        <h2>{ar ? "تفاصيل الطباعة" : "Print details"}</h2>
+        {o.status === "awaiting_payment" && !processing && printDeadline && (
+          printExpired ? <p>{ar ? "انتهت مهلة الدفع. احصل على سعر وموعد جديدين." : "Checkout has closed. Get an updated price and collection time."}{" "}
+            </p>
+          : <p>{stripeAttempt?.state === "pending" ? (ar ? "أكمل الدفع قبل" : "Finish payment by") : (ar ? "ابدأ الدفع قبل" : "Start checkout by")} <b>{dubaiTime(printDeadline, ar)}</b> · {ar ? "بتوقيت دبي" : "Dubai time"}</p>
+        )}
+        <details open={!project}>
+          <summary>{ar ? "تفاصيل القطع والتكلفة" : "Parts and price breakdown"} · {durationText(print.quote.minutes,ar)}</summary>
+          {print.quote.lines.map((part,i)=><p key={i}>{ar ? "قطعة" : "Part"} {i+1} × {part.qty} · <bdi>{part.shape.mm.map(n=>n.toFixed(2)).join(" × ")} mm</bdi> · {part.layer} mm · {part.infill}% {ar ? "حشو" : "infill"} · {part.material} · {part.colours.map(c=>tr(c)).join(" / ")}</p>)}
+          <p>{ar ? "التجهيز" : "Setup"} · {money(print.quote.setup,"AED")} / {ar ? "الطباعة" : "Printing"} · {money(print.quote.printing,"AED")}</p>
+          {print.quote.supplies.map(r=><p key={r.key}><bdi>{r.key}</bdi> · ~{r.grams} g · {[r.packs ? r.packs+" × 1 kg" : "", r.stock ? r.stock+" g "+(ar ? "من المخزون" : "from stock") : ""].filter(Boolean).join(" + ")} · {money(r.cost,"AED")}</p>)}
+          <p>{ar ? "الاستلام في دبي فقط. ستجد تفاصيل موقع الاستلام في محادثة الطلب." : "Dubai pickup only. Check your order messages for the collection location."}</p>
+        </details>
+      </section>;
   const steps = [
     "Request",
     "Agreements",
@@ -392,9 +415,9 @@ function SelectedOrder() {
           <p className="eyebrow">
             {o.reference} {tr("· CREATED")} {date(o.created_at)}
           </p>
-          <h1>{tr(o.item_snapshot.title)}</h1>
+          <h1>{print ? tr("3D printing")+" · Bambu Lab A1" : tr(o.item_snapshot.title)}</h1>
           {project && o.status !== "completed" && (o.due_at || days > 0) && (
-            <p className="micro">{o.due_at ? tr("Project due ") + date(o.due_at) : deliveryWindow}</p>
+            <p className="micro">{print ? tr("Estimated Dubai pickup")+" · "+dubaiTime(print.quote.ready, ar) : o.due_at ? tr("Project due ") + date(o.due_at) : deliveryWindow}</p>
           )}
         </div>
         {!project && exportsMenu}
@@ -426,6 +449,7 @@ function SelectedOrder() {
         </section>
       )}
       {error && <Notice error>{tr(error)}</Notice>}
+      {project && printReceipt}
       {window.location.search.includes("payment=processing") &&
         o.payment_status !== "paid" && (
           <Notice>
@@ -439,7 +463,7 @@ function SelectedOrder() {
         <Notice>
           {tr("This order is cancelled. Contact Capistor if a payment still needs reconciliation.")}
         </Notice>
-      ) : privateRelease ? null : (
+      ) : privateRelease || print ? null : (
         <ol className="steps">
           {steps.map((s, i) => (
             <li key={s} className={i <= step ? "done" : ""}>
@@ -454,7 +478,7 @@ function SelectedOrder() {
             progress: "Progress", files: "Files", meetings: "Meetings", history: "History", scope: "Project scope",
             ...(data.hasParts?{parts:"Plan & parts"}:{}),
             ...(isHourly?{hours:"Engineering hours"}:{}),
-            agreements: "NDA & contract", payment: "Payment", support: "Support",
+            ...(!print ? {agreements: "NDA & contract"} : {}), payment: "Payment", support: "Support",
             ...(canLeaveFeedback ? {feedback:"Feedback"} : {}),
             ...(data.isAdmin ? {manage:"Manage order"} : {}),
           }).map(([key,label]) => <button key={key} aria-current={tab===key?"page":undefined}
@@ -463,7 +487,7 @@ function SelectedOrder() {
         </nav>}
         <div>
           {!project && <div className="tabs" role="tablist" aria-label={tr("Order sections")}>
-            {[...(isHourly?["hours"]:[]),...(privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]),
+            {[...(isHourly?["hours"]:[]),...(print ? ["payment","history","support"] : privateRelease ? ["files","history","payment","scope","support"] : ["payment", "history", "agreements", "files", "scope", "support"]),
               ...(canLeaveFeedback ? ["feedback"] : [])].map((t) => (
               <button
                 key={t}
@@ -483,11 +507,12 @@ function SelectedOrder() {
             {project && <div hidden={tab!=="progress"}>
               <ProjectProgress userId={user?.id} visible={tab==="progress"} key={o.id} data={data} plan={project} busy={busy} run={action} open={setTab}/>
             </div>}
+            {!project && tab==="payment" && printReceipt}
             {!project && tab==="payment" && processing && <div className="panel">
               <h2>{tr("Verifying your payment")}</h2>
               <p>{o.item_snapshot.kind==="digital" ? tr("Your files will appear here automatically once Stripe confirms payment.") : tr("We’re waiting for payment confirmation.")}</p>
             </div>}
-            {!project && tab === "payment" && !processing && <div className="panel"><h2>{o.payment_status === "paid" ? tr("Payment confirmed") : tr("Review and pay")}</h2><p>{o.payment_status === "paid" ? tr("Your payment is recorded. Your next steps and booking options are in this order workspace.") : tr("Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider.")}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? tr("View next steps") : tr("View payment options")}</a></div>}
+            {!project && !print && tab === "payment" && !processing && <div className="panel"><h2>{o.payment_status === "paid" ? tr("Payment confirmed") : tr("Review and pay")}</h2><p>{o.payment_status === "paid" ? tr("Your payment is recorded. Your next steps and booking options are in this order workspace.") : tr("Your order details are saved. Review the total and choose an available payment method below. Your payment is confirmed only after verification by the provider.")}</p><a className="button" href="#order-payment">{o.payment_status === "paid" ? tr("View next steps") : tr("View payment options")}</a></div>}
             {tab === "history" && (
               <>
                 <div className="panel">
@@ -757,8 +782,8 @@ function SelectedOrder() {
             <dl className="details-list">
               <dt>{tr("Status")}</dt>
               <dd>{tr(humanStatus(o.status))}</dd>
-              {!privateRelease && <><dt>{tr("Due")}</dt>
-              <dd>{o.due_at ? date(o.due_at) : tr("Confirmed at kickoff")}</dd></>}
+              {!privateRelease && <><dt>{tr(print ? "Estimated Dubai pickup" : "Due")}</dt>
+              <dd>{print?dubaiTime(print.quote.ready, ar):o.due_at ? date(o.due_at) : tr("Confirmed at kickoff")}</dd></>}
             </dl>
             {o.outcome && <p className="prose-text">{o.outcome}</p>}
             {o.invoice_pdf && (
@@ -790,13 +815,14 @@ function SelectedOrder() {
               openConversation={() => { setTab("history"); setShortcutTarget("order-follow-up-message"); }}
             />
           )}
-          {!processing && o.status === "awaiting_payment" &&
+          {printExpired && !processing && <Link className="button full" to="/services/3d-printing">{tr("Refresh your print quote")}</Link>}
+          {!processing && !printExpired && o.status === "awaiting_payment" &&
             ["unpaid", "pending"].includes(o.payment_status) &&
             user?.id === o.client_id && (
               <div className="panel">
                 <h2>{tr("Choose how to pay")}</h2>
                 <p className="micro">
-                  {tr(scheduledCall
+                  {tr(print ? "Pay in AED by card. Your collection time is an estimate." : scheduledCall
                     ? "Stripe confirms your reservation when it verifies payment. Use the same checkout to resume if you leave before paying."
                     : "Pay by card or bank transfer. Choosing bank transfer closes any unpaid Stripe checkout first. If a card payment is already processing, wait for confirmation before sending a transfer.")}
                 </p>
@@ -805,7 +831,7 @@ function SelectedOrder() {
                 {business.stripe_enabled && (!scheduledCall || callCanPay) && (
                   <>
                     <CheckoutCurrencySelector aedAvailable={canOfferAed} usdTotalMinor={aedCheckoutTotal} currency={stripeCurrency} setCurrency={setCheckoutCurrency} locked={!!lockedCheckoutCurrency} />
-                    <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} checkoutCurrency={stripeCurrency} />
+                    {!print && <PromotionField key={o.id} orderId={o.id} busy={busy} applied={promotion} onApplied={setPromotion} onDraftChange={setPromotionNeedsCheck} checkoutCurrency={stripeCurrency} />}
                     <button
                       className="button full"
                       disabled={busy || promotionNeedsCheck || !callCanPay || (checkoutCurrency === "AED" && !canOfferAed)}
@@ -820,7 +846,7 @@ function SelectedOrder() {
                     </p>
                   </>
                 )}
-                {!scheduledCall && business.bank_enabled &&
+                {!print && !scheduledCall && business.bank_enabled &&
                   o.item_snapshot.tax_mode !== "automatic" && (
                     <button
                       className="button secondary full"
@@ -830,7 +856,7 @@ function SelectedOrder() {
                       {tr("Bank transfer instructions")}
                     </button>
                   )}
-                {!scheduledCall && business.btc_enabled &&
+                {!print && !scheduledCall && business.btc_enabled &&
                   o.item_snapshot.tax_mode !== "automatic" && (
                     <button
                       className="button secondary full"
@@ -841,7 +867,7 @@ function SelectedOrder() {
                     </button>
                   )}
                 {!business.stripe_enabled &&
-                  (scheduledCall || (!business.bank_enabled && !business.btc_enabled)) && (
+                  (print || scheduledCall || (!business.bank_enabled && !business.btc_enabled)) && (
                     <Notice>
                       {tr("Payment options are being prepared. Please contact Capistor.")}
                     </Notice>
@@ -872,7 +898,7 @@ function SelectedOrder() {
             >
               {tr("Contact Capistor")} <Arrow />
             </a>
-            {!privateRelease && business.fiverr_enabled && (
+            {!print && !privateRelease && business.fiverr_enabled && (
               <p className="micro">
                 <a href={FIVERR_URL} target="_blank" rel="noreferrer">
                   {tr("Prefer Fiverr?")}
