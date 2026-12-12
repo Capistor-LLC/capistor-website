@@ -1,3 +1,4 @@
+import EventSupport from './EventSupport';
 import CallCalendar from "./CallCalendar";
 import { useCalendarLanguage } from "./calendarLanguage";
 import { consultationSlug, dubaiDay, type CalendarTime } from "./consultation";
@@ -133,6 +134,7 @@ function ClientTestimonials() {
   );
 }
 
+function EventLabel(){return useLocale().lang==="ar"?"دعم الفعاليات ↓":"Event support ↓"}
 export function Home() {
   const tr=useCopy();
   return (
@@ -148,7 +150,7 @@ export function Home() {
         <div className="hero-copy">
           <h1>{tr("Custom PCB design")} <em>{tr("and electronics prototypes")}</em></h1>
           <p className="hero-description">{tr("Work directly with Shoaib in Dubai, from a first sketch to a working board.")}</p>
-          <div className="actions"><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink><a className="text-link" href="#start-here">{tr("Compare services ↓")}</a></div>
+          <div className="actions"><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink><a className="text-link" href="#start-here">{tr("Compare services ↓")}</a><a className="text-link" href="#event-support"><EventLabel /></a></div>
           <details className="quick-finder"><summary>{tr("Help me choose a service")}</summary><ServiceFinder /></details>
         </div>
       </section>
@@ -162,6 +164,7 @@ export function Home() {
         <EngineeringTime />
         <div className="prototype-band"><div><h3>{tr("Need a complete working prototype?")}</h3><p>{tr("Plan the electronics, firmware, enclosure and testing together.")}</p></div><ButtonLink to={"/services/"+prototypeSlug}>{tr("Explore prototype development")}</ButtonLink></div>
       </section>
+      <EventSupport />
       <section className="section review-preview" aria-labelledby="review-preview-title">
         <div>
           <p className="eyebrow">{tr("NOT SURE WHAT TO BUILD FIRST?")}</p>
@@ -219,6 +222,7 @@ export function Services() {
         </p>
       </PageIntro>
       <ServiceComparison />
+      <EventSupport />
       <section className="two-col section">
         <div>
           <h2>{tr("Before the clock starts.")}</h2>

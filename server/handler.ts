@@ -12,9 +12,10 @@ import { prepareRelease, releaseCheckout } from "./private-release.js";
 import { deliveryGuide } from "./delivery-guide.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z, ZodError } from "zod";
+import {manageEvents, readReport} from "./event-ledger.js";
 import { authenticate, staffRole } from "./auth.js";
 import { database, check } from "./runtime.js";
-import { HttpError, id, text, csvCell } from "./policy.js";
+import { HttpError, id, text, csvCell, sha256 } from "./policy.js";
 import { checkpointRequest, publishCheckpoint, respondToCheckpoint, scheduleProjectMeeting, projectSummaries } from "./checkpoints.js";
 import { createOrder, detail, getOrder, event } from "./orders.js";
 import { beginPayment, stripeWebhook, btcWebhook } from "./payments.js";
@@ -176,6 +177,17 @@ export default async function handler(
       if(answer.capped||(companionBody as {reason_code?:string})?.reason_code==="end")res.setHeader("X-Capistor-Review","1");
       return send(200,answer);
     }
+    if(action==="event-report"){
+      const input=await readBody(req);
+      if(input.length>512) throw new HttpError(400,"Invalid link");
+      let report:unknown;
+      try{report=JSON.parse(input.toString())}catch{throw new HttpError(400,"Invalid link")}
+      const db=database();
+      const requester=req.headers["cf-connecting-ip"]?.toString() || req.socket.remoteAddress || "unknown";
+      const allowed=check(await db.rpc("consume_api_limit",{p_key:"event:"+sha256(requester),p_limit:90,p_seconds:60}));
+      if(!allowed) throw new HttpError(429,"Too many requests. Please wait a minute.");
+      return send(200,await readReport(report,db.storage));
+    }
     const ctx = await authenticate(req.headers.authorization);
     const queryId = () => id.parse(url.searchParams.get("id"));
     const raw = req.method === "POST" ? await readBody(req) : null;
@@ -189,6 +201,7 @@ export default async function handler(
     }
     let result: unknown;
     switch (action) {
+      case "event-ledger": result=await manageEvents(ctx,body);break;
       case "hourly-review": result=await resolvePeriod(ctx,body);break;
       case "hourly": result=await hourlyView(ctx,body);break;
       case "hourly-estimate": result=await hourlyEstimate(ctx,body);break;

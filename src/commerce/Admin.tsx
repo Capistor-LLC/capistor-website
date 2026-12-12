@@ -1,3 +1,4 @@
+import EventAccounts from './EventAccounts';
 import StaffCalendar from "./StaffCalendar";
 import SiteAnalytics from "./SiteAnalytics";
 import { StaffCoupons } from "./Coupons";
@@ -155,6 +156,7 @@ export default function CommerceAdmin() {
                 "products",
                 "customers",
                 "calendar",
+                "event accounts",
                 "staff access",
                 "notifications",
                 "promotion codes",
@@ -359,6 +361,7 @@ export default function CommerceAdmin() {
         </div>
       )}
       {tab === "customers" && <CustomersPanel />}
+      {tab === "event accounts" && <EventAccounts />}
       {tab === "calendar" && <StaffCalendar role={data.role} />}
       {tab === "staff access" && <StaffPanel />}
       {tab === "company & payments" && (

@@ -1,4 +1,5 @@
 {
+  "event accounts": "حسابات الفعاليات",
   "Set the hourly estimate and authorized budget in Engineering hours. Each block requires the client’s explicit authorization.": "حدّد تقدير الوقت والميزانية المعتمدة ضمن ساعات العمل الهندسي. تتطلّب كل مجموعة ساعات موافقة صريحة من العميل.",
   "Private deliveries awaiting a claim": "مشاريع خاصة بانتظار ربطها بالعميل",
   "Sign in with the account you want to use for this order and its files.": "سجّل الدخول بالحساب الذي تريد استخدامه للوصول إلى هذا الطلب وملفاته.",

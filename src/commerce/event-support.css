@@ -1,0 +1,60 @@
+.commerce .event-support {
+  max-width: 1200px;
+  width: 91%;
+  margin: 2rem auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  background: linear-gradient(110deg, #11243d, #0c2e3a);
+  border-radius: 20px;
+  padding: clamp(22px, 4vw, 60px);
+  color: #fff;
+  scroll-margin-top: 110px;
+}
+.commerce .event-support :is(h2, h3) {
+  color: white;
+  line-height: 1.16;
+  margin: 0.7rem 0;
+}
+.commerce .event-support h2 {
+  font-size: clamp(28px, 3.1vw, 46px);
+}
+.commerce .event-support h3 {
+  font-size: clamp(20px, 1.75vw, 26px);
+}
+.commerce .event-support p {
+  color: #d4e3ed;
+  font-size: 1rem;
+  line-height: 1.7;
+  margin: 12px 0;
+}
+.commerce .event-support .event-kicker {
+  font-weight: 700;
+  font-size: 0.79rem;
+  color: #92e7d8;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.commerce .event-support svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 1.4rem;
+}
+.commerce .event-support .button {
+  margin-top: 12px;
+  background: #a5f2df;
+  color: #102d38;
+}
+@media (max-width: 780px) {
+  .commerce .event-support {
+    grid-template-columns: 1fr;
+  }
+}
+.commerce .event-support a.button {
+  color: #102d38 !important;
+  border-color: transparent;
+}
+.commerce .event-support a.button:hover {
+  background: #d2fff3;
+}
