@@ -41,14 +41,18 @@ export default function PrintView({
     renderer.localClippingEnabled = true;
     const mats = colours.map((c, i) => {
       const z = size.z / colours.length;
+      // Clip only internal transitions. Clipping flush with the outside
+      // faces makes planar tops and bottoms disappear at some view angles.
+      const clippingPlanes: T.Plane[] = [];
+      if (i > 0)
+        clippingPlanes.push(new T.Plane(new T.Vector3(0, 0, 1), size.z / 2 - z * i));
+      if (i + 1 < colours.length)
+        clippingPlanes.push(new T.Plane(new T.Vector3(0, 0, -1), z * (i + 1) - size.z / 2));
       const m = new T.MeshStandardMaterial({
         color: palette[c],
         roughness: 0.65,
         side: T.DoubleSide,
-        clippingPlanes: [
-          new T.Plane(new T.Vector3(0, 0, 1), size.z / 2 - z * i),
-          new T.Plane(new T.Vector3(0, 0, -1), z * (i + 1) - size.z / 2),
-        ],
+        clippingPlanes,
       });
       scene.add(new T.Mesh(geometry, m));
       return m;
