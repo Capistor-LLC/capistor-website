@@ -172,3 +172,24 @@ it("pins the public snapshot, rejects edits, limits staff, prevents overwrites a
   await manageEvents(ctx, { action: "revoke", id, version: 4 });
   await expect(report()).rejects.toThrow();
 });
+it("separates sourcing time, charges and travel and respects missing rates", () => {
+  const source = row("Sourcing", "12:00", "15:30");
+  expect(suggest(source, profile)).toBe(0);
+  expect(suggest(source, { ...profile, sourcing: 12000 })).toBe(42000);
+  expect(issues([source, row("Travel", "11:30", "12:01")])).toMatch(/overlap/);
+  const records = [
+    row("Travel", "10:00", "10:45"),
+    row("On site", "10:45", "12:00", 35000),
+    { ...source, amount: 42000, state: "Proposed" as const },
+  ];
+  expect(totals(records)).toMatchObject({
+    time: 330,
+    travel: 45,
+    site: 75,
+    sourcing: 210,
+    approvedMinutes: 75,
+    proposedMinutes: 210,
+    balance: 35000,
+    proposed: 42000,
+  });
+});

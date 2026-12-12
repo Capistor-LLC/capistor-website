@@ -16,6 +16,9 @@ import {
   kinds,
   todayDubai,
   suggest,
+  duration,
+  hours,
+  timed,
   moneyAED,
 } from "./eventLedger";
 import "./events.css";
@@ -54,6 +57,7 @@ function ProfileForm({ p, save }: { p: Profile; save: (p: Profile) => void }) {
           first: fils(f, "first"),
           extra: fils(f, "extra"),
           remote: fils(f, "remote"),
+          sourcing: fils(f, "sourcing"),
         });
       }}
     >
@@ -86,15 +90,23 @@ function ProfileForm({ p, save }: { p: Profile; save: (p: Profile) => void }) {
         Internal notes
         <textarea name="notes" defaultValue={p.notes} />
       </label>
-      {(["first", "extra", "remote"] as const).map((k, i) => (
+      {(["first", "extra", "remote", "sourcing"] as const).map((k, i) => (
         <label key={k}>
-          {["First hour per visit", "Additional hour", "Remote hour"][i]} · AED
+          {
+            [
+              "First hour per visit",
+              "Additional hour",
+              "Remote hour",
+              "Parts sourcing per hour",
+            ][i]
+          }{" "}
+          · AED
           <input
             type="number"
             name={k}
             step=".01"
             min="0"
-            defaultValue={p[k] / 100}
+            defaultValue={(p[k] ?? 0) / 100}
           />
         </label>
       ))}
@@ -115,6 +127,8 @@ function Editor({
 }) {
   const [e, set] = useState(row);
   const rate = suggest(e, p);
+  const [applied, mark] = useState<number | null>(null);
+  const stale = applied !== null && applied !== rate;
   function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -182,6 +196,7 @@ function Editor({
           min="0"
           name="amount"
           step=".01"
+          onChange={() => mark(null)}
           defaultValue={e.amount / 100}
         />
       </label>
@@ -198,6 +213,22 @@ function Editor({
           <option>Approved</option>
         </select>
       </label>
+      {timed.includes(e.kind) && duration(e) > 0 && (
+        <p className="ev-wide" role="status">
+          {hours(duration(e))} of {e.kind.toLowerCase()} time.{" "}
+          {e.kind === "Travel"
+            ? "Record fares separately from labour."
+            : rate === 0
+              ? "No suggested rate. Use Record only until a fee is agreed."
+              : "Applying a rate creates a proposal for review."}
+        </p>
+      )}
+      {stale && (
+        <p className="ev-wide" role="alert">
+          The time or activity changed. Reapply the rate or correct the amount
+          before saving.
+        </p>
+      )}
       {rate > 0 && (
         <button
           type="button"
@@ -206,17 +237,23 @@ function Editor({
               "amount",
             ) as HTMLInputElement;
             input.value = (rate / 100).toFixed(2);
+            mark(rate);
             set({ ...e, state: "Proposed" });
           }}
         >
-          Apply {moneyAED(rate)} · first hour in full on site, then per minute
+          Apply {moneyAED(rate)} ·{" "}
+          {e.kind === "On site"
+            ? "first hour in full, then per minute"
+            : "prorated by minute"}
         </button>
       )}
       <label className="ev-wide">
         <input name="visible" type="checkbox" defaultChecked={e.visible} />{" "}
         Include in client preview and invoice
       </label>
-      <button className="ev-primary">Save entry</button>
+      <button disabled={stale} className="ev-primary">
+        Save entry
+      </button>
       <button type="button" onClick={cancel}>
         Cancel
       </button>
@@ -355,6 +392,28 @@ export default function EventAccounts() {
         </div>
         {busy && <p role="status">Working…</p>}
         {error && <p role="alert">{error}</p>}
+        {!newClient && !record && (
+          <div className="ev-help">
+            <h3>Choose a project to get started</h3>
+            <p>
+              <b>History</b> tracks call-outs, hours, parts sourcing and
+              payments. Set agreed rates in <b>Account</b>.
+            </p>
+            <p>
+              <b>Invoices</b> shows a printable draft. <b>Client preview</b>{" "}
+              lets you check exactly which entries and files you’re about to
+              share.
+            </p>
+            {accounts.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => void run(() => update("open", { id: a.id }))}
+              >
+                {a.name} →
+              </button>
+            ))}
+          </div>
+        )}
         {newClient && (
           <ProfileForm
             p={empty}
@@ -427,9 +486,9 @@ export default function EventAccounts() {
                     + Log activity or transaction
                   </button>
                   <p>
-                    Log each call-out once and split the time into separate
-                    work, travel and standby intervals. Calls and requests do
-                    not add hours.
+                    Record each call-out once. Split site work, travel, sourcing
+                    and standby into separate intervals. Record-only entries add
+                    time without adding a fee.
                   </p>
                   <Timeline
                     data={{

@@ -58,6 +58,10 @@ export function Timeline({
           "For approval": moneyAED(t.proposed),
           ...(edit
             ? {
+                "Parts sourcing": hours(t.sourcing),
+                Travel: hours(t.travel),
+                "Time proposed": hours(t.proposedMinutes),
+                "Time approved": hours(t.approvedMinutes),
                 Expenses: moneyAED(t.cost),
                 "Net after costs": moneyAED(t.received - t.cost),
               }

@@ -6,6 +6,7 @@ export const kinds = [
   "Call-out",
   "On site",
   "Remote",
+  "Sourcing",
   "Travel",
   "Standby",
   "Expense",
@@ -17,7 +18,13 @@ export const kinds = [
   "Revision",
 ] as const;
 export type Kind = (typeof kinds)[number];
-export const timed: Kind[] = ["On site", "Remote", "Travel", "Standby"];
+export const timed: Kind[] = [
+  "On site",
+  "Remote",
+  "Sourcing",
+  "Travel",
+  "Standby",
+];
 export type Entry = {
   id: string;
   date: string;
@@ -40,6 +47,7 @@ export type Profile = {
   first: number;
   extra: number;
   remote: number;
+  sourcing?: number;
 };
 export type Attachment = {
   key: string;
@@ -86,6 +94,7 @@ export function suggest(e: Entry, p: Profile) {
   if (n <= 0) return 0;
   if (e.kind === "On site")
     return p.first + Math.round((Math.max(n - 60, 0) * p.extra) / 60);
+  if (e.kind === "Sourcing") return Math.round((n * (p.sourcing ?? 0)) / 60);
   if (e.kind === "Remote") return Math.round((n * p.remote) / 60);
   return 0;
 }
@@ -117,6 +126,10 @@ export function issues(rows: Entry[]) {
 export function totals(rows: Entry[]) {
   let time = 0,
     site = 0,
+    sourcing = 0,
+    travel = 0,
+    approvedMinutes = 0,
+    proposedMinutes = 0,
     cost = 0,
     approved = 0,
     proposed = 0,
@@ -126,6 +139,12 @@ export function totals(rows: Entry[]) {
   for (const e of rows) {
     if (timed.includes(e.kind)) time += duration(e);
     if (e.kind === "On site") site += duration(e);
+    if (e.kind === "Sourcing") sourcing += duration(e);
+    if (e.kind === "Travel") travel += duration(e);
+    if (timed.includes(e.kind) && e.amount > 0) {
+      if (e.state === "Approved") approvedMinutes += duration(e);
+      if (e.state === "Proposed") proposedMinutes += duration(e);
+    }
     if (e.kind === "Call") calls++;
     if (e.kind === "Call-out") visits++;
     cost += e.cost;
@@ -138,6 +157,10 @@ export function totals(rows: Entry[]) {
   return {
     time,
     site,
+    sourcing,
+    travel,
+    approvedMinutes,
+    proposedMinutes,
     cost,
     approved,
     proposed,

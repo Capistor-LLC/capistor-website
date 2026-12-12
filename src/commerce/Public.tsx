@@ -12,7 +12,7 @@ import { prototypeSlug } from "./prototype";
 import { Availability, BriefInput } from "./Brief";
 import {clearBrief} from "./draft";
 import { CaseLinks } from "./CaseStudies";
-import ServiceFinder from "./ServiceFinder";
+import Landing from "./Landing";
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Seo from "../components/ui/Seo";
@@ -23,31 +23,12 @@ import { FIVERR_URL } from "./catalog";
 import { api, trackJourney } from "./api";
 import { Arrow, ButtonLink, Notice, PageIntro } from "./Shell";
 
-function EngineeringTime(){
-  const {items}=useCatalog();
-  const tr=useCopy();
-  const options=["hourly-engineering",consultationSlug].map(slug=>items.find(i=>i.slug===slug&&i.published));
-  if(!options.some(Boolean))return null;
-  return <div className="time-options">{options.map((item,index)=>item&&<article key={item.slug}>
-    <div className="time-title">
-      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        {index===0?<><circle cx="16" cy="18" r="11"/><path d="M16 7V3m-4 0h8m4 7 3-3M16 11v7l5 3"/></>:<><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M3 13h26M10 3v6m12-6v6m-11 12 3 3 7-7"/></>}
-      </svg>
-      <h3>{tr(item.title)}</h3>
-    </div>
-    <p>{index===0?tr("Need a board change or help debugging? Get an estimate, set a time limit and follow the work in your project."):tr("Talk through a design decision with Shoaib. Pick a free slot and send your question before the call.")}</p>
-    <div className="time-action"><strong>{money(item.price_minor,item.currency)}{index===0?tr(" / hour"):tr(" · 60 minutes")}</strong>
-      <ButtonLink to={"/services/"+item.slug+(index===1?"#call-calendar":"")}>{index===0?tr("Get an hourly estimate"):tr("Choose a date")}</ButtonLink>
-    </div>
-  </article>)}</div>;
-}
-
-function ServiceComparison({featured=false}:{featured?:boolean}) {
+function ServiceComparison() {
   const tr=useCopy();
   const { items, available } = useCatalog();
   return (
     <div className="service-comparison">
-      {items.filter((item) => item.kind === "service" && (!featured || ["custom-pcb-design","hardware-idea-review","pcb-pre-order-review"].includes(item.slug))).map((item) => (
+      {items.filter((item) => item.kind === "service").map((item) => (
         <article className="service-plan" key={item.slug}>
           <header>
             <p className="eyebrow">{tr(item.category.replace(/^\d+ \/ /, ""))}</p>
@@ -70,13 +51,6 @@ function ServiceComparison({featured=false}:{featured?:boolean}) {
     </div>
   );
 }
-
-const projectStages = [
-  { title: "Scope the idea", text: "Share a short brief. We agree on the deliverables, price and timeline before you pay." },
-  { title: "Design the hardware", text: "We design the PCB or enclosure and coordinate with suppliers when included in your scope. Review drawings and updates in your order." },
-  { title: "Build and test a prototype", text: "For projects that include prototyping, we check the sample against the agreed test plan and document what needs changing." },
-  { title: "Prepare for manufacture", text: "We hand over the agreed files and assembly notes, and can coordinate production when it’s part of your quote." },
-];
 
 const clientReviews: {
   project: string;
@@ -115,11 +89,6 @@ function ClientTestimonials() {
       <div className="client-review-grid" ref={reviews}>
         {clientReviews.map((review) => (
           <article className="client-review" key={review.project}>
-            <div className="client-review-media">
-              {review.image ? <img src={review.image} alt={tr("Basketball shot timer board render")} loading="lazy" /> : (
-                <span>{tr("Project image not shared publicly")}</span>
-              )}
-            </div>
             <div>
               <h3>{tr(review.project)}</h3>
               {review.quote ? <blockquote>“{tr(review.quote)}”</blockquote> : <p className="client-review-summary">{tr("Review summary")}</p>}
@@ -134,9 +103,9 @@ function ClientTestimonials() {
   );
 }
 
-function EventLabel(){return useLocale().lang==="ar"?"دعم الفعاليات ↓":"Event support ↓"}
 export function Home() {
   const tr=useCopy();
+  const ar=useLocale().lang==="ar";
   return (
     <>
       <Seo
@@ -145,66 +114,18 @@ export function Home() {
         description={tr("Make your next hardware decision with confidence. PCB design, engineering consultations and clear, scoped reviews from Capistor in Dubai.")}
         image="/redesign/race-timing-board-angle.webp"
       />
-      <section className="hero hero-full-bleed">
-        <img className="hero-backdrop" src="/redesign/race-timing-board-angle.webp" alt="" {...{fetchpriority:"high"}} />
-        <div className="hero-copy">
-          <h1>{tr("Custom PCB design")} <em>{tr("and electronics prototypes")}</em></h1>
-          <p className="hero-description">{tr("Work directly with Shoaib in Dubai, from a first sketch to a working board.")}</p>
-          <div className="actions"><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink><a className="text-link" href="#start-here">{tr("Compare services ↓")}</a><a className="text-link" href="#event-support"><EventLabel /></a></div>
-          <details className="quick-finder"><summary>{tr("Help me choose a service")}</summary><ServiceFinder /></details>
-        </div>
-      </section>
-      <section className="proof-band" aria-label={tr("Engineer and client review")}>
-        <Link to="/cv"><img src="/cv_assets/my_picture.png" alt="" width="60" height="60" /><span><strong>{tr("Shoaib Mustafa")}</strong><br/>{tr("Hardware engineer · Dubai")}</span></Link>
-        <div><blockquote>“{tr(clientReviews[0].quote??"")}”</blockquote><a href="#testimonials">{tr("US client · 5/5 · See more reviews")}</a></div>
-      </section>
-      <section className="section" id="start-here">
-        <div className="section-heading"><h2>{tr("Compare services")}</h2><Link className="text-link" to="/services">{tr("All engineering services →")}</Link></div>
-        <ServiceComparison featured />
-        <EngineeringTime />
-        <div className="prototype-band"><div><h3>{tr("Need a complete working prototype?")}</h3><p>{tr("Plan the electronics, firmware, enclosure and testing together.")}</p></div><ButtonLink to={"/services/"+prototypeSlug}>{tr("Explore prototype development")}</ButtonLink></div>
-      </section>
-      <EventSupport />
-      <section className="section review-preview" aria-labelledby="review-preview-title">
-        <div>
-          <p className="eyebrow">{tr("NOT SURE WHAT TO BUILD FIRST?")}</p>
-          <h2 id="review-preview-title">{tr("Start with a structured hardware conversation.")}</h2>
-          <p>{tr("See how a 45-minute idea review moves from a short brief to a written next-step plan, with time to prepare before you book.")}</p>
-        </div>
-        <ButtonLink to="/services/hardware-idea-review#order-walkthrough">{tr("Preview the review journey")} <Arrow /></ButtonLink>
-      </section>
-      <section className="section project-story" aria-labelledby="project-story-title">
-        <div className="section-heading"><h2 id="project-story-title">{tr("How a hardware project unfolds")}</h2></div>
-        <ol className="project-story-grid">
-          {projectStages.map((stage, index) => (
-            <li key={stage.title}>
-              <img src={`/redesign/workflow-${index + 1}.webp`} alt="" width={520} height={693} loading="lazy" />
-              <h3>{tr(stage.title)}</h3>
-              <p>{tr(stage.text)}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section className="guarantee-strip">
-        <div>
-          <p className="eyebrow">{tr("ENGINEERING INTEGRITY GUARANTEE")}</p>
-          <h2>{tr("We take responsibility for the work.")}</h2>
-        </div>
-        <p>
-          {tr("A verified engineering flaw introduced by Capistor is corrected, remade or replaced without charge. If it cannot be corrected, the affected design fee is refunded in full. Physical PCBs supplied by Capistor pass the quality-control steps recorded for the order before dispatch.")}
-        </p>
-        <Link className="text-link" to="/legal/refunds">{tr("Read the guarantee")} <Arrow /></Link>
-      </section>
-      <ClientTestimonials />
-      <section className="section">
-        <div className="section-heading">
-          <div>
-            <h2>{tr("Ready to discuss your design?")}</h2><ButtonLink to="/brief">{tr("Describe my project")}</ButtonLink>
-            <p>{tr("Our guides help you write a useful brief, prepare PCB files for review and know what to expect before fabrication.")}</p>
-          </div>
-          <Link className="text-link" to="/journal">{tr("Read the project guides")} <Arrow /></Link>
-        </div>
-      </section>
+      <div className="studio">
+        <Landing />
+        <ClientTestimonials />
+        <section className="studio-close">
+          <div><h2>{ar?"ابدأ بوصف بسيط لمشروعك":"Start with a rough brief."}</h2>
+          <p>{ar?"اشرح ما تريده وما لديك بالفعل. نتفق على النطاق والسعر والمواعيد قبل الدفع.":"Tell us what you want to build and what you have so far. We agree on scope, price and timing before you pay."}</p>
+          <Link className="studio-primary" to="/brief">{tr("Describe my project")}</Link></div>
+          <div><Link to="/journal">{tr("Read the project guides")} {ar?"←":"→"}</Link>
+          <Link to="/legal/refunds">{tr("Read the guarantee")} {ar?"←":"→"}</Link>
+          <Link to="/portal">{tr("Client portal")} {ar?"←":"→"}</Link></div>
+        </section>
+      </div>
     </>
   );
 }

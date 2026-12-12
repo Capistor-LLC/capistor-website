@@ -11,6 +11,7 @@ const paths = {
     label: "I have a design or product",
     question: "What would help you move forward?",
     options: [
+      ["Debug or revise my board", "hourly-engineering"],
       ["Check my PCB before fabrication", "pcb-pre-order-review"],
       ["Prepare files for manufacturing", "pcb-manufacturing-handoff"],
       ["Design an enclosure for my board", "prototype-enclosure-design"],
@@ -69,6 +70,7 @@ export default function ServiceFinder() {
       <div className="finder-navigation">
         {path && <button type="button" onClick={() => move(slug ? path : null)}>{tr("Back")}</button>}
         {slug && <button type="button" onClick={() => move(null)}>{tr("Start over")}</button>}
+        <a href="#event-support">{tr("On-site event support")}</a>
         <Link to="/services">{tr("Compare all services →")}</Link>
       </div>
     </section>

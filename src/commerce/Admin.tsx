@@ -1,3 +1,4 @@
+import {Workspace} from './Workspace';
 import EventAccounts from './EventAccounts';
 import StaffCalendar from "./StaffCalendar";
 import SiteAnalytics from "./SiteAnalytics";
@@ -10,7 +11,7 @@ import {useAuth} from "../lib/useAuth";
 import { Today } from "./Today";
 import { ProjectAlert } from "./ProjectTools";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import type {
   Business,
@@ -69,7 +70,12 @@ export default function CommerceAdmin() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("today");
+  const [params,change]=useSearchParams()
+  function setTab(key:string){
+    const next=new URLSearchParams(params)
+    next.set('section',key)
+    change(next)
+  }
   const [search,setSearch]=useState("");
   const [orderFilter,setOrderFilter]=useState("all");
   const [page,setPage]=useState(0);
@@ -79,7 +85,7 @@ export default function CommerceAdmin() {
   const load = useCallback(async () => {
     const loaded = await api<AdminData>("admin");
     setData(loaded);
-    if (loaded.role === "editor") setTab("products");
+
 
   }, []);
   useEffect(() => {
@@ -165,17 +171,11 @@ export default function CommerceAdmin() {
                 "company & payments",
                 "legal templates",
               ];
+  const tabs=data.role==="editor"?allowedTabs:["today",...allowedTabs]
+  const requested=params.get("section")||""
+  const tab=tabs.includes(requested)?requested:tabs[0]
   return (
-    <div className="page-wrap">
-      <Helmet>
-        <title>{tr("Business workspace — Capistor")}</title>
-      </Helmet>
-      <header className="portal-heading">
-        <div>
-          <p className="eyebrow">{tr("CAPISTOR ADMIN · TWO-FACTOR PROTECTED")}</p>
-          <h1>{tr("Your business workspace.")}</h1>
-        </div>
-        <div className="actions">
+    <Workspace tab={tab} tabs={tabs} select={setTab} toolsMenu={["admin","owner","editor"].includes(data.role)&&<>
           <button
             className="small-button"
             disabled={busy}
@@ -206,22 +206,9 @@ export default function CommerceAdmin() {
               {tr("Manage blog posts ↗")}
             </Link>
           )}
-        </div>
-      </header>
-      <div className="tabs" role="tablist" aria-label={tr("Business sections")}>
-        {(data.role==="editor" ? allowedTabs : ["today",...allowedTabs]).map(
-          (t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-            >
-              {tr(t)}
-            </button>
-          ),
-        )}
-      </div>
+
+      </>}>
+      <Helmet><title>{tr("Business workspace — Capistor")}</title></Helmet>
       {error && <Notice error>{tr(error)}</Notice>}
       {notice && <Notice>{tr(notice)}</Notice>}
       {tab==="today" && data.role!=="editor" && <Today orders={data.orders} user={user?.id} mail={allowedTabs.includes("notifications")} reload={load} show={setTab} />}
@@ -475,7 +462,7 @@ export default function CommerceAdmin() {
           })}
         </div>
       )}
-    </div>
+    </Workspace>
   );
 }
 function ItemEditor({

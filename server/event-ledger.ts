@@ -34,6 +34,7 @@ const profile = z
     first: amount,
     extra: amount,
     remote: amount,
+    sourcing: amount.optional(),
   })
   .strict();
 const ledger = z
