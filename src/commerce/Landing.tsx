@@ -383,6 +383,24 @@ export default function Landing() {
           </Link>
         </div>
       </section>
+      <section
+        className="studio-teams"
+        id="teams"
+        aria-labelledby="teams-title"
+      >
+        <h2 id="teams-title">
+          {t("Teams we’ve worked with", "فرق عملنا معها")}
+        </h2>
+        <div className="studio-names" lang="en" dir="ltr">
+          <b>ELUDICE</b>
+          <span>Jaeger-LeCoultre</span>
+        </div>
+        <p>
+          {t("Venues we’ve worked at", "أماكن عملنا فيها")}
+          <span aria-hidden="true"> · </span>
+          <strong>{t("Dubai Mall", "دبي مول")}</strong>
+        </p>
+      </section>
     </>
   );
 }

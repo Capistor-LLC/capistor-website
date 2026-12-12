@@ -551,3 +551,55 @@
     top: 8px;
   }
 }
+.commerce .studio .studio-teams {
+  margin: 0 var(--gutter) clamp(38px, 4vw, 70px);
+  padding: clamp(32px, 4vw, 52px) 0;
+  text-align: center;
+  border-block: 1px solid #ccdae5;
+  background: radial-gradient(ellipse at center, #def1f0, transparent 72%);
+  scroll-margin-top: 88px;
+}
+.commerce .studio-teams h2 {
+  font-size: 16px;
+  color: #285959;
+  letter-spacing: normal;
+}
+.studio-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  margin: 32px auto;
+  max-width: 1120px;
+  line-height: 1.25;
+  color: #162b41;
+}
+.studio-names b {
+  font:
+    700 clamp(24px, 3vw, 40px)/1.25 system-ui,
+    sans-serif;
+  letter-spacing: 0.16em;
+}
+.studio-names span {
+  font:
+    clamp(28px, 3.3vw, 44px)/1.25 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  border-inline-start: 1px solid #b8d2d6;
+}
+.commerce .studio-teams p {
+  color: #41586a;
+  font-size: 15px;
+}
+.commerce .studio-teams strong {
+  color: #162b41;
+}
+@media (max-width: 680px) {
+  .studio-names {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    margin: 24px auto;
+  }
+  .studio-names span {
+    border: 0;
+  }
+}
