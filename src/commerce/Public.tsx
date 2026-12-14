@@ -153,7 +153,7 @@ export function Services() {
           {tr("Start with a consultation, get your design reviewed, or commission a custom board. Every service has clear inclusions and limits.")}
         </p>
       </PageIntro>
-      <Link to="/services/3d-printing" className="studio-print"><span><strong>{tr("3D printing")} · Bambu Lab A1</strong>{tr("Upload your design for a price and pickup estimate in Dubai.")}</span><b>{tr("Calculate a price")} →</b></Link>
+      <Link to="/services/3d-printing" className="studio-print"><span><strong>{tr("3D printing")} · Prusa MK3S · {tr("Gold PETG")}</strong>{tr("Upload your design for a price and pickup estimate in Dubai.")}</span><b>{tr("Calculate a price")} →</b></Link>
       <ServiceComparison />
       <EventSupport />
       <section className="two-col section">

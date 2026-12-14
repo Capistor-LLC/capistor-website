@@ -97,7 +97,7 @@ if (!existing.length)
       .from("shop_items")
       .insert({
         ...fixed,
-        title: "3D printing · Bambu Lab A1",
+        title: "3D printing · Prusa MK3S",
         category: "3D printing",
         summary: "Custom parts for Dubai pickup.",
         scope: "FDM printing to the configuration recorded with this order.",

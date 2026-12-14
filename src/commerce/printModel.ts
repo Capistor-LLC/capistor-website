@@ -1,22 +1,15 @@
 export const printSlug = "3d-printing";
-export const palette = {
-  Black: "#303740",
-  White: "#f5f6f5",
-  Grey: "#98a3ac",
-  Blue: "#2971d5",
-  Red: "#d74b41",
-  Green: "#129572",
-  Yellow: "#f1bc31",
-  Orange: "#f07135",
-} as const;
+export const printer = "Prusa MK3S";
+export const buildSize = [250, 210, 210] as const;
+export const palette = { Gold: "#dfa936" } as const;
 export type Colour = keyof typeof palette;
-export type Material = "PLA" | "PETG";
+export type Material = "PETG";
 export type Geometry = {
   mm: number[];
   volume: number;
   surface: number;
   support: number;
-  sections: number[];
+  capArea: number;
 };
 export type Selection = {
   material: Material;
@@ -30,7 +23,7 @@ export type Stock = Record<string, number>;
 export type Calendar = { blocked: string[]; busyUntil: number; stock: Stock };
 export const maxTriangles = 100000;
 export const limits = { parts: 8, copies: 50 };
-export const rates = { PLA: 100, PETG: 120 };
+export const goldPackAED = 95;
 export const labels = (q: Selection) =>
   q.material + " · " + q.colours.join(" / ");
 export function durationText(minutes: number, ar = false) {
@@ -136,84 +129,59 @@ export function measure(bytes: Uint8Array): Geometry {
     volume < 0 ? positive - pArea * min[2] : negative - nArea * min[2];
   volume = Math.abs(volume);
   if (
-    mm.some((d) => d < 0.4 || d > 250.001) ||
+    mm.some((d, i) => d < 0.4 || d > buildSize[i] + 0.001) ||
     volume < 5 ||
     volume > mm[0] * mm[1] * mm[2] + 0.01
   )
     throw Error("size");
-  // Integrate the signed projected area up to each possible colour boundary.
-  // On either side of the middle vertex the cut-off tip is a similar triangle.
-  const cuts = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].map((r) => mm[2] * r);
-  const sections = cuts.map(() => 0);
-  for (let i = 0; i < n; i++) {
-    const pos = i * 50 + 96;
-    const read = (k: number) => v.getFloat32(pos + k * 4, true);
-    const projected =
-      ((read(3) - read(0)) * (read(7) - read(1)) -
-        (read(4) - read(1)) * (read(6) - read(0))) /
-      2;
-    if (!projected) continue;
-    const a = read(2) - min[2],
-      b = read(5) - min[2],
-      c = read(8) - min[2];
-    const low = Math.min(a, b, c),
-      high = Math.max(a, b, c),
-      mid = a + b + c - low - high,
-      mean = (a + b + c) / 3;
-    for (let j = 0; j < cuts.length; j++) {
-      const h = cuts[j];
-      const capped =
-        h <= low
-          ? h
-          : h >= high
-            ? mean
-            : h <= mid
-              ? h - (h - low) ** 3 / (3 * (mid - low) * (high - low))
-              : mean - (high - h) ** 3 / (3 * (high - low) * (high - mid));
-      sections[j] += projected * capped;
-    }
-  }
   return {
     mm,
     volume,
     surface: area,
     support: Math.max(0, support),
-    sections: sections.map((x) => Math.min(1, Math.abs(x) / volume)),
+    capArea: pArea + nArea,
   };
 }
 export function estimate(part: Spec) {
   const { shape: s, layer, infill, material, colours } = part;
-  const changes = colours.length - 1;
+  if (material !== "PETG" || colours.length !== 1 || colours[0] !== "Gold")
+    throw Error("material");
   if (
-    changes &&
-    (s.mm[0] > 215 || s.mm[1] > 215 || s.mm[2] / colours.length < layer * 2)
+    s.mm.length !== 3 ||
+    s.mm.some((d, i) => d < 0.4 || d > buildSize[i] + 0.001)
   )
-    throw Error("colour");
-  // Three 0.42 mm perimeters, solid caps, sparse interior, support,
-  // purge and handling. Time includes layer travel and setup per plate.
-  const wall = Math.min(s.volume, s.surface * 1.18);
-  const polymer = wall + ((s.volume - wall) * infill) / 100 + 0.18 * s.support;
+    throw Error("size");
+  // MK3S PETG, 0.4 mm nozzle, 3 perimeters, 4 top/bottom layers.
+  // Allow for the overlap of walls and caps on thin parts.
+  const walls = Math.min(
+    s.volume,
+    Math.max(0, s.surface - s.capArea) * 3 * (0.45 - 0.215 * layer),
+  );
+  const capThickness =
+    (Math.max(4 * layer, 0.5) + Math.max(4 * layer, 0.7)) / 2;
+  const caps = Math.min(
+    s.volume - walls,
+    s.capArea * capThickness * (1 - walls / s.volume),
+  );
+  const core = ((s.volume - walls - caps) * infill) / 100;
+  const support = 0.18 * s.support;
+  const polymer = walls + caps + core + support;
+  const grams = Math.ceil((polymer / 1000) * 1.27 * 1.07 + 2);
   const layers = Math.ceil(s.mm[2] / layer);
-  const density = material === "PLA" ? 1.24 : 1.27;
-  const grams = Math.ceil((polymer / 1000) * density * 1.07 + 2 + changes * 3);
-  const flow = Math.min(
-    material === "PLA" ? 11 : 8,
-    0.42 * layer * (material === "PLA" ? 110 : 85),
+  // Account for the profile's slowdown on small layers, its volumetric
+  // flow ceiling, travel and acceleration on short perimeter segments.
+  const wallTime = walls / Math.min(8, 0.41 * layer * 45);
+  const fillTime = (core + support) / Math.min(8, 0.41 * layer * 125);
+  const capTime = caps / Math.min(8, 0.41 * layer * 45);
+  const seconds =
+    wallTime * 1.55 + fillTime * 1.4 + capTime * 1.08 + layers * 1.25;
+  const cooling = Math.min(
+    layers * 15,
+    polymer / (0.41 * layer * 15) + layers * 1.25,
   );
-  const minutes = Math.ceil(
-    10 + changes * 3 + ((polymer / flow) * 1.18 + layers * 2.4) / 60,
-  );
+  const minutes = Math.ceil(3 + Math.max(seconds, cooling) / 60);
   if (minutes > 540 || grams > 950) throw Error("shift");
-  const cuts = [[], [2], [1, 3], [0, 2, 4]][changes];
-  const bands = [0, ...cuts.map((k) => s.sections[k]), 1];
-  const perColour = colours.map(
-    (_, i) =>
-      Math.max(
-        0,
-        (polymer / 1000) * density * 1.07 * (bands[i + 1] - bands[i]),
-      ) + (i === 0 ? 2 : 3),
-  );
-  return { grams, minutes, perColour };
+  return { grams, minutes };
 }
 const day = 86400000,
   hour = 3600000;
@@ -245,10 +213,8 @@ export function quote(parts: Spec[], calendar: Calendar, now: number) {
   const lines = parts.map((p) => {
     const run = estimate(p);
     minutes += run.minutes * p.qty;
-    p.colours.forEach((c, i) => {
-      const key = p.material + " " + c;
-      required[key] = (required[key] || 0) + run.perColour[i] * p.qty;
-    });
+    const key = p.material + " " + p.colours[0];
+    required[key] = (required[key] || 0) + run.grams * p.qty;
     return { ...run, ...p };
   });
   let materials = 0;
@@ -260,22 +226,15 @@ export function quote(parts: Spec[], calendar: Calendar, now: number) {
     );
     // Spend logged grams only if they avoid purchasing another full roll.
     const stock = Math.max(0, grams - packs * 1000);
-    const cost = Math.ceil(
-      ((stock + packs * 1000) * rates[key.split(" ")[0] as Material]) / 10,
-    );
+    const cost = Math.ceil(((stock + packs * 1000) * goldPackAED) / 10);
     materials += cost;
     return { key, grams, stock, packs, cost };
   });
   const needsRoll = supplies.some((r) => r.packs > 0);
   const earliest = slot(now + hour, 1, calendar.blocked).start;
-  const afterSupply = needsRoll
-    ? slot(
-        Math.floor((earliest + 4 * hour) / day) * day + day + 5 * hour,
-        1,
-        calendar.blocked,
-      ).start
-    : earliest;
-  let end = Math.max(afterSupply, calendar.busyUntil),
+  // Allow one hour for checkout, then start in the first available shift.
+  // Supplier fulfilment and existing work can be covered with blocked dates.
+  let end = Math.max(earliest, calendar.busyUntil),
     start = 0;
   for (const line of lines)
     for (let i = 0; i < line.qty; i++) {
@@ -302,6 +261,7 @@ export function quote(parts: Spec[], calendar: Calendar, now: number) {
 }
 export type PrintQuote = ReturnType<typeof quote>;
 export type PrintJob = {
+  printer?: string;
   quote: PrintQuote;
   until: number;
   files: string[];
@@ -315,6 +275,7 @@ export type Run = {
   job: PrintJob;
 };
 export type PrintDesk = {
+  sourcing?: string;
   version: number;
   stock: Stock;
   blocked: string[];

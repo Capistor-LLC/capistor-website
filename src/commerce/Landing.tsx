@@ -248,8 +248,8 @@ export default function Landing() {
               {t("3D printing in Dubai", "طباعة ثلاثية الأبعاد في دبي")}
             </strong>
             {t(
-              "One part or a batch, in up to four colours.",
-              "قطعة أو دفعة كاملة بما يصل إلى أربعة ألوان.",
+              "One part or a batch in gold PETG on the Prusa MK3S.",
+              "قطعة أو دفعة كاملة بخيوط PETG الذهبية على طابعة Prusa MK3S.",
             )}
           </span>
           <b>

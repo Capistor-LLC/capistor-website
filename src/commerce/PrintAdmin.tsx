@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { api } from "./api";
 import {
-  palette,
+  printer,
   labels,
   durationText,
   dubaiTime,
@@ -87,7 +87,7 @@ export default function PrintAdmin() {
             ))}
             {upcoming.length
               ? "Full rolls budgeted across open jobs. Check purchases before reordering."
-              : "Paid orders will appear here with the exact model, colours and scheduled pickup."}
+              : "Paid orders will appear here with the model, filament needs and estimated pickup."}
           </div>
           {upcoming.map((o) => (
             <section key={o.id} className="panel">
@@ -132,6 +132,8 @@ export default function PrintAdmin() {
             </section>
           ))}
           <section className="panel">
+            <h3>{printer} · Gold PETG</h3>
+            {desk.sourcing && <p>{desk.sourcing}</p>}
             <h3>Available filament</h3>
             <p>
               Weigh and enter the total free grams for a colour, excluding the
@@ -159,16 +161,13 @@ export default function PrintAdmin() {
               <label>
                 Material
                 <select name="material">
-                  <option>PLA</option>
                   <option>PETG</option>
                 </select>
               </label>
               <label>
                 Colour
                 <select name="colour">
-                  {Object.keys(palette).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
+                  <option>Gold</option>
                 </select>
               </label>
               <label>

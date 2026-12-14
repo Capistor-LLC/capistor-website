@@ -375,7 +375,7 @@ function SelectedOrder() {
           <summary>{ar ? "تفاصيل القطع والتكلفة" : "Parts and price breakdown"} · {durationText(print.quote.minutes,ar)}</summary>
           {print.quote.lines.map((part,i)=><p key={i}>{ar ? "قطعة" : "Part"} {i+1} × {part.qty} · <bdi>{part.shape.mm.map(n=>n.toFixed(2)).join(" × ")} mm</bdi> · {part.layer} mm · {part.infill}% {ar ? "حشو" : "infill"} · {part.material} · {part.colours.map(c=>tr(c)).join(" / ")}</p>)}
           <p>{ar ? "التجهيز" : "Setup"} · {money(print.quote.setup,"AED")} / {ar ? "الطباعة" : "Printing"} · {money(print.quote.printing,"AED")}</p>
-          {print.quote.supplies.map(r=><p key={r.key}><bdi>{r.key}</bdi> · ~{r.grams} g · {[r.packs ? r.packs+" × 1 kg" : "", r.stock ? r.stock+" g "+(ar ? "من المخزون" : "from stock") : ""].filter(Boolean).join(" + ")} · {money(r.cost,"AED")}</p>)}
+          {print.quote.supplies.map(r=><p key={r.key}><bdi>{r.key==="PETG Gold" ? tr("Gold PETG") : r.key}</bdi> · ~{r.grams} g · {[r.packs ? r.packs+" × 1 kg" : "", r.stock ? r.stock+" g "+(ar ? "من المخزون" : "from stock") : ""].filter(Boolean).join(" + ")} · {money(r.cost,"AED")}</p>)}
           <p>{ar ? "الاستلام في دبي فقط. ستجد تفاصيل موقع الاستلام في محادثة الطلب." : "Dubai pickup only. Check your order messages for the collection location."}</p>
         </details>
       </section>;
@@ -415,7 +415,7 @@ function SelectedOrder() {
           <p className="eyebrow">
             {o.reference} {tr("· CREATED")} {date(o.created_at)}
           </p>
-          <h1>{print ? tr("3D printing")+" · Bambu Lab A1" : tr(o.item_snapshot.title)}</h1>
+          <h1>{print ? print.printer ? tr("3D printing")+" · "+print.printer : o.item_snapshot.title : tr(o.item_snapshot.title)}</h1>
           {project && o.status !== "completed" && (o.due_at || days > 0) && (
             <p className="micro">{print ? tr("Estimated Dubai pickup")+" · "+dubaiTime(print.quote.ready, ar) : o.due_at ? tr("Project due ") + date(o.due_at) : deliveryWindow}</p>
           )}

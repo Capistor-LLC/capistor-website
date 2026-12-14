@@ -173,14 +173,12 @@
   font-size: 18px;
   margin-block: 3px;
 }
-.fab-colours,
 .fab-parts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-block: 16px;
 }
-.fab-colours button,
 .fab-parts button {
   display: flex;
   align-items: center;
@@ -192,7 +190,28 @@
   border-radius: 9px;
   border: 1px solid #bdcfd7;
 }
-.fab-colours i {
+.fab-material {
+  display: grid;
+  font-weight: 650;
+  font-size: 14px;
+  gap: 6px;
+}
+.fab-material strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #fff7e5;
+  border: 1px solid #e6cd92;
+  color: #62420e;
+}
+.fab-material strong::before {
+  content: "";
+  flex: none;
+  background: linear-gradient(140deg, #ffdc80, #ba7a10);
+
   width: 16px;
   height: 16px;
   border-radius: 50%;

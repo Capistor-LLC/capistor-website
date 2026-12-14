@@ -14,31 +14,20 @@ import Seo from "../components/ui/Seo";
 import { api } from "./api";
 import { money } from "./types";
 import {
-  palette,
+  printer,
+  goldPackAED,
   estimate,
   limits,
   maxTriangles,
   durationText,
   dubaiTime,
   type PrintQuote,
-  type Colour,
   type Spec,
   type Selection,
 } from "./printModel";
 import "./printing.css";
 const Viewer = lazy(() => import("./PrintView"));
 type Part = Spec & { name: string; bytes: Uint8Array; points: Float32Array };
-const colours = Object.keys(palette) as Colour[];
-const colourAr = [
-  "أسود",
-  "أبيض",
-  "رمادي",
-  "أزرق",
-  "أحمر",
-  "أخضر",
-  "أصفر",
-  "برتقالي",
-];
 const aed = (v: number) => money(v, "AED");
 export default function PrintPage() {
   const ar = useLocale().lang === "ar",
@@ -70,15 +59,15 @@ export default function PrintPage() {
           "One copy takes more than a nine-hour shift. Choose a coarser layer or split the model.",
           "تتجاوز طباعة قطعة واحدة تسع ساعات. زد ارتفاع الطبقة أو قسّم النموذج.",
         );
-      case "colour":
+      case "material":
         return t(
-          "Colour bands need room for a purge tower. Keep X and Y within 215 mm and allow at least two layers per colour.",
-          "الحد للطباعة الملونة ٢١٥ مم طولاً وعرضاً مع طبقتين على الأقل لكل لون.",
+          "Only gold PETG is available.",
+          "يتوفر حالياً PETG باللون الذهبي فقط.",
         );
       case "size":
         return t(
-          "Check units. Each dimension must be 0.4–250 mm, with a volume of at least 5 mm³.",
-          "تأكد من الوحدات. يجب أن يكون كل بُعد بين ٠٫٤ و٢٥٠ مم والحجم ٥ مم³ على الأقل.",
+          "Check units and orientation. The maximum size is 250 × 210 × 210 mm (X, Y, Z). Each dimension must be at least 0.4 mm and volume at least 5 mm³.",
+          "تحقق من الوحدات والاتجاه. الحد الأقصى ٢٥٠ × ٢١٠ × ٢١٠ مم على المحاور X وY وZ بالترتيب. الحد الأدنى لكل بُعد ٠٫٤ مم وللحجم ٥ مم³.",
         );
       case "count":
         return t(
@@ -112,8 +101,8 @@ export default function PrintPage() {
         next.push({
           ...data,
           name: file.name,
-          material: "PLA",
-          colours: ["Black"],
+          material: "PETG",
+          colours: ["Gold"],
           layer: 0.2,
           infill: 15,
           qty: 1,
@@ -226,19 +215,21 @@ export default function PrintPage() {
     <div className="page-wrap fab">
       <Seo
         title={t(
-          "3D printing in Dubai · Instant print quote",
-          "طباعة ثلاثية الأبعاد في دبي · عرض سعر فوري",
+          "3D printing in Dubai · Gold PETG on Prusa MK3S",
+          "طباعة ثلاثية الأبعاد في دبي · PETG ذهبي على Prusa MK3S",
         )}
         url="/services/3d-printing"
       />
       <header className="fab-intro">
         <div>
-          <p dir="ltr">Bambu Lab A1 &nbsp; / &nbsp; AMS lite</p>
+          <p dir="ltr">
+            {printer} &nbsp; / &nbsp; {t("Gold PETG", "PETG ذهبي")}
+          </p>
           <h1>{t("Print a part or a batch.", "اطبع قطعة أو مجموعة.")}</h1>
           <p>
             {t(
-              "Upload a model, choose a finish and see your price and estimated pickup time in Dubai.",
-              "ارفع النموذج واختر إعدادات الطباعة لمعرفة السعر وموعد الاستلام المتوقع في دبي.",
+              "Upload your model, choose the layer height and infill, then see your price and estimated pickup time in Dubai.",
+              "ارفع النموذج واختر ارتفاع الطبقة ونسبة الحشو لمعرفة السعر وموعد الاستلام المتوقع في دبي.",
             )}
           </p>
         </div>
@@ -253,12 +244,12 @@ export default function PrintPage() {
               strokeWidth="1.5"
               fill={
                 i === 18
-                  ? "#bafbe9"
+                  ? "#ffe5a0"
                   : i > 13
-                    ? "#54cdb5"
+                    ? "#e9bb52"
                     : i > 7
-                      ? "#5a9bca"
-                      : "#466a94"
+                      ? "#d49a38"
+                      : "#b77d26"
               }
             />
           ))}
@@ -354,24 +345,10 @@ export default function PrintPage() {
                       ))}
                     </select>
                   </label>
-                  <label>
+                  <div className="fab-material">
                     {t("Material", "المادة")}
-                    <select
-                      value={p.material}
-                      onChange={(e) =>
-                        adjust({
-                          material: e.target.value as Selection["material"],
-                        })
-                      }
-                    >
-                      <option value="PLA">
-                        {t("PLA · models", "PLA · نماذج")}
-                      </option>
-                      <option value="PETG">
-                        {t("PETG · functional parts", "PETG · قطع وظيفية")}
-                      </option>
-                    </select>
-                  </label>
+                    <strong>{t("Gold PETG", "PETG ذهبي")}</strong>
+                  </div>
                   <label>
                     {t("Layer height", "ارتفاع الطبقة")}
                     <select
@@ -403,38 +380,12 @@ export default function PrintPage() {
                     </select>
                   </label>
                 </div>
-                <h3>{t("Colour bands", "شرائح الألوان")}</h3>
                 <p>
                   {t(
-                    "Pick up to four colours, bottom to top in equal heights. Select again to remove. File colours are ignored.",
-                    "اختر حتى أربعة ألوان من الأسفل إلى الأعلى بارتفاعات متساوية. اضغط مجدداً للإزالة. يتم تجاهل ألوان الملف.",
+                    "All parts print in gold PETG. The preview approximates the colour. Colours in the file are ignored.",
+                    "نطبع كل القطع بخيوط PETG الذهبية. اللون المعروض تقريبي ولا نستخدم ألوان الملف.",
                   )}
                 </p>
-                <div className="fab-colours">
-                  {colours.map((c, i) => {
-                    const selected = p.colours.includes(c);
-                    return (
-                      <button
-                        key={c}
-                        aria-pressed={selected}
-                        disabled={!selected && p.colours.length === 4}
-                        onClick={() =>
-                          adjust({
-                            colours: selected
-                              ? p.colours.length === 1
-                                ? p.colours
-                                : p.colours.filter((x) => x !== c)
-                              : [...p.colours, c],
-                          })
-                        }
-                      >
-                        <i style={{ background: palette[c] }} />
-                        {selected ? p.colours.indexOf(c) + 1 + " · " : ""}
-                        {ar ? colourAr[i] : c}
-                      </button>
-                    );
-                  })}
-                </div>
               </>
             )}
           </fieldset>
@@ -447,8 +398,8 @@ export default function PrintPage() {
             <summary>{t("Preparing your files", "تجهيز الملفات")}</summary>
             <p>
               {t(
-                "Export a closed solid in millimetres, with the base facing down on Z. Allow up to 250 mm on each axis or 215 mm across for multiple colours. Use a single object without transforms for 3MF. Each copy must fit one 9-hour shift.",
-                "صدّر مجسماً مغلقاً بالملليمتر وقاعدته للأسفل على محور Z. الحد ٢٥٠ مم لكل محور أو عرض وعمق ٢١٥ مم للألوان المتعددة. استخدم عنصراً واحداً دون تحويلات في 3MF. يجب أن تناسب كل قطعة وردية من ٩ ساعات.",
+                "Export a closed solid in millimetres, with the base facing down on Z. The MK3S fits up to 250 × 210 × 210 mm (X × Y × Z). Use a single object without transforms for 3MF. Each copy must fit one 9-hour shift.",
+                "صدّر مجسماً مغلقاً بالملليمتر وقاعدته للأسفل على محور Z. الحد الأقصى ٢٥٠ × ٢١٠ × ٢١٠ مم على المحاور X وY وZ بالترتيب. استخدم عنصراً واحداً دون تحويلات في 3MF. يجب أن تناسب كل قطعة وردية من ٩ ساعات.",
               )}
             </p>
             <p>
@@ -499,7 +450,7 @@ export default function PrintPage() {
                 {q.supplies.map((r) => (
                   <div key={r.key} className="fab-row">
                     <span>
-                      <bdi>{r.key}</bdi> · ~{r.grams} g
+                      <bdi>{t("Gold PETG", "PETG ذهبي")}</bdi> · ~{r.grams} g
                       <br />
                       {r.packs > 0 && <>{r.packs} × 1 kg </>}
                       {r.stock > 0 && (
@@ -517,11 +468,16 @@ export default function PrintPage() {
                 <div className="fab-date">
                   {t("Estimated Dubai pickup", "الاستلام المتوقع في دبي")}
                   <strong>{dubaiTime(q.ready, ar)}</strong>
-                  <p>{t("Pickup location shared in your order messages.", "نعرض موقع الاستلام في رسائل طلبك.")}</p>
+                  <p>
+                    {t(
+                      "Pickup location shared in your order messages.",
+                      "نعرض موقع الاستلام في رسائل طلبك.",
+                    )}
+                  </p>
                   {q.needsRoll &&
                     t(
-                      "Includes one working day to source rolls.",
-                      "يشمل يوم عمل لتوفير البكرات.",
+                      "Pickup assumes the new roll is available for the first open print slot.",
+                      "يفترض الموعد توفر البكرة الجديدة عند بدء أول فترة طباعة متاحة.",
                     )}
                 </div>
               </>
@@ -538,8 +494,8 @@ export default function PrintPage() {
           )}
           <p>
             {t(
-              "AED 30 setup + AED 15 per estimated hour. PLA AED 100/kg · PETG AED 120/kg. Each colour needs a new 1 kg roll unless logged stock covers it. Stock is charged by weight.",
-              "٣٠ درهماً للتجهيز و١٥ درهماً للساعة المقدّرة. PLA بسعر ١٠٠ وPETG بسعر ١٢٠ درهماً للكيلوغرام. لكل لون بكرة جديدة إلا إذا توفر مخزون يُحسب بالوزن.",
+              `AED 30 setup + AED 15 per estimated print hour. Gold PETG costs AED ${goldPackAED} per 1 kg roll. Parts in the same order share rolls. We use any available stock that saves you a full roll and charge it by weight.`,
+              `٣٠ درهماً للتجهيز و١٥ درهماً لكل ساعة طباعة مقدّرة. سعر بكرة PETG الذهبية بوزن كيلوغرام واحد ${goldPackAED} درهماً. تتشارك القطع في الطلب نفسه البكرات. إذا وفّر المخزون شراء بكرة كاملة فنحسب الكمية المستخدمة منه بالوزن.`,
             )}
           </p>
           <p>
@@ -608,8 +564,8 @@ export default function PrintPage() {
                 <label className="fab-check">
                   <input required type="checkbox" name="accept_terms" />{" "}
                   {t(
-                    "I can authorise printing of these models, confirm the sizes and colours, and accept the",
-                    "أملك صلاحية طباعة هذه النماذج وأؤكد المقاسات والألوان وأوافق على",
+                    "I can authorise printing of these models, confirm the sizes and gold PETG finish, and accept the",
+                    "أملك صلاحية طباعة هذه النماذج وأؤكد المقاسات واختيار PETG الذهبي وأوافق على",
                   )}{" "}
                   <Link target="_blank" to="/legal/terms">
                     {t("terms", "الشروط")}

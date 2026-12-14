@@ -26,7 +26,7 @@ const tools: Record<string, [string, string, string, string, string, string]> =
       "الطباعة ثلاثية الأبعاد",
       "Plan print jobs, check which rolls to buy and log your remaining filament.",
       "راجع طلبات الطباعة والشراء وسجّل الكمية المتبقية من الخيوط.",
-      "spools filament inventory PLA PETG Bambu rolls materials طباعة",
+      "spools filament inventory Gold PETG Prusa MK3S rolls materials طباعة",
       "M3 7 12 2 21 7 12 12Z M3 7v10l9 5 9-5V7M12 12v10",
     ],
     today: [

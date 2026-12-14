@@ -7,7 +7,9 @@ import { allRows } from "./pagination.js";
 import {
   measure,
   quote,
-  palette,
+  printer,
+  buildSize,
+  goldPackAED,
   printSlug,
   limits,
   labels,
@@ -21,12 +23,10 @@ import {
 type DB = Context["db"];
 export const bucket = "print-jobs-private";
 const itemId = "e2694a1f-ae03-47d8-9d20-f44ee2a88774";
-const colour = z.enum(
-  Object.keys(palette) as [keyof typeof palette, ...(keyof typeof palette)[]],
-);
+const colour = z.literal("Gold");
 const selection = z.object({
   qty: z.number().int().min(1).max(limits.copies),
-  material: z.enum(["PLA", "PETG"]),
+  material: z.literal("PETG"),
   layer: z.union([z.literal(0.12), z.literal(0.2), z.literal(0.28)]),
   infill: z.union([
     z.literal(15),
@@ -34,18 +34,17 @@ const selection = z.object({
     z.literal(50),
     z.literal(100),
   ]),
-  colours: z
-    .array(colour)
-    .min(1)
-    .max(4)
-    .refine((a) => new Set(a).size === a.length),
+  colours: z.tuple([colour]),
 });
 const metric = z.number().finite().min(0).max(1e9);
 const shape = z.object({
-  mm: z.array(z.number().positive().max(250.001)).length(3),
+  mm: z
+    .array(z.number().min(0.4))
+    .length(3)
+    .refine((mm) => mm.every((d, i) => d <= buildSize[i] + 0.001)),
   surface: metric,
   support: metric,
-  sections: z.array(z.number().min(0).max(1)).length(5),
+  capArea: metric,
   volume: metric,
 });
 const many = <T extends z.ZodType>(entry: T) =>
@@ -183,7 +182,7 @@ function calculate(parts: Spec[], calendar: Calendar) {
   } catch {
     throw new HttpError(
       422,
-      "Check print size, colour bands, quantity and available hours.",
+      "Check the MK3S print size, quantity and available hours.",
     );
   }
 }
@@ -269,6 +268,7 @@ export async function printOrder(ctx: Context, raw: Buffer) {
   const orderId = randomUUID();
   const until = Date.now() + 3600000;
   const job: PrintJob = {
+    printer,
     version: 1,
     quote: q,
     until,
@@ -278,7 +278,7 @@ export async function printOrder(ctx: Context, raw: Buffer) {
     "CAP-" + randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const scope = [
     "Dubai pickup · " + dubaiTime(q.ready) + " estimated",
-    "Bambu Lab A1 · AMS lite · all dimensions in mm",
+    printer + " · Gold PETG · all dimensions in mm",
     ...q.lines.map(
       (p, i) =>
         "Part " +
@@ -314,6 +314,7 @@ export async function printOrder(ctx: Context, raw: Buffer) {
     item_id: item.id,
     item_snapshot: {
       ...item,
+      title: "3D printing · " + printer,
       scope,
       print: job,
       price_minor: q.total,
@@ -391,7 +392,7 @@ export async function printAdmin(ctx: Context, body: unknown) {
       z.object({
         action: z.literal("stock"),
         version: z.number().int(),
-        material: z.enum(["PLA", "PETG"]),
+        material: z.literal("PETG"),
         colour,
         grams: z.number().int().min(0).max(100000),
         used: z.number().int().min(0).max(100000),
@@ -450,6 +451,10 @@ export async function printAdmin(ctx: Context, body: unknown) {
   }
   return {
     orders,
+    sourcing:
+      "Machine 3D · Spark · Quick delivery and bulk orders. Gold PETG AED " +
+      goldPackAED +
+      "/kg. Translucent PETG AED 120/kg for reference only. Confirm stock and delivery when ordering.",
     stock: calendar.stock,
     blocked: state.blocked,
     version: state.version,
