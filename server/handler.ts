@@ -132,7 +132,7 @@ export default async function handler(
       return send(200,{...guide,checks,preview:{model,step}});
     }
     if (action === "track")
-      return send(200, await recordWebAnalytics(database(), await readBody(req), req.headers["cf-connecting-ip"]));
+      return send(200, await recordWebAnalytics(database(), await readBody(req), req.headers["cf-connecting-ip"], req.headers["user-agent"]));
     if (action === "call-calendar") return send(200, await callCalendar(database(), url.searchParams.get("month")));
     if (action === "consultation-preview") {
       const rows = check(await database().from("availability_slots").select("starts_at,ends_at")

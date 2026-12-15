@@ -8,6 +8,7 @@ import { reconcileCallCheckouts, reconcileCouponCheckouts } from '../server/paym
 import { retryPendingNotifications } from '../server/notifications.ts';
 import { refreshCallCalendar, replenishConsultationSlots } from '../server/scheduling.ts';
 import { reconcileHourlyTimers } from '../server/hourly.ts';
+import { notifyOwner } from '../server/owner-alerts.ts';
 import { purgeWebsiteObservations } from '../server/analytics.ts';
 import vercelConfig from '../vercel.json';
 
@@ -17,6 +18,10 @@ const redirects = { '/products': '/work', '/capabilities': '/services', '/blog':
 
 export default {
   async scheduled(controller, env, ctx) {
+    if (controller.cron === '*/10 * * * *' && env.DEPLOYMENT_ENV === 'production') {
+      ctx.waitUntil(notifyOwner(database(), controller.scheduledTime)
+        .catch(() => console.error('Owner activity email deferred until the next window.')));
+    }
     if (controller.cron === '0 0 * * *') ctx.waitUntil(purgeWebsiteObservations(database()).catch(() => console.error('Website analytics retention job failed.')));
     ctx.waitUntil((async () => {
       const db = database();

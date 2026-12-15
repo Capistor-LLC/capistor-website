@@ -7,8 +7,8 @@ import { HttpError, id, text } from "./policy.js";
 import { event, getOrder } from "./orders.js";
 import { dispatchBookedOrderEmail, dispatchStaffAppointmentEmail } from "./notifications.js";
 import { prepareAppointmentMeeting } from "./scheduling.js";
+import { OWNER_EMAIL } from "./owner.js";
 
-const OWNER_EMAIL = "krish.shoaib55@gmail.com";
 const staffRoles = z.enum([
   "owner",
   "admin",

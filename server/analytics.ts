@@ -6,6 +6,7 @@ import { HttpError, id } from "./policy.js";
 import {sourceCategories} from "../src/commerce/attribution.js";
 import { analyticsPath } from "../src/commerce/analyticsPaths.js";
 import { articles } from "../src/commerce/articles.js";
+import { printSlug } from "../src/commerce/printModel.js";
 import { prototypeSlug } from "../src/commerce/prototype.js";
 
 type Database = ReturnType<typeof database>;
@@ -25,7 +26,8 @@ const checkoutEvents = new Set(["checkout_start", "checkout_details", "checkout_
 const ignored = { ok: true, recorded: false };
 
 async function validPage(db: Database, page: NonNullable<ReturnType<typeof analyticsPath>>) {
-  if (!page.section) return true;
+  // The public calculator has a private backing SKU, unlike catalogue services.
+  if (!page.section || (page.section === "services" && page.slug === printSlug)) return true;
   if (page.section === "work") return ["race-timing-pcb", "smart-cube-ble"].includes(page.slug);
   if (page.section === "journal") return articles.some(article => article.slug === page.slug);
   if (page.section === "blog") {
@@ -38,7 +40,8 @@ async function validPage(db: Database, page: NonNullable<ReturnType<typeof analy
   return Boolean(check(await query.maybeSingle()));
 }
 
-export async function recordWebAnalytics(db: Database, raw: Buffer, ip: string | string[] | undefined) {
+export async function recordWebAnalytics(db: Database, raw: Buffer, ip: string | string[] | undefined, userAgent = "") {
+  if (/bot(?:\b|[0-9])|crawler|spider|headlesschrome|lighthouse|pagespeed|facebookexternalhit|slurp|preview\b/i.test(userAgent)) return ignored;
   if (raw.length > 2048) throw new HttpError(413, "Analytics event is too large");
   let parsed: unknown;
   try { parsed = JSON.parse(raw.toString()); }
