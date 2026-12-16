@@ -69,7 +69,7 @@ export function PrivatePage({
 export function Portal() {
   const tr=useCopy();
   const { user, signOut, isAdmin } = useAuth();
-  const [assigned,count]=useState(0);
+  const [assigned,count]=useState<number|null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const [billingError, setBillingError] = useState('');
@@ -156,13 +156,13 @@ export function Portal() {
           <ButtonLink to="/services">{tr("Find a service")}</ButtonLink>
         </section>
       )}
-      <details className="panel project-billing">
+      {orders && (orders.length>0||assigned===0||isAdmin) && <details className="panel project-billing">
         <summary>{tr("Billing and payment methods")}</summary>
         <p>{tr("Securely manage saved cards, billing details and invoices with Stripe. Saving a card is optional at checkout; each new order still requires your approval.")}</p>
         <button className="small-button" disabled={billingBusy} onClick={()=>void openBilling()}>{billingBusy ? tr('Opening Stripe…') : tr('Manage billing with Stripe')}</button>
         <p className="micro">{tr("Earlier invoices remain available in their order workspace. Billing changes do not change your Capistor sign-in details or signed agreements.")}</p>
         {billingError && <Notice error>{billingError}</Notice>}
-      </details>
+      </details>}
     </div>
   );
 }

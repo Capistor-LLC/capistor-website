@@ -71,6 +71,7 @@ export type RecordView = {
   expires: string;
   link?: string;
   managed?: boolean;
+  projectBilling?: boolean;
 };
 export type Report = Pick<Profile, "client" | "project" | "ref"> & {
   rows: Entry[];

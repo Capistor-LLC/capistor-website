@@ -429,7 +429,7 @@ export default function EventAccounts() {
                 "History",
                 "Account",
                 "Files",
-                "Invoices",
+                ...(record.projectBilling ? [] : ["Invoices"]),
                 ...(record.managed?[]:["Client preview"]),
                 "Revisions",
               ].map((t) => (
@@ -486,10 +486,10 @@ export default function EventAccounts() {
                       })
                     }
                   >
-                    + Log activity or transaction
+                    {record.projectBilling ? "+ Log activity" : "+ Log activity or transaction"}
                   </button>
                   <p>
-                    Record each call-out once. Split site work, travel, sourcing
+                    {record.projectBilling && "For payments and approved charges, use Project → Billing & payments. "}Record each call-out once. Split site work, travel, sourcing
                     and standby into separate intervals. Record-only entries add
                     time without adding a fee.
                   </p>

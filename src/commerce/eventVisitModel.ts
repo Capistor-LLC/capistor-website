@@ -26,6 +26,19 @@ export type Visit = Window & {
   estimate?: number;
   limitFils?: number;
   eta?: string;
+  short?: boolean;
+  settled?: number;
+  consent?: {
+    by: string;
+    at: string;
+    terms: ServiceTerms;
+    first: number;
+    extra: number;
+    outside: number;
+    rush: number;
+    maxOutside: number;
+    held: number;
+  };
   history: { at: string; event: string }[];
 };
 export type Work = {
@@ -56,6 +69,7 @@ export type Member = {
   email: string;
   lead: boolean;
   finance: boolean;
+  remindersApproved?: { by: string; at: string };
 };
 export type Resource = {
   key: string;
@@ -107,6 +121,9 @@ export type ProjectView = Omit<
   staff: boolean;
   lead: boolean;
   finance: boolean;
+  billing?: import("./eventBilling.js").BillingView;
+  paused?: boolean;
+  terms?: ServiceTerms;
   busy: Window[];
 };
 export const stamp = (time: string) => Date.parse(dubaiTime(time));
@@ -135,7 +152,13 @@ export function estimate(
   return { credit, estimate: total };
 }
 export const notice = 86400000;
-export function allowed(r: Rates, w: Window, now: number, blocked: Window[]) {
+export function allowed(
+  r: Rates,
+  w: Window,
+  now: number,
+  blocked: Window[],
+  path: TimePath = "standard",
+) {
   const day = w.start.slice(0, 10),
     minute = Number(w.start.slice(11, 13)) * 60 + Number(w.start.slice(-2));
   return (
@@ -146,10 +169,67 @@ export function allowed(r: Rates, w: Window, now: number, blocked: Window[]) {
     minute + w.minutes <= r.close &&
     w.minutes >= r.min &&
     w.minutes <= r.max &&
-    stamp(w.start) >= now + notice &&
+    (path === "standard"
+      ? stamp(w.start) >= now + notice
+      : stamp(w.start) > now && stamp(w.start) < now + notice) &&
     !blocked.some((b) => overlap(b, w))
   );
 }
 export function localTime(ms: number) {
   return new Date(ms + 14400000).toISOString().slice(0, 16);
+}
+
+export type ServiceTerms = {
+  version: string;
+  from: number;
+  until: number;
+  outside: number;
+  rush: number;
+  reserveMinimum: number;
+};
+export type TimePath = "standard" | "short";
+export function visitPrice(
+  r: Rates,
+  terms: ServiceTerms,
+  kind: VisitKind,
+  slot: Window,
+  available: boolean,
+  now: number,
+) {
+  const base = estimate(r, kind, slot.minutes, available);
+  const time = stamp(slot.start);
+  const delta = time - now;
+  const start = (time - stamp(slot.start.slice(0, 10) + "T00:00")) / 60000;
+  const today = localTime(now).slice(0, 10);
+  const overnight =
+    now >= stamp(today + "T00:00") + terms.until * 60000 &&
+    slot.start.slice(0, 10) === localTime(now + notice).slice(0, 10) &&
+    start < 720;
+  const urgent = delta < notice;
+  const rush = !overnight && delta <= 3600000 ? terms.rush : 0;
+  const outside =
+    start < terms.from || start + slot.minutes > terms.until
+      ? terms.outside
+      : 0;
+  return {
+    credit: base.credit,
+    estimate: base.estimate + rush + outside,
+    base: base.estimate,
+    rush,
+    outside,
+    urgent,
+    overnight,
+  };
+}
+export function termsKey(r: Rates, terms: ServiceTerms) {
+  return [
+    terms.version,
+    terms.from,
+    terms.until,
+    terms.outside,
+    terms.rush,
+    terms.reserveMinimum,
+    r.first,
+    r.extra,
+  ].join("/");
 }

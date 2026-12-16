@@ -15,7 +15,8 @@ import {
 export const bucket = "event-records-private";
 type Store = ReturnType<typeof database>["storage"];
 export type RecordData = Omit<RecordView, "link"> & {
-  visitBlocks?:Record<string,string[]>;
+  settlement?: import("./event-billing.js").Settlement;
+  visitBlocks?: Record<string, string[]>;
   project?: import("../src/commerce/eventVisitModel.js").Project;
   hash: string;
   updated: string;
@@ -112,12 +113,10 @@ export async function read(
 ): Promise<RecordData> {
   if (!version) {
     const [latest] = check(
-      await store
-        .from(bucket)
-        .list(id + "/history", {
-          limit: 1,
-          sortBy: { column: "name", order: "desc" },
-        }),
+      await store.from(bucket).list(id + "/history", {
+        limit: 1,
+        sortBy: { column: "name", order: "desc" },
+      }),
     );
     if (!latest) throw bad();
     version = Number(latest.name.split(".")[0]);
@@ -136,13 +135,11 @@ export async function append(store: Store, r: RecordData) {
       413,
       "Archive this account and start a new service period.",
     );
-  const result = await store
-    .from(bucket)
-    .upload(path(r.id, r.version), json, {
-      upsert: false,
-      contentType: "application/json",
-      cacheControl: "0",
-    });
+  const result = await store.from(bucket).upload(path(r.id, r.version), json, {
+    upsert: false,
+    contentType: "application/json",
+    cacheControl: "0",
+  });
   if (result.error && /duplicate|exists|conflict/i.test(result.error.message))
     throw new HttpError(
       409,
@@ -248,7 +245,17 @@ export async function manageEvents(ctx: Context, raw: unknown) {
     : await read(store, id);
   function view(link?: string): RecordView {
     const { version, ledger, statements, shared, expires } = r;
-    return { id, version, ledger, statements, shared, expires, link, managed:!!r.project };
+    return {
+      id,
+      version,
+      ledger,
+      statements,
+      shared,
+      expires,
+      link,
+      managed: !!r.project,
+      projectBilling: !!r.settlement,
+    };
   }
   if (b.action === "open") return view();
   if (b.action === "history") {
@@ -265,12 +272,32 @@ export async function manageEvents(ctx: Context, raw: unknown) {
     return download(store, id, z.uuid().parse(b.key), r.ledger.files);
   if (!create && b.version !== r.version)
     throw new HttpError(409, "Record changed. Reopen the account first.");
-  if (r.project && ["share","refresh"].includes(b.action))
-    throw new HttpError(403, "This project requires an individual verified account.");
+  if (r.project && ["share", "refresh"].includes(b.action))
+    throw new HttpError(
+      403,
+      "This project requires an individual verified account.",
+    );
+  if (r.settlement && b.action === "freeze")
+    throw new HttpError(403, "Use the project’s billing records.");
   let link: string | undefined;
   switch (b.action) {
     case "create":
     case "save":
+      if (r.settlement) {
+        const next = validateLedger(b.data, r.ledger);
+        const money = (l: Ledger) =>
+          l.rows
+            .filter((e) => e.amount || e.state === "Approved")
+            .sort((x, y) => x.id.localeCompare(y.id))
+            .map((e) =>
+              Object.entries(e).sort(([a], [b]) => a.localeCompare(b)),
+            );
+        if (JSON.stringify(money(next)) !== JSON.stringify(money(r.ledger)))
+          throw new HttpError(
+            403,
+            "Manage financial entries through Billing & payments.",
+          );
+      }
       r.ledger = validateLedger(b.data, r.ledger);
       break;
     case "upload": {

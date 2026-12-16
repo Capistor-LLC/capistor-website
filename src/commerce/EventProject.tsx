@@ -1,10 +1,13 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { EventPayments, PaymentNotice } from "./EventPayments";
 import { supabase } from "../lib/supabase";
 import { api } from "./api";
 import { hours, moneyAED, todayDubai } from "./eventLedger";
 import { monthGrid, monthBounds, shiftDay } from "./consultation";
 import {
   active,
+  visitPrice,
+  termsKey,
   allowed,
   estimate,
   kinds,
@@ -100,6 +103,9 @@ function Schedule({
       suggestion?.minutes ??
       Math.min(r.max, Math.max(60, r.min)),
   );
+  const [short, urgent] = useState(false);
+  const terms = p.terms;
+  const path = short ? "short" : "standard";
   const [limit, extra] = useState(replace?.limit ?? 0);
   const [month, go] = useState(first.slice(0, 7));
   const [day, pick] = useState(first),
@@ -122,12 +128,33 @@ function Schedule({
           { start: d + "T" + t, minutes: minutes + limit },
           Date.now(),
           blocks,
+          path,
         ),
     );
   const times = available(day);
   const canUse = usable(p.visits, replace?.id);
-  const q = estimate(r, kind, minutes, canUse);
-  const max = estimate(r, kind, minutes + limit, canUse).estimate;
+  const start = day + "T" + time;
+  const price = (n: number) =>
+    terms && time
+      ? visitPrice(r, terms, kind, { start, minutes: n }, canUse, Date.now())
+      : {
+          ...estimate(r, kind, n, canUse),
+          rush: 0,
+          outside: 0,
+          overnight: false,
+        };
+  const q = price(minutes),
+    maximum = price(minutes + limit),
+    max = maximum.estimate;
+  const policy = terms && termsKey(r, terms);
+  const reserveNeeded =
+    time && terms && short && !q.overnight
+      ? Math.max(terms.reserveMinimum, max)
+      : 0;
+  const shortfall = p.billing
+    ? Math.max(0, reserveNeeded - (p.billing.reserve - p.billing.reserved))
+    : 0;
+
   function move(n: number) {
     go(monthBounds(month, n).month);
     pick("");
@@ -135,7 +162,7 @@ function Schedule({
   }
   async function submit(e: Form) {
     const data = fields(e);
-    if (!times.includes(time)) return;
+    if (!times.includes(time) || shortfall > 0) return;
     if (
       await change({
         action: "request",
@@ -145,7 +172,11 @@ function Schedule({
         start: day + "T" + time,
         minutes,
         limit,
-        ...q,
+        credit: q.credit,
+        estimate: q.estimate,
+        policy,
+        path,
+        accept: terms ? data.agreed === "on" : undefined,
         limitFils: max,
         ...data,
       })
@@ -157,10 +188,48 @@ function Schedule({
       <h3>
         {replace ? "Reschedule request" : "Request a visit or extra time"}
       </h3>
+      {terms && (
+        <div className="ep-tools">
+          {["Book ahead", "Short notice"].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={short === !!i}
+              onClick={() => {
+                const day = i ? [todayDubai(), r.start].sort()[1] : first;
+                urgent(!!i);
+                pick(day);
+                select("");
+                go(day.slice(0, 7));
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <p>
-        Dubai time · Allow at least 24 hours to request, move or cancel. Each
-        request is reviewed before confirmation.
+        Dubai time ·{" "}
+        {short
+          ? "Within 24 hours. Tell us your target arrival time. Shoaib must confirm availability."
+          : "Book, move or cancel at least 24 hours ahead. We’ll confirm availability."}
       </p>
+      {terms && (
+        <p>
+          Standard hours {clock(terms.from)}–{clock(terms.until)} ·{" "}
+          {moneyAED(terms.outside)} once if work extends outside these hours.
+          {short && (
+            <>
+              {" "}
+              A target within one hour adds {moneyAED(terms.rush)}. Your
+              verified reserve must cover the limit, with a minimum of{" "}
+              {moneyAED(terms.reserveMinimum)}. Requests after{" "}
+              {clock(terms.until)} for tomorrow before noon need neither a
+              reserve nor a rush fee.
+            </>
+          )}
+        </p>
+      )}
       <div className="ep-grid">
         <label>
           Service
@@ -207,7 +276,7 @@ function Schedule({
             <button
               type="button"
               aria-label="Previous month"
-              disabled={month <= first.slice(0, 7)}
+              disabled={month <= (short ? todayDubai() : first).slice(0, 7)}
               onClick={() => move(-1)}
             >
               ‹
@@ -221,7 +290,9 @@ function Schedule({
             <button
               type="button"
               aria-label="Next month"
-              disabled={month >= r.end.slice(0, 7)}
+              disabled={
+                month >= (short ? shiftDay(todayDubai(), 1) : r.end).slice(0, 7)
+              }
               onClick={() => move(1)}
             >
               ›
@@ -268,7 +339,11 @@ function Schedule({
               ))}
           </div>
           {day && !times.length && (
-            <p>Choose another date or a shorter visit.</p>
+            <p>
+              {short
+                ? "No open times for this duration in the next 24 hours on this date. Try another day, a shorter visit or Book ahead."
+                : "Choose another date or a shorter visit."}
+            </p>
           )}
         </div>
       </div>
@@ -297,9 +372,47 @@ function Schedule({
         />
       </label>
       <div className="ep-price">
-        <strong>
-          Estimate {moneyAED(q.estimate)} · Limit {moneyAED(max)}
-        </strong>
+        {!time ? (
+          <strong>Choose a start time to see your estimate.</strong>
+        ) : (
+          <>
+            <strong>
+              Estimate {moneyAED(q.estimate)} · Limit {moneyAED(max)}
+            </strong>
+            {short && !q.overnight && terms && (
+              <p>
+                Available reserve needed · {moneyAED(reserveNeeded)}. We hold{" "}
+                {moneyAED(max)}, deduct only verified work and release the rest.
+                Top back up to {moneyAED(terms.reserveMinimum)} before your next
+                urgent request.
+              </p>
+            )}
+            {shortfall > 0 && (
+              <p role="status">
+                A further {moneyAED(shortfall)} needs bank verification. Report
+                a top-up in Billing &amp; payments or choose Book ahead.
+              </p>
+            )}
+            {q.overnight && (
+              <p>Next morning · No rush fee or reserve required.</p>
+            )}
+            {q.rush > 0 && (
+              <p>
+                Includes {moneyAED(q.rush)} for the one-hour arrival target.
+              </p>
+            )}
+            {q.outside > 0 ? (
+              <p>Includes {moneyAED(q.outside)} for outside hours.</p>
+            ) : (
+              maximum.outside > 0 && (
+                <p>
+                  The limit includes {moneyAED(maximum.outside)} only if the
+                  extension runs outside standard hours.
+                </p>
+              )
+            )}
+          </>
+        )}
         <p>
           {q.credit
             ? "First 60 minutes included. This request reserves the remaining visit."
@@ -315,9 +428,29 @@ function Schedule({
             confirmation.
           </p>
         )}
+        {terms && time && (
+          <label className="ep-consent">
+            <input
+              key={[policy, start, kind, minutes, limit, q.estimate, max].join(
+                "/",
+              )}
+              name="agreed"
+              required
+              type="checkbox"
+            />
+            <span>
+              I accept the estimate and limit above.{" "}
+              {short
+                ? "I understand this request is subject to approval and the arrival time is not guaranteed."
+                : "I’ll give 24 hours’ notice for changes or cancellation."}{" "}
+              New services pause if an invoice remains unpaid for seven full
+              days after its due date.
+            </span>
+          </label>
+        )}
         <button
           className="ep-primary"
-          disabled={preview || !time || !times.includes(time)}
+          disabled={preview || !time || !times.includes(time) || shortfall > 0}
         >
           {replace ? "Request new time" : "Submit request"}{" "}
           {time && times.includes(time) ? day + " · " + time : ""}
@@ -342,6 +475,7 @@ function VisitCard({
 }) {
   const canChange =
     p.lead && active(v) && stamp(v.start) >= Date.now() + notice;
+  const [actual, setActual] = useState("");
   const [message, setMessage] = useState(""),
     [eta, setEta] = useState("");
   const set = (status: string) =>
@@ -351,6 +485,9 @@ function VisitCard({
       visit: v.id,
       message,
       eta: status === "ETA" ? eta : undefined,
+      ...(status === "Completed" && v.consent?.held
+        ? { actual: cents(actual), verified: true }
+        : {}),
     }).then((ok) => {
       if (ok) setMessage("");
     });
@@ -358,6 +495,7 @@ function VisitCard({
     <article className="ep-box">
       <div className="ep-between">
         <h3>
+          {v.short ? "Short notice · " : ""}
           {v.kind} · {fmt(v.start)}
         </h3>
         <b className="ep-tag">
@@ -384,7 +522,32 @@ function VisitCard({
           {v.credit && " · Includes one prepaid visit"}
         </p>
       )}
-      {v.eta && <p>Arrival estimate · {fmt(v.eta)}</p>}
+      {v.settled !== undefined && (
+        <p>Applied from reserve · {moneyAED(v.settled)}</p>
+      )}
+      {p.staff && v.consent && (
+        <details>
+          <summary>Accepted terms · {stampText(v.consent.at)}</summary>
+          <p>
+            First hour {moneyAED(v.consent.first)} · Additional hour{" "}
+            {moneyAED(v.consent.extra)} · Outside hours{" "}
+            {moneyAED(v.consent.outside)} · Rush {moneyAED(v.consent.rush)} ·
+            Reserved {moneyAED(v.consent.held)}
+          </p>
+        </details>
+      )}
+      {p.paused && v.status === "Accepted" && (
+        <div role="status" className="ep-due">
+          {p.staff
+            ? "Dispatch paused. Do not attend until payment has been verified."
+            : p.finance
+              ? "Visit paused until payment is verified."
+              : "Visit paused. Please contact the project lead."}
+        </div>
+      )}
+      {v.eta && !(p.paused && v.status === "Accepted") && (
+        <p>Arrival estimate · {fmt(v.eta)}</p>
+      )}
       {v.history.map((x, i) => (
         <div className="ep-item" key={i}>
           <small>{stampText(x.at)}</small> {x.event}
@@ -392,7 +555,7 @@ function VisitCard({
       ))}
       {canChange && (
         <div className="ep-tools">
-          <button onClick={move}>Reschedule</button>
+          {!p.paused && <button onClick={move}>Reschedule</button>}
           <button
             onClick={() =>
               confirm("Cancel this request and release its time?") &&
@@ -403,50 +566,101 @@ function VisitCard({
           </button>
         </div>
       )}
-      {p.staff && active(v) && (
-        <div className="ep-tools">
-          <input
-            value={message}
-            aria-label="Client update"
-            placeholder="Optional client update"
-            maxLength={250}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-          {v.status === "Received" && p.owner && (
-            <button onClick={() => set("Seen")}>Mark seen by Shoaib</button>
-          )}
-          {v.status === "Seen" && (
-            <button className="ep-primary" onClick={() => set("Accepted")}>
-              Accept
-            </button>
-          )}
-          {v.status !== "Accepted" ? (
-            <button onClick={() => set("Declined")}>Decline</button>
-          ) : (
-            <>
-              <input
-                type="datetime-local"
-                aria-label="Arrival in Dubai"
-                value={eta}
-                onChange={(e) => setEta(e.target.value)}
-              />
-              <button disabled={!eta} onClick={() => set("ETA")}>
-                Update ETA
-              </button>
+      {p.staff &&
+        active(v) &&
+        (!v.short || p.owner || v.status === "Accepted") && (
+          <div className="ep-tools">
+            {p.owner && v.short && stamp(v.start) > Date.now() && (
               <button
-                disabled={stamp(v.start) > Date.now()}
                 onClick={() =>
                   confirm(
-                    "Complete this visit? Record actual time separately.",
-                  ) && set("Completed")
+                    "Cancel this short-notice request and release the reserve?",
+                  ) && void change({ action: "cancel", visit: v.id })
                 }
               >
-                Complete visit
+                Cancel urgent request
               </button>
-            </>
-          )}
-        </div>
-      )}
+            )}
+            <input
+              value={message}
+              aria-label="Client update"
+              placeholder="Optional client update"
+              maxLength={250}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+            {v.status === "Received" && p.owner && (
+              <button onClick={() => set("Seen")}>Mark seen by Shoaib</button>
+            )}
+            {v.status === "Seen" && !p.paused && (
+              <button className="ep-primary" onClick={() => set("Accepted")}>
+                Accept
+              </button>
+            )}
+            {v.status === "Accepted" && p.paused ? null : v.status !==
+              "Accepted" ? (
+              <button onClick={() => set("Declined")}>Decline</button>
+            ) : (
+              <>
+                <input
+                  type="datetime-local"
+                  aria-label="Arrival in Dubai"
+                  value={eta}
+                  onChange={(e) => setEta(e.target.value)}
+                />
+                <button disabled={!eta} onClick={() => set("ETA")}>
+                  Update ETA
+                </button>
+                {v.consent?.held ? (
+                  <>
+                    {p.owner && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (
+                            confirm(
+                              "Confirm actual charges of " +
+                                moneyAED(cents(actual)) +
+                                " from reserve? This completes the visit and releases the rest.",
+                            )
+                          )
+                            set("Completed");
+                        }}
+                      >
+                        <label>
+                          Verified actual charge in AED · Max{" "}
+                          {moneyAED(v.consent.held)}
+                          <input
+                            required
+                            type="number"
+                            min="0"
+                            max={v.consent.held / 100}
+                            step=".01"
+                            value={actual}
+                            onChange={(e) => setActual(e.target.value)}
+                          />
+                        </label>
+                        <button disabled={stamp(v.start) > Date.now()}>
+                          Complete & settle
+                        </button>
+                      </form>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    disabled={stamp(v.start) > Date.now()}
+                    onClick={() =>
+                      confirm(
+                        "Complete this visit? Record actual time separately.",
+                      ) && set("Completed")
+                    }
+                  >
+                    Complete visit
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
     </article>
   );
 }
@@ -640,6 +854,7 @@ function WorkEditor({ w, change }: { w?: Work; change: Change }) {
 }
 function Access({ p, change }: { p: ProjectView; change: Change }) {
   const r = p.rates!;
+  const [allowReminders, setAllowReminders] = useState(false);
   function grant(e: Form) {
     const f = fields(e);
     if (
@@ -652,6 +867,7 @@ function Access({ p, change }: { p: ProjectView; change: Change }) {
         email: f.email.trim(),
         lead: !!f.lead,
         finance: !!f.finance,
+        reminders: !!f.reminders,
       });
   }
   function rates(e: Form) {
@@ -676,8 +892,9 @@ function Access({ p, change }: { p: ProjectView; change: Change }) {
       <p>
         Only verified accounts can be added. Everyone can see the project log,
         visit history and handover list. Leads can schedule and see estimates.
-        Billing includes financial documents. Saving an existing address
-        replaces its permissions.
+        Billing includes financial documents and bank transfer reports. For full
+        client access, select both roles. Leave both clear for operations only.
+        Saving an existing address replaces its permissions.
       </p>
       {!p.members?.length && <strong>Staff only · No client access</strong>}
       {p.members?.map((m) => (
@@ -685,6 +902,7 @@ function Access({ p, change }: { p: ProjectView; change: Change }) {
           <span>
             {m.email} · Operations {m.lead && " · Lead"}{" "}
             {m.finance && " · Billing"}
+            {m.remindersApproved && " · Email reminders on"}
           </span>
           <button
             onClick={() =>
@@ -705,8 +923,20 @@ function Access({ p, change }: { p: ProjectView; change: Change }) {
           <input type="checkbox" name="lead" /> Scheduling lead
         </label>
         <label>
-          <input type="checkbox" name="finance" /> Billing
+          <input
+            type="checkbox"
+            name="finance"
+            checked={allowReminders}
+            onChange={(e) => setAllowReminders(e.target.checked)}
+          />{" "}
+          Billing
         </label>
+        {p.billing && allowReminders && (
+          <label>
+            <input type="checkbox" name="reminders" /> I have permission to send
+            billing reminders to this billing contact.
+          </label>
+        )}
         <button>Save access</button>
       </form>
       <details>
@@ -979,7 +1209,7 @@ export function EventProject({
     "Work log",
     "Inventory",
     "Documents",
-    ...(p.finance ? ["Billing"] : []),
+    ...(p.finance ? [p.billing ? "Billing & payments" : "Billing"] : []),
     ...(p.staff ? ["Activity"] : []),
     ...(p.owner ? ["Access"] : []),
   ];
@@ -1007,7 +1237,14 @@ export function EventProject({
           </label>
         </div>
       )}
-      <div className="ep-hero">
+      <div
+        className={
+          "ep-hero" +
+          (tab === "Billing & payments" || tab === "Visits"
+            ? " ep-compact"
+            : "")
+        }
+      >
         <small>PRIVATE PROJECT · DUBAI TIME</small>
         <h2>{p.title}</h2>
         <p>{p.summary}</p>
@@ -1038,7 +1275,7 @@ export function EventProject({
           </div>
         </div>
         <div className="ep-tools">
-          {p.lead && (
+          {p.lead && !p.paused && (
             <button
               onClick={() => {
                 show("Visits");
@@ -1065,6 +1302,9 @@ export function EventProject({
           </button>
         </div>
       </div>
+      {tab === "Overview" && (
+        <PaymentNotice p={p} open={() => show("Billing & payments")} />
+      )}
       <div className="ep-tools">
         {options.map((t) => (
           <button
@@ -1135,7 +1375,15 @@ export function EventProject({
         )}
         {tab === "Visits" && (
           <>
-            {p.lead && schedule && (
+            {p.paused && (
+              <PaymentNotice p={p} open={() => show("Billing & payments")} />
+            )}
+            {p.lead && !p.paused && !schedule && (
+              <button className="ep-primary" onClick={() => edit({})}>
+                Request a visit
+              </button>
+            )}
+            {p.lead && !p.paused && schedule && (
               <Schedule
                 key={schedule.replace?.id || schedule.suggestion?.id || "new"}
                 p={p}
@@ -1145,7 +1393,7 @@ export function EventProject({
                 preview={!!preview}
               />
             )}
-            {!p.staff && (
+            {!p.staff && !p.paused && (
               <details>
                 <summary>Suggest a time to the project lead</summary>
                 <p>
@@ -1213,7 +1461,7 @@ export function EventProject({
                 <p>
                   {fmt(s.start)} · {s.minutes} min · {s.location} · {s.purpose}
                 </p>
-                {p.lead && !s.closed && (
+                {p.lead && !p.paused && !s.closed && (
                   <>
                     <button onClick={() => edit({ suggestion: s })}>
                       Review estimate
@@ -1293,6 +1541,14 @@ export function EventProject({
               <button onClick={() => void download(d.key)}>Download PDF</button>
             </div>
           ))}
+        {tab === "Billing & payments" && p.finance && p.billing && (
+          <EventPayments
+            p={p}
+            preview={!!preview}
+            change={change}
+            download={download}
+          />
+        )}
         {tab === "Billing" &&
           p.finance &&
           p.financial.map((line, i) => (
@@ -1313,7 +1569,7 @@ export function EventProject({
         {tab === "Access" && p.owner && (
           <>
             <Inbox />
-            <Access p={p} change={change} />
+            <Access key={p.version} p={p} change={change} />
           </>
         )}
       </fieldset>

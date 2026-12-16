@@ -1,3 +1,9 @@
+import {
+  billingInputs,
+  applyBilling,
+  billingView,
+  paused,
+} from "./event-billing.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { staffRole, type Context } from "./auth.js";
@@ -6,6 +12,8 @@ import { HttpError } from "./policy.js";
 import { append, bucket, read, type RecordData } from "./event-ledger.js";
 import {
   active,
+  visitPrice,
+  termsKey,
   allowed,
   estimate,
   kinds,
@@ -36,6 +44,7 @@ const local = z
 const text = z.string().trim().min(1).max(420),
   amount = z.number().int().nonnegative().max(1000000);
 const input = z.discriminatedUnion("action", [
+  ...billingInputs,
   z.object({
     action: z.literal("open"),
     preview: z.enum(["lead", "billing", "operations"]).optional(),
@@ -54,6 +63,7 @@ const input = z.discriminatedUnion("action", [
     email: z.email(),
     lead: z.boolean(),
     finance: z.boolean(),
+    reminders: z.boolean().optional(),
   }),
   z.object({ action: z.literal("revoke"), member: id }),
   z.object({
@@ -69,6 +79,9 @@ const input = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("request"),
+    path: z.enum(["standard", "short"]).optional(),
+    accept: z.literal(true).optional(),
+    policy: z.string().max(180).optional(),
     replace: id.optional(),
     suggestion: id.optional(),
     start: local,
@@ -88,6 +101,8 @@ const input = z.discriminatedUnion("action", [
     status: z.enum(["Seen", "Accepted", "Declined", "Completed", "ETA"]),
     eta: local.optional(),
     message: z.string().trim().max(250),
+    actual: amount.optional(),
+    verified: z.literal(true).optional(),
   }),
   z.object({
     action: z.literal("part"),
@@ -162,6 +177,7 @@ export function projectView(
   busy: Window[],
 ): ProjectView {
   const p = r.project!;
+  const billing = r.settlement ? billingView(r, a.owner) : undefined;
   return {
     id: r.id,
     version: r.version,
@@ -179,12 +195,20 @@ export function projectView(
     updates: p.updates,
     log: p.log,
     documents: p.documents.filter((d) => a.finance || d.kind === "Project"),
-    financial: a.finance ? p.financial : [],
+    financial: a.finance && !billing ? p.financial : [],
+    ...(billing
+      ? { paused: paused(billing), ...(a.finance ? { billing } : {}) }
+      : {}),
     ...(a.owner ? { members: p.members } : {}),
+    ...(a.lead || a.staff ? { terms: r.settlement?.terms } : {}),
     ...(a.staff || a.lead ? { rates: p.rates } : {}),
     busy: a.lead ? busy : [],
-    visits: p.visits.map(({ estimate, limitFils, ...v }) =>
-      a.finance || a.lead ? { ...v, estimate, limitFils } : v,
+    visits: p.visits.map(({ estimate, limitFils, consent, settled, ...v }) =>
+      a.staff
+        ? { ...v, estimate, limitFils, consent, settled }
+        : a.finance || a.lead
+          ? { ...v, estimate, limitFils, ...(a.finance ? { settled } : {}) }
+          : v,
     ),
   };
 }
@@ -202,7 +226,27 @@ export function applyChange(
   b: Change,
   busy: Window[],
   now = Date.now(),
+  actor = "",
 ) {
+  if (
+    b.action === "transfer" ||
+    b.action === "unmatched" ||
+    b.action === "verify-bank" ||
+    b.action === "apply-reserve" ||
+    b.action === "charge"
+  )
+    return applyBilling(r, a, b, now, actor);
+  if (
+    r.settlement &&
+    (b.action === "request" ||
+      b.action === "suggest" ||
+      (b.action === "status" &&
+        ["Accepted", "ETA", "Completed"].includes(b.status)))
+  )
+    requireValid(
+      !paused(billingView(r, false), now),
+      "New services are paused. Please contact your project lead.",
+    );
   const p = r.project!,
     at = new Date(now).toISOString();
   const update = (text: string) => p.updates.unshift({ at, text });
@@ -247,6 +291,14 @@ export function applyChange(
         "Cancel the existing request before changing its type.",
       );
     }
+    const terms = r.settlement?.terms;
+    const short = b.path === "short";
+    if (terms)
+      requireValid(
+        b.accept && b.policy === termsKey(p.rates, terms) && actor,
+        "Review and accept the current service terms.",
+      );
+    else requireValid(!short, "Short-notice requests are unavailable.");
     const blocks = [
       ...busy,
       ...p.visits.filter((v) => active(v) && v !== old).map(reserved),
@@ -257,16 +309,55 @@ export function applyChange(
         { start: b.start, minutes: b.minutes + b.limit },
         now,
         blocks,
+        b.path,
       ) && b.minutes >= p.rates.min,
-      "Choose a free time in the service period, at least 24 hours ahead.",
+      short
+        ? "Select an open time within the next 24 hours, including any extension."
+        : "Choose a free time in the service period, at least 24 hours ahead.",
     );
-    const q = estimate(p.rates, b.kind, b.minutes, usable(p.visits, old?.id));
-    const limitFils = estimate(
-      p.rates,
-      b.kind,
-      b.minutes + b.limit,
-      usable(p.visits, old?.id),
-    ).estimate;
+    const price = (minutes: number) =>
+      terms
+        ? visitPrice(
+            p.rates,
+            terms,
+            b.kind,
+            { start: b.start, minutes },
+            usable(p.visits, old?.id),
+            now,
+          )
+        : {
+            ...estimate(p.rates, b.kind, minutes, usable(p.visits, old?.id)),
+            rush: 0,
+            outside: 0,
+            overnight: false,
+          };
+    const quoted = price(b.minutes),
+      maximum = price(b.minutes + b.limit),
+      limitFils = maximum.estimate;
+    const held = short && !quoted.overnight && terms ? limitFils : 0;
+    if (short && !quoted.overnight && terms) {
+      const account = billingView(r, false);
+      requireValid(
+        account.reserve - account.reserved >=
+          Math.max(held, terms.reserveMinimum),
+        "Short-notice support needs a verified reserve. Please contact the billing lead.",
+      );
+    }
+    const q = { credit: quoted.credit, estimate: quoted.estimate };
+    const consent = terms
+      ? {
+          by: actor,
+          at,
+          terms: { ...terms },
+          first: p.rates.first,
+          extra: p.rates.extra,
+          outside: quoted.outside,
+          rush: quoted.rush,
+          maxOutside: maximum.outside,
+          held,
+        }
+      : undefined;
+
     requireValid(
       q.credit === b.credit &&
         q.estimate === b.estimate &&
@@ -289,6 +380,8 @@ export function applyChange(
       location: b.location,
       purpose: b.purpose,
       ...q,
+      short,
+      consent,
       limitFils,
       status: "Received",
       history: [
@@ -298,17 +391,29 @@ export function applyChange(
     return;
   }
   if (b.action === "cancel") {
-    permission(a.lead);
     const v = visitFor(p, b.visit);
-    modify(v);
+    if (a.owner && v.short)
+      requireValid(
+        active(v) && stamp(v.start) > now,
+        "Only pending or future urgent visits can be cancelled.",
+      );
+    else {
+      permission(a.lead);
+      modify(v);
+    }
     v.status = "Cancelled";
-    v.history.push({ at, event: "Cancelled by project lead" });
+    v.history.push({
+      at,
+      event: a.owner ? "Cancelled by Shoaib" : "Cancelled by project lead",
+    });
     return;
   }
   permission(a.staff);
   if (b.action === "status") {
     const v = visitFor(p, b.visit);
     requireValid(active(v), "Request already closed.");
+    if (v.short && (b.status === "Accepted" || b.status === "Declined"))
+      permission(a.owner);
     if (b.status === "Seen") {
       permission(a.owner);
       requireValid(v.status === "Received", "Already reviewed.");
@@ -334,6 +439,46 @@ export function applyChange(
       );
       v.eta = b.eta;
     } else v.status = b.status;
+    if (b.status === "Completed" && v.consent?.held) {
+      permission(a.owner);
+      requireValid(
+        b.verified && b.actual !== undefined && b.actual <= v.consent.held,
+        "Verify actual charges within the reserved limit.",
+      );
+      if (b.actual) {
+        const ref =
+          "Visit " + v.start.replace("T", " ") + " · " + v.id.slice(0, 8);
+        const who = actor || v.id;
+        applyBilling(
+          r,
+          a,
+          {
+            action: "charge",
+            ref,
+            amount: b.actual,
+            label: v.kind + " · " + v.start.replace("T", " "),
+            visit: v.id,
+            due: localTime(now).slice(0, 10),
+            confirmed: true,
+          },
+          now,
+          who,
+        );
+        applyBilling(
+          r,
+          a,
+          {
+            action: "apply-reserve",
+            bill: ref,
+            amount: b.actual,
+            confirmed: true,
+          },
+          now,
+          who,
+        );
+      }
+      v.settled = b.actual;
+    }
     const label =
       b.status === "Seen"
         ? "Seen by Shoaib"
@@ -513,14 +658,12 @@ async function calendar(ctx: Context, p: Project, skip: string[] = []) {
       }),
     ),
   );
-  return occupied
-    .flat()
-    .map((v) => ({
-      start: localTime(Date.parse(v.starts_at)),
-      minutes: Math.ceil(
-        (Date.parse(v.ends_at) - Date.parse(v.starts_at)) / 60000,
-      ),
-    }));
+  return occupied.flat().map((v) => ({
+    start: localTime(Date.parse(v.starts_at)),
+    minutes: Math.ceil(
+      (Date.parse(v.ends_at) - Date.parse(v.starts_at)) / 60000,
+    ),
+  }));
 }
 async function findMember(ctx: Context, email: string) {
   for (let page = 1; ; page++) {
@@ -562,19 +705,17 @@ export async function eventProject(ctx: Context, raw: unknown) {
     .parse(raw);
   if (op.action === "access") {
     permission(!ctx.role && ctx.user.email_confirmed_at && ctx.user.email);
-    const result = await store
-      .from(bucket)
-      .upload(
-        "access/" + ctx.user.id,
-        Buffer.from(
-          JSON.stringify({
-            project: z.object({ project: text }).parse(raw).project,
-            email: ctx.user.email,
-            at: new Date().toISOString(),
-          }),
-        ),
-        { upsert: false, contentType: "application/json" },
-      );
+    const result = await store.from(bucket).upload(
+      "access/" + ctx.user.id,
+      Buffer.from(
+        JSON.stringify({
+          project: z.object({ project: text }).parse(raw).project,
+          email: ctx.user.email,
+          at: new Date().toISOString(),
+        }),
+      ),
+      { upsert: false, contentType: "application/json" },
+    );
     if (
       result.error &&
       !/duplicate|exists|conflict/i.test(result.error.message)
@@ -588,19 +729,17 @@ export async function eventProject(ctx: Context, raw: unknown) {
       const user = id.parse(op.id);
       const file = check(await store.from(bucket).download("access/" + user));
       check(
-        await store
-          .from(bucket)
-          .upload(
-            "resolved/" + user + "/" + randomUUID() + ".json",
-            Buffer.from(
-              JSON.stringify({
-                request: JSON.parse(await file.text()),
-                by: ctx.user.id,
-                at: new Date().toISOString(),
-              }),
-            ),
-            { upsert: false, contentType: "application/json" },
+        await store.from(bucket).upload(
+          "resolved/" + user + "/" + randomUUID() + ".json",
+          Buffer.from(
+            JSON.stringify({
+              request: JSON.parse(await file.text()),
+              by: ctx.user.id,
+              at: new Date().toISOString(),
+            }),
           ),
+          { upsert: false, contentType: "application/json" },
+        ),
       );
       check(await store.from(bucket).remove(["access/" + user]));
       return { ok: true };
@@ -702,9 +841,22 @@ export async function eventProject(ctx: Context, raw: unknown) {
           }),
       );
       p.members = p.members.filter((m) => m.id !== member);
-      p.members.push({ id: member, email, finance: b.finance, lead: b.lead });
+      p.members.push({
+        id: member,
+        email,
+        finance: b.finance,
+        lead: b.lead,
+        ...(r.settlement && b.finance && b.reminders
+          ? {
+              remindersApproved: {
+                at: new Date().toISOString(),
+                by: ctx.user.id,
+              },
+            }
+          : {}),
+      });
     }
-  } else applyChange(r, a, b, busy);
+  } else applyChange(r, a, b, busy, Date.now(), ctx.user.id);
   const what = b.action === "status" ? b.status : b.action;
   const target =
     b.action === "grant"

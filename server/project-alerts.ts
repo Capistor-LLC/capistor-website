@@ -9,6 +9,11 @@ type DB = ReturnType<typeof database>;
 const day = 86400000;
 const admin = "https://capistortechnologies.com/admin/commerce?section=";
 const labels: Record<string, string> = {
+  transfer: "Bank transfer reported",
+  "verify-bank": "Transfer verified",
+  "apply-reserve": "Reserve applied",
+  charge: "Agreed service posted",
+  unmatched: "Transfer needs review",
   request: "Visit requested",
   suggest: "Time suggested",
   dismiss: "Suggestion reviewed",

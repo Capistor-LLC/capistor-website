@@ -1,3 +1,4 @@
+import { invoiceReminders } from "../server/event-reminders.ts";
 import { assessSessions } from "../server/session-review.ts";
 import { suggest } from "../server/intake.ts";
 import { createServer } from 'node:http';
@@ -19,6 +20,8 @@ const redirects = { '/products': '/work', '/capabilities': '/services', '/blog':
 export default {
   async scheduled(controller, env, ctx) {
     if (controller.cron === '*/10 * * * *' && env.DEPLOYMENT_ENV === 'production') {
+      ctx.waitUntil(invoiceReminders(database(), controller.scheduledTime)
+        .catch(() => console.error('Private reminder job needs review.')));
       ctx.waitUntil(notifyOwner(database(), controller.scheduledTime,true)
         .catch(() => console.error('Private project alerts deferred until the next window.')));
       ctx.waitUntil(notifyOwner(database(), controller.scheduledTime)

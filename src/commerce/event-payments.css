@@ -1,0 +1,174 @@
+.ep .ep-due {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  background: #fff6e4;
+  color: #75450a;
+  border: 1px solid #efdbb3;
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin: 14px 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ep .ep-due button {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 6px;
+}
+.ep .ep-due button:hover {
+  color: white;
+}
+.ep-pay {
+  font-variant-numeric: tabular-nums;
+}
+.ep-pay .pay-head,
+.ep-pay .pay-block,
+.ep-pay .pay-form {
+  border: 1px solid #d6e2e5;
+  padding: clamp(16px, 2.3vw, 28px);
+  border-radius: 16px;
+  background: white;
+  margin: 0 0 14px;
+}
+.ep-pay .pay-head {
+  background: linear-gradient(115deg, #fff 48%, #e5f7f3);
+  border-color: #bfded9;
+}
+.ep-pay .pay-value {
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+  font-weight: 750;
+  margin-top: 9px;
+}
+.ep-pay .pay-kicker {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #10655f;
+  font-weight: 800;
+}
+.ep-pay .pay-pending {
+  color: #744709;
+  background: #fff1d4;
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ep-pay .pay-note {
+  font-size: 13px;
+  border-top: 1px solid #d4e3e4;
+  margin-bottom: 0;
+  padding-top: 12px;
+}
+.ep-pay .pay-body {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+}
+.ep-pay .pay-block {
+  padding: 18px 22px;
+}
+.ep-pay summary {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.ep-pay summary > span {
+  float: right;
+  font-size: 14px;
+}
+.ep-pay h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.ep-pay dl {
+  margin: 14px 0;
+}
+.ep-pay dl div,
+.ep-pay .pay-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.ep-pay dt {
+  color: #476075;
+}
+.ep-pay dd {
+  white-space: nowrap;
+  margin: 0;
+  font-weight: 650;
+}
+.ep-pay .pay-total {
+  font-weight: 700;
+  color: #075e56;
+  border-top: 1px solid #dae4e7;
+  padding: 14px 0;
+}
+.ep-pay section details {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #dae4e7;
+  padding: 12px 0 0;
+  border-radius: 0;
+}
+.ep-pay section summary {
+  color: #176962;
+  font-size: 14px;
+}
+@container (max-width:710px) {
+  .ep-pay .pay-body {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+.ep-pay {
+  container-type: inline-size;
+}
+@media (max-width: 760px) {
+  .ep-pay .pay-body {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ep-pay .pay-block {
+    padding: 15px;
+  }
+  .ep-pay .ep-tools button {
+    width: 100%;
+  }
+  .ep-pay summary > span {
+    font-size: 12px;
+  }
+}
+.ep .ep-compact {
+  padding: 16px 22px;
+}
+.ep .ep-compact h2 {
+  font-size: clamp(19px, 2vw, 25px);
+  margin: 4px 0;
+}
+.ep .ep-compact > p,
+.ep .ep-compact > .ep-grid,
+.ep .ep-compact > .ep-tools {
+  display: none;
+}
+.ep label.ep-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 76ch;
+  margin: 16px 0;
+  color: #194841;
+}
+.ep .ep-consent input[type="checkbox"] {
+  flex: none;
+  height: 18px;
+  width: 18px;
+  accent-color: #106d65;
+}
