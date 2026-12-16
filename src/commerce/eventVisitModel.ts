@@ -108,10 +108,25 @@ export type Project = Content & {
   visits: Visit[];
   updates: { at: string; text: string }[];
 };
+export type ProjectMedia = {
+  banner: string;
+  brand: string;
+  rights: string;
+  items: {
+    id: string;
+    row?: string;
+    date: string;
+    time?: string;
+    title: string;
+    note: string;
+    kind: "photo" | "video";
+  }[];
+};
 export type ProjectView = Omit<
   Project,
   "members" | "rates" | "audit" | "deadlines"
 > & {
+  media?: ProjectMedia;
   audit?: Audit[];
   id: string;
   version: number;

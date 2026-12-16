@@ -62,7 +62,25 @@ Open a support or refund ticket by emailing inquiry@capistortechnologies.com fro
 These terms are governed by the laws of the United Arab Emirates. The parties will first try in good faith for 30 days to resolve a dispute through the recorded support process. If unresolved, the courts of Dubai have jurisdiction, subject always to any mandatory consumer forum or right that applies. Nothing in these terms excludes a right to contact a competent consumer-protection or regulatory authority.
 
 17. GENERAL
-If a clause is unenforceable, it will be adjusted only as far as necessary and the remaining clauses continue. A delay in enforcing a right is not a waiver. You may not transfer an order without Capistor's written consent; Capistor may use qualified employees and subcontractors while remaining responsible for the agreed work. Changes to an existing order require the recorded agreement of both parties. Website policy updates do not rewrite the terms saved with an earlier order.`;
+If a clause is unenforceable, it will be adjusted only as far as necessary and the remaining clauses continue. A delay in enforcing a right is not a waiver. You may not transfer an order without Capistor's written consent; Capistor may use qualified employees and subcontractors while remaining responsible for the agreed work. Changes to an existing order require the recorded agreement of both parties. Website policy updates do not rewrite the terms saved with an earlier order.
+
+18. INSPECTIONS, REPAIRS AND SITE SUPPORT
+
+For new work agreed from 16 December 2026. The accepted quotation, written service agreement and approved changes govern the job. Their specific terms take priority over general website or booking rules, subject to mandatory rights. New rates, deposits and booking policies apply only to future work you agree to. They do not change an existing package, invoice or payment schedule.
+
+WHAT A VISIT COVERS
+
+Your quote sets the equipment, locations, checkpoints, reports, included time, support hours and any credits for combined visits. Please arrange access and share known faults. We record the condition and your observations, perform the agreed checks where possible and note any limits. A condition report records what we observed. It does not certify equipment or promise a repair, continuous cover or a response time unless expressly agreed.
+
+AUTHORISING A REPAIR
+
+Before a repair, we record the fault and obtain your documented approval of the proposed work, price or spending limit, expected timing and warranty. We ask again before exceeding that limit or adding parts, repeat visits, extended diagnosis, out-of-hours work or other extras. Transport, storage, handling, insurance and customs are included only if agreed. A booking request alone does not confirm attendance or authorise a charge.
+
+PAYMENT AND HANDOVER
+
+We follow the agreed payment milestones and apply verified advances and credits once. Any authorised reserve is held separately and only verified, agreed charges are deducted. Unused holds are released. We document completed work, checks and unresolved issues. The invoice lists labour and any parts replaced, their prices and whether they were new, used or refurbished. Repair and parts warranties apply as agreed, with all mandatory protections preserved. Report any recurring fault so we can review it.
+
+Project photos, videos and records remain subject to the rights of the client and other rights holders. Access and downloads are for authorised project use only. We do not use them publicly without prior recorded permission. Unauthorised access, copying and distribution are prohibited.`;
 
 export const REFUND_POLICY = `REFUND AND QUALITY GUARANTEE POLICY
 Effective date: 14 November 2026
@@ -82,6 +100,10 @@ Because digital files are released immediately after verified payment, change-of
 
 CUSTOM SERVICES
 Before work begins, a cancelled fixed-price service is refunded in full, less only a non-refundable third-party charge that was clearly disclosed and specifically authorised. After work begins, Capistor provides an itemised record and refunds the unearned balance after deducting accepted work and authorised non-cancellable third-party costs. If Capistor cancels for reasons not caused by your breach, you receive all undelivered prepaid amounts. A consultation cancelled by Capistor may be rebooked or refunded in full.
+
+REPAIRS AND SITE VISITS
+
+For new work agreed from 16 December 2026, the accepted quote and approved booking terms govern notice, changes and cancellations. The missed-consultation rule does not automatically apply to a site visit. A request alone incurs no fee. On cancellation, we itemise agreed work performed and authorised non-recoverable costs, apply any agreed credits and return the unused prepaid balance as applicable. We release unused reserve holds on decline, approved cancellation or completion. Earlier agreements and mandatory rights remain unchanged.
 
 WHAT THE GUARANTEE DOES NOT COVER
 The guarantee does not cover a failure caused solely by: a change made after delivery by the customer or an unauthorised third party; fabrication, assembly or component substitution that does not follow the approved production package; use outside ratings or disclosed environmental limits; incorrect installation, accident, abuse or normal wear; counterfeit parts; or a material requirement withheld before acceptance. Capistor bears the responsibility to explain and document any exclusion it relies on. A mixed-cause problem remains covered to the extent caused by Capistor.

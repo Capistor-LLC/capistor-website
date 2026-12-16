@@ -1,3 +1,4 @@
+import { projectMedia } from "../server/event-media.ts";
 import { invoiceReminders } from "../server/event-reminders.ts";
 import { assessSessions } from "../server/session-review.ts";
 import { suggest } from "../server/intake.ts";
@@ -45,7 +46,9 @@ export default {
     }
     const route=url.pathname.replace(/^\/ar(?=\/|$)/,"")||"/";
     let response;
-    if (url.pathname === '/api/brief') {
+    if (url.pathname === '/api/project-media') {
+      response = await projectMedia(request);
+    } else if (url.pathname === '/api/brief') {
       response = await suggest(request, env.AI, env.APP_ORIGIN);
     } else if (url.pathname === '/api/commerce') {
       response = await handleAsNodeRequest(8080, request);

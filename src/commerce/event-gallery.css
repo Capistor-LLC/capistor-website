@@ -1,0 +1,292 @@
+.ep .eg-cover {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #071c1c;
+  border-radius: 18px 18px 0 0;
+  aspect-ratio: 3;
+  display: flex;
+  align-items: center;
+}
+.eg-cover img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+}
+.ep .eg-cover > div {
+  padding-inline: 5%;
+  color: #fff7e5;
+}
+.ep .eg-cover small {
+  font-size: clamp(10px, 1.12cqw, 14px);
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  color: #e0c68b;
+  font-weight: 700;
+}
+.ep .eg-cover h2 {
+  color: inherit;
+  font:
+    500 5.5cqw/1.1 Georgia,
+    serif;
+  letter-spacing: 0.05em;
+  margin: 1.5cqw 0 2.4cqw;
+}
+.ep .eg-cover h2 span {
+  display: none;
+}
+.ep .eg-cover em {
+  display: block;
+  font:
+    normal 3.35cqw/1.26 Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+.ep .eg-cover button {
+  padding: 8px 14px;
+  background: transparent;
+  border: 1px solid #c0a874;
+  color: #fff5df;
+  border-radius: 6px;
+  font-size: clamp(13px, 1.34cqw, 16px);
+}
+.ep .eg-cover button:hover {
+  background: #ecd9ac;
+  color: #102326;
+}
+.ep .ep-hero.eg-summary {
+  background: #0c2628;
+  border-radius: 0 0 18px 18px;
+  border-top: 1px solid #a78c5a;
+  padding-block: 19px;
+}
+.ep .ep-hero.eg-summary small {
+  color: #e5cc97;
+}
+.ep .ep-hero.eg-summary p {
+  margin: 5px 0;
+  max-width: 90ch;
+  color: #edf2ed;
+}
+.ep .ep-hero.eg-summary progress {
+  accent-color: #dfbf81;
+}
+.ep .ep-hero.eg-summary progress::-webkit-progress-value {
+  background: #dfbf81;
+}
+.ep .eg-list {
+  margin-block: 18px;
+}
+.eg-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+.ep .eg-inline .eg-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
+  gap: 12px;
+}
+.ep button.eg-tile {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: white;
+  color: #142e35;
+  text-align: left;
+  border: 1px solid #cedcd9;
+  border-radius: 13px;
+}
+.ep button.eg-tile:hover {
+  background: #f3f9f7;
+  border-color: #376a64;
+}
+.ep .eg-thumb {
+  position: relative;
+  aspect-ratio: 1.55;
+  width: 100%;
+  background: #11282b;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.eg-thumb img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.eg-thumb span {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  padding: 4px 9px;
+  background: #0c2023ea;
+  color: white;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.eg-caption {
+  padding: 13px;
+}
+.ep .eg-caption strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.4;
+  margin-top: 5px;
+}
+.ep .eg-caption small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.ep .eg-rights {
+  border-top: 1px solid #ccdcd9;
+  margin: 15px 0 0;
+  padding-top: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+html:has(.eg-dialog[open]) {
+  overflow: hidden;
+}
+.ep dialog.eg-dialog {
+  width: min(1360px, 96vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  border: none;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+}
+.ep .eg-dialog::backdrop {
+  background: #041315e8;
+}
+.ep .eg-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #0b2023;
+  color: white;
+  padding: 10px 16px;
+}
+.ep .eg-bar button {
+  border: 1px solid #ffffff50;
+  background: #0b2023;
+  color: white;
+  min-width: 42px;
+  font-size: 18px;
+  padding: 6px 13px;
+}
+.ep .eg-bar button:last-child {
+  margin-inline-start: auto;
+  font-size: 15px;
+}
+.ep .eg-bar button:hover {
+  background: #285250;
+}
+.ep .eg-stage {
+  background: #061416;
+  height: min(64dvh, 860px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #fffaeb;
+  text-align: center;
+}
+.ep .eg-stage > span,
+.ep .eg-stage > button {
+  display: inline-block;
+  margin: 10vh auto;
+}
+.ep .eg-stage img,
+.ep .eg-stage video {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+.ep .eg-info {
+  padding: 12px clamp(14px, 3vw, 34px) 21px;
+}
+.ep .eg-info .ep-tools {
+  margin: 0;
+  gap: 7px;
+}
+.ep .eg-info button {
+  min-width: 38px;
+  padding: 6px 11px;
+}
+.ep .eg-info a {
+  padding: 8px 12px;
+  background: #0e625e;
+  color: white;
+  border-radius: 7px;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 14px;
+}
+.ep .eg-info h3 {
+  margin: 7px 0 3px;
+}
+.ep .eg-info p {
+  margin: 4px 0;
+}
+.ep .eg-info .eg-rights {
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  .ep .eg-cover {
+    aspect-ratio: 1.78;
+  }
+  .eg-cover img {
+    width: 145%;
+    max-width: none;
+    inset: auto 0 auto auto;
+    mask-image: linear-gradient(to left, #000 0 30%, transparent 64%);
+  }
+  .ep .eg-cover h2 {
+    font-size: 7.1cqw;
+    margin: 2.8cqw 0 5cqw;
+  }
+  .ep .eg-cover em {
+    font-size: 4.7cqw;
+  }
+  .ep .eg-cover button {
+    padding: 7px 10px;
+  }
+  .ep .eg-stage {
+    height: 52dvh;
+  }
+  .ep .eg-stage.eg-video {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    max-height: 65dvh;
+  }
+  .ep .eg-info .ep-between {
+    gap: 6px;
+  }
+  .ep .eg-info button {
+    min-width: 34px;
+    padding: 7px 9px;
+  }
+  .ep .eg-inline .eg-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eg-inline .eg-caption {
+    padding: 9px;
+  }
+  .ep .eg-inline .eg-caption strong {
+    font-size: 14px;
+  }
+}

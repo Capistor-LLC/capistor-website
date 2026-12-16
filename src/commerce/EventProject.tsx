@@ -1,3 +1,4 @@
+import { GalleryCover, GalleryGrid, GalleryViewer } from "./EventGallery";
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { EventPayments, PaymentNotice } from "./EventPayments";
 import { supabase } from "../lib/supabase";
@@ -1089,6 +1090,7 @@ export function EventProject({
   onRevision?: () => void;
 }) {
   const [p, set] = useState<ProjectView>();
+  const [selected, openItem] = useState("");
   const [tab, show] = useState("Overview"),
     [preview, mode] = useState("");
   const [error, fail] = useState(""),
@@ -1111,6 +1113,7 @@ export function EventProject({
     set(undefined);
     edit(undefined);
     show("Overview");
+    openItem("");
     fail("");
     function refresh() {
       load()
@@ -1207,6 +1210,7 @@ export function EventProject({
     "Overview",
     "Visits",
     "Work log",
+    ...(p.media ? ["Gallery"] : []),
     "Inventory",
     "Documents",
     ...(p.finance ? [p.billing ? "Billing & payments" : "Billing"] : []),
@@ -1237,16 +1241,34 @@ export function EventProject({
           </label>
         </div>
       )}
+      {p.media && tab === "Overview" && (
+        <GalleryCover key={p.id} p={p} show={() => show("Gallery")} />
+      )}
+      {p.media && selected && (
+        <GalleryViewer
+          p={p}
+          selected={selected}
+          open={openItem}
+          close={() => openItem("")}
+        />
+      )}
       <div
         className={
           "ep-hero" +
+          (p.media && tab === "Overview" ? " eg-summary" : "") +
           (tab === "Billing & payments" || tab === "Visits"
             ? " ep-compact"
             : "")
         }
       >
-        <small>PRIVATE PROJECT · DUBAI TIME</small>
-        <h2>{p.title}</h2>
+        {p.media && tab === "Overview" ? (
+          <small>PROJECT OVERVIEW · DUBAI TIME</small>
+        ) : (
+          <>
+            <small>PRIVATE PROJECT · DUBAI TIME</small>
+            <h2>{p.title}</h2>
+          </>
+        )}
         <p>{p.summary}</p>
         <div className="ep-grid">
           {[
@@ -1495,6 +1517,7 @@ export function EventProject({
             ))}
           </>
         )}
+        {tab === "Gallery" && p.media && <GalleryGrid p={p} open={openItem} />}
         {tab === "Work log" && (
           <>
             <div className="ep-tools">
@@ -1522,6 +1545,7 @@ export function EventProject({
                     {hours(w.included)} included · {hours(w.billable)} billable
                   </strong>
                   {!!w.excluded && " · " + w.excluded + " min excluded"}
+                  {p.media && <GalleryGrid p={p} row={w.row} open={openItem} />}
                   {p.staff && !w.opening && (
                     <WorkEditor w={w} change={change} />
                   )}

@@ -140,7 +140,7 @@ function permission(ok: unknown): asserts ok {
   if (!ok)
     throw new HttpError(403, "This action requires a different project role.");
 }
-function access(ctx: Context, p: Project) {
+export function projectAccess(ctx: Context, p: Project) {
   if (ctx.role) {
     staffRole(ctx, ["admin", "owner"]);
     return {
@@ -156,7 +156,7 @@ function access(ctx: Context, p: Project) {
   if (!m || !ctx.user.email_confirmed_at) throw unavailable();
   return { staff: false, owner: false, lead: m.lead, finance: m.finance };
 }
-type Access = ReturnType<typeof access>;
+type Access = ReturnType<typeof projectAccess>;
 // The imported counts already include every opening work entry. Only a
 // completed physical visit changes them, regardless of how many rows it has.
 function locationCounts(p: Project) {
@@ -182,6 +182,7 @@ export function projectView(
     id: r.id,
     version: r.version,
     ...a,
+    ...(r.gallery && !r.shared && !r.hash ? { media: r.gallery.view } : {}),
     locations: locationCounts(p),
     suggestions: p.suggestions,
     ...(a.staff ? { audit: p.audit } : {}),
@@ -785,7 +786,7 @@ export async function eventProject(ctx: Context, raw: unknown) {
   const r = await read(store, id.parse(op.id)),
     p = r.project;
   if (!p) throw unavailable();
-  const a = access(ctx, p);
+  const a = projectAccess(ctx, p);
   if (b.action === "open" && b.preview) {
     permission(a.owner);
     const lead = b.preview !== "operations";

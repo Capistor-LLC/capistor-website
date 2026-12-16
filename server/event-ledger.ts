@@ -15,6 +15,7 @@ import {
 export const bucket = "event-records-private";
 type Store = ReturnType<typeof database>["storage"];
 export type RecordData = Omit<RecordView, "link"> & {
+  gallery?: import("./event-media.js").Gallery;
   settlement?: import("./event-billing.js").Settlement;
   visitBlocks?: Record<string, string[]>;
   project?: import("../src/commerce/eventVisitModel.js").Project;
