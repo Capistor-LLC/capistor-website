@@ -1,3 +1,4 @@
+import {AssignedEvents} from "./EventProject";
 import PartsPanel from "./PartsPanel";
 import CallReservationPanel from "./CallReservationPanel";
 import { consultationSlug, dubaiTimezone } from "./consultation";
@@ -68,6 +69,7 @@ export function PrivatePage({
 export function Portal() {
   const tr=useCopy();
   const { user, signOut, isAdmin } = useAuth();
+  const [assigned,count]=useState(0);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const [billingError, setBillingError] = useState('');
@@ -109,6 +111,7 @@ export function Portal() {
           </button>
         </div>
       </header>
+      {!isAdmin&&<AssignedEvents key={user?.id} onList={count}/>}
       {error ? (
         <Notice error>
           {tr(error)}{" "}
@@ -144,7 +147,7 @@ export function Portal() {
             </Link>
           ))}
         </div>
-      ) : (
+      ) : assigned?null:(
         <section className="empty-shop">
           <h2>{tr("Your next project starts here.")}</h2>
           <p>

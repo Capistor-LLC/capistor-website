@@ -70,6 +70,7 @@ export type RecordView = {
   shared: number;
   expires: string;
   link?: string;
+  managed?: boolean;
 };
 export type Report = Pick<Profile, "client" | "project" | "ref"> & {
   rows: Entry[];

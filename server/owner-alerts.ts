@@ -1,3 +1,4 @@
+import { projectEmail } from "./project-alerts.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { OWNER_EMAIL } from "./owner.js";
@@ -167,7 +168,7 @@ const stateSchema = z.object({
 
 // One private checkpoint, no customer data. Persist a stable message ID
 // and retry the same closed interval if Zoho is temporarily unavailable.
-export async function notifyOwner(db: DB, scheduled: number) {
+export async function notifyOwner(db: DB, scheduled: number, projects = false) {
   if (
     process.env.DEPLOYMENT_ENV !== "production" ||
     process.env.STRIPE_MODE !== "live"
@@ -176,7 +177,7 @@ export async function notifyOwner(db: DB, scheduled: number) {
   if (
     !check(
       await db.rpc("consume_api_limit", {
-        p_key: "owner-alerts:dispatch",
+        p_key: projects ? "owner-alerts:projects" : "owner-alerts:dispatch",
         p_limit: 1,
         p_seconds: 300,
       }),
@@ -184,7 +185,7 @@ export async function notifyOwner(db: DB, scheduled: number) {
   )
     return;
   const store = db.storage.from("owner-alerts-private");
-  const file = "activity.json";
+  const file = projects ? "projects.json" : "activity.json";
   const state = stateSchema.parse(
     JSON.parse(await check(await store.download(file)).text()),
   );
@@ -205,27 +206,31 @@ export async function notifyOwner(db: DB, scheduled: number) {
     )
   )
     return;
-  const [signups, visits] = await Promise.all([
-    verifiedSignups(
-      db,
-      since,
-      from,
-      until,
-      new Set(staff.map((s) => s.user_id)),
-    ),
-    allRows<Visit>((a, b) =>
-      db
-        .from("website_events")
-        .select("browser_id,page,language,search_source,created_at")
-        .eq("event_type", "visit")
-        .gte("created_at", new Date(from - windowMs).toISOString())
-        .lt("created_at", new Date(until).toISOString())
-        .order("created_at")
-        .order("event_id")
-        .range(a, b),
-    ),
-  ]);
-  const message = activityEmail(visits, signups, from, until);
+  const message = projects
+    ? await projectEmail(db, from, until)
+    : await (async () => {
+        const [signups, visits] = await Promise.all([
+          verifiedSignups(
+            db,
+            since,
+            from,
+            until,
+            new Set(staff.map((s) => s.user_id)),
+          ),
+          allRows<Visit>((a, b) =>
+            db
+              .from("website_events")
+              .select("browser_id,page,language,search_source,created_at")
+              .eq("event_type", "visit")
+              .gte("created_at", new Date(from - windowMs).toISOString())
+              .lt("created_at", new Date(until).toISOString())
+              .order("created_at")
+              .order("event_id")
+              .range(a, b),
+          ),
+        ]);
+        return activityEmail(visits, signups, from, until);
+      })();
   const save = async (value: z.infer<typeof stateSchema>) => {
     check(
       await store.update(file, Buffer.from(JSON.stringify(value)), {
@@ -238,7 +243,7 @@ export async function notifyOwner(db: DB, scheduled: number) {
     const pending = state.pending ?? { id: randomUUID(), until };
     if (!state.pending) await save({ ...state, pending });
     await sendZoho(pending.id, message);
-  } else if (from === since) {
+  } else if (!projects && from === since) {
     // Check SMTP on initial activation without manufacturing a visitor or sending a test.
     const mailer = await connectZoho();
     await mailer.close();

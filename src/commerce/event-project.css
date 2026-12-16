@@ -1,0 +1,240 @@
+.ep,
+.ep-box {
+  font:
+    15px/1.55 Manrope,
+    system-ui,
+    sans-serif;
+  color: #152e47;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  margin: 18px 0;
+}
+.ep *,
+.ep-box * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.ep fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.ep .ep-hero {
+  padding: clamp(18px, 3vw, 34px);
+  border-radius: 18px;
+  background: linear-gradient(125deg, #112b45, #16565d);
+  color: white;
+}
+.ep .ep-hero h2 {
+  color: white;
+  font-size: clamp(24px, 3vw, 35px);
+  margin: 10px 0;
+  letter-spacing: -0.035em;
+}
+.ep .ep-hero p,
+.ep .ep-hero small {
+  color: #d4f2ee;
+  max-width: 75ch;
+}
+.ep .ep-hero small {
+  letter-spacing: 0.13em;
+  font-weight: 700;
+}
+.ep .ep-hero .ep-grid {
+  border-top: 1px solid #ffffff44;
+  padding-top: 18px;
+  margin: 18px 0;
+}
+.ep progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #71e1c9;
+  border: none;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.ep progress::-webkit-progress-bar {
+  background: #ffffff30;
+}
+.ep progress::-webkit-progress-value {
+  background: #72dfca;
+}
+.ep-box,
+.ep details,
+.ep dialog {
+  padding: clamp(14px, 2vw, 23px);
+  border: 1px solid #d6e1e6;
+  background: white;
+  border-radius: 14px;
+  margin: 12px 0;
+}
+.ep dialog {
+  margin: auto;
+  width: min(470px, 92vw);
+  color: #183048;
+  max-height: 90dvh;
+}
+.ep dialog::backdrop {
+  background: #071d35aa;
+}
+.ep h3 {
+  font:
+    700 19px/1.35 Manrope,
+    sans-serif;
+  margin: 8px 0;
+  color: #17314b;
+}
+.ep p,
+.ep small,
+.ep-box p {
+  color: #476075;
+  font-size: 14px;
+  margin: 8px 0 14px;
+}
+.ep .ep-between,
+.ep-tools,
+.ep-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ep-tools {
+  justify-content: flex-start;
+  margin: 14px 0;
+}
+.ep-hero .ep-tools {
+  margin-bottom: 0;
+}
+.ep .ep-item {
+  border-bottom: 1px solid #dce7eb;
+  padding: 13px 0;
+  align-items: baseline;
+}
+.ep-item > :first-child {
+  flex: 1 1 48%;
+}
+.ep-item > small:first-child {
+  flex: 0 0 135px;
+  margin: 0;
+  font-size: 12px;
+}
+.ep-item > span:last-child {
+  flex: 1 1 55%;
+}
+.ep-columns,
+.ep-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 22px;
+  margin: 15px 0;
+}
+.ep-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
+  gap: 14px;
+}
+.ep label,
+.ep-box label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 8px 0;
+}
+.ep button,
+.ep input,
+.ep select,
+.ep textarea,
+.ep-box input {
+  max-width: 100%;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  color: #17314b;
+  background: white;
+  padding: 10px 13px;
+  border: 1px solid #c4d6df;
+}
+.ep label input:not([type="checkbox"]),
+.ep label textarea,
+.ep label select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.ep button,
+.ep summary,
+.ep-box summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.ep button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ep .ep-primary,
+.ep button[aria-pressed="true"],
+.ep button:hover:enabled {
+  background: #106d65;
+  border-color: #106d65;
+  color: white;
+}
+.ep .ep-tag,
+.ep-price {
+  border-radius: 10px;
+  padding: 12px;
+  background: #e5f7f3;
+  color: #065c53;
+}
+.ep .ep-tag {
+  font-size: 13px;
+  padding: 5px 10px;
+}
+.ep-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  margin: 10px 0;
+}
+.ep .ep-days button {
+  padding: 9px 0;
+}
+.ep .ep-days button:enabled:not([aria-pressed="true"]) {
+  background: #e5f7f3;
+  color: #075e52;
+}
+.ep [role="alert"] {
+  padding: 12px;
+  background: #fff0e9;
+  color: #963205;
+}
+@media (max-width: 630px) {
+  .ep-tools {
+    gap: 6px;
+  }
+  .ep button {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .ep input,
+  .ep textarea,
+  .ep select {
+    font-size: 16px;
+  }
+  .ep .ep-item > * {
+    flex-basis: 100%;
+  }
+  .ep .ep-hero {
+    padding: 15px;
+  }
+  .ep .ep-grid {
+    grid-template-columns: 1fr;
+  }
+  .ep .ep-columns {
+    grid-template-columns: 1fr;
+  }
+  .ep .ep-box {
+    padding: 10px;
+  }
+}

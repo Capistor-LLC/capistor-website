@@ -14,7 +14,9 @@ import {
 } from "../src/commerce/eventLedger.js";
 export const bucket = "event-records-private";
 type Store = ReturnType<typeof database>["storage"];
-type RecordData = Omit<RecordView, "link"> & {
+export type RecordData = Omit<RecordView, "link"> & {
+  visitBlocks?:Record<string,string[]>;
+  project?: import("../src/commerce/eventVisitModel.js").Project;
   hash: string;
   updated: string;
   author: string;
@@ -103,7 +105,7 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const path = (id: string, v: number) =>
   id + "/history/" + String(v).padStart(10, "0") + ".json";
 const filePath = (id: string, key: string) => id + "/files/" + key;
-async function read(
+export async function read(
   store: Store,
   id: string,
   version?: number,
@@ -175,6 +177,7 @@ export async function readReport(raw: unknown, store = database().storage) {
     .parse(raw);
   const current = await read(store, id);
   if (
+    current.project ||
     !current.shared ||
     current.hash !== hash(token) ||
     Date.parse(current.expires) <= Date.now()
@@ -245,7 +248,7 @@ export async function manageEvents(ctx: Context, raw: unknown) {
     : await read(store, id);
   function view(link?: string): RecordView {
     const { version, ledger, statements, shared, expires } = r;
-    return { id, version, ledger, statements, shared, expires, link };
+    return { id, version, ledger, statements, shared, expires, link, managed:!!r.project };
   }
   if (b.action === "open") return view();
   if (b.action === "history") {
@@ -262,6 +265,8 @@ export async function manageEvents(ctx: Context, raw: unknown) {
     return download(store, id, z.uuid().parse(b.key), r.ledger.files);
   if (!create && b.version !== r.version)
     throw new HttpError(409, "Record changed. Reopen the account first.");
+  if (r.project && ["share","refresh"].includes(b.action))
+    throw new HttpError(403, "This project requires an individual verified account.");
   let link: string | undefined;
   switch (b.action) {
     case "create":

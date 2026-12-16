@@ -1,3 +1,4 @@
+import {EventProject} from "./EventProject";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { supabase } from "../lib/supabase";
@@ -311,7 +312,7 @@ export default function EventAccounts() {
       { id: r.id, name: client + " · " + project },
       ...old.filter((a) => a.id !== r.id),
     ]);
-    if (["create", "open", "save"].includes(action)) show("History");
+    if (["create", "open", "save"].includes(action)) show(r.managed&&action==="open"?"Project":"History");
   }
   function save(data: Ledger) {
     const issue = issues(data.rows);
@@ -421,14 +422,15 @@ export default function EventAccounts() {
           />
         )}
         {record && ledger && (
-          <div key={record.id + record.version}>
+          <div key={tab==="Project"?record.id:record.id + record.version}>
             <nav className="ev-controls">
               {[
+                ...(record.managed?["Project"]:[]),
                 "History",
                 "Account",
                 "Files",
                 "Invoices",
-                "Client preview",
+                ...(record.managed?[]:["Client preview"]),
                 "Revisions",
               ].map((t) => (
                 <button
@@ -445,6 +447,7 @@ export default function EventAccounts() {
                 </button>
               ))}
             </nav>
+            {tab==="Project"&&record.managed&&<EventProject id={record.id} onRevision={()=>void run(()=>update("open"))}/>}
             {tab === "Account" && (
               <ProfileForm
                 p={ledger.profile}

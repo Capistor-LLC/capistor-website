@@ -1,3 +1,4 @@
+import {eventProject} from "./event-project.js";
 import {resolvePeriod} from "./session-review.js";
 import {projectParts} from "./parts.js";
 import {requestVersion} from "./project-versions.js";
@@ -205,6 +206,16 @@ export default async function handler(
     let result: unknown;
     switch (action) {
       case "print-admin": result=await printAdmin(ctx,body);break;
+      case "event-project": {
+        const answer=await eventProject(ctx,body);
+        if(Buffer.isBuffer(answer)){
+          res.setHeader("Content-Type","application/pdf");
+          res.setHeader("Content-Disposition",'attachment; filename="project-document.pdf"');
+          res.end(answer);
+          return;
+        }
+        result=answer;break;
+      }
       case "event-ledger": result=await manageEvents(ctx,body);break;
       case "hourly-review": result=await resolvePeriod(ctx,body);break;
       case "hourly": result=await hourlyView(ctx,body);break;

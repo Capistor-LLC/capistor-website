@@ -19,6 +19,8 @@ const redirects = { '/products': '/work', '/capabilities': '/services', '/blog':
 export default {
   async scheduled(controller, env, ctx) {
     if (controller.cron === '*/10 * * * *' && env.DEPLOYMENT_ENV === 'production') {
+      ctx.waitUntil(notifyOwner(database(), controller.scheduledTime,true)
+        .catch(() => console.error('Private project alerts deferred until the next window.')));
       ctx.waitUntil(notifyOwner(database(), controller.scheduledTime)
         .catch(() => console.error('Owner activity email deferred until the next window.')));
     }

@@ -35,13 +35,14 @@ assert.equal((await db.storage.getBucket(bucket)).data?.public, false);
 const store = db.storage.from(bucket);
 const files = await store.list();
 assert(!files.error);
-if (!files.data.some((f) => f.name === "activity.json")) {
-  const since = Date.now();
-  const saved = await store.upload(
-    "activity.json",
-    Buffer.from(JSON.stringify({ since, through: since })),
-    { contentType: "application/json", upsert: false, cacheControl: "0" },
-  );
-  assert(!saved.error, "Owner alert cursor could not be initialized");
-}
+for (const cursor of ["activity.json", "projects.json"])
+  if (!files.data.some((f) => f.name === cursor)) {
+    const since = Date.now();
+    const saved = await store.upload(
+      cursor,
+      Buffer.from(JSON.stringify({ since, through: since })),
+      { contentType: "application/json", upsert: false, cacheControl: "0" },
+    );
+    assert(!saved.error, "Owner alert cursor could not be initialized");
+  }
 console.log("Private owner alert checkpoint ready.");
